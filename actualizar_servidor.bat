@@ -59,7 +59,26 @@ for /f "delims=" %%L in ('git status --porcelain') do (
     echo Cambio local detectado: %%L
     goto :cambios_locales
 )
+goto :seguir_actualizacion
 
+:cambios_locales
+echo.
+echo ATENCION: hay cambios locales en el repositorio.
+echo En el servidor no deberia haber modificaciones locales.
+echo.
+echo === Cambios locales ===
+git -C "%APP_DIR%" status --short
+echo.
+echo Si continua, git pull --ff-only podria fallar si hay conflicto.
+choice /C SN /N /M "Continuar de todas formas? [S/N]: "
+if errorlevel 2 (
+    echo Actualizacion cancelada por el usuario.
+    echo Ejecutar git status y resolver antes de actualizar.
+    goto :cancelar
+)
+echo Continuando bajo responsabilidad del operador...
+
+:seguir_actualizacion
 echo === Deteniendo servicios ===
 "%NSSM%" stop TaurusWMS   >nul 2>&1
 "%NSSM%" stop TaurusAdmin >nul 2>&1
@@ -119,10 +138,10 @@ echo OK.
 endlocal
 exit /b 0
 
-:cambios_locales
-echo Hay cambios locales en el repositorio. Abortando.
-echo Ejecutar git status y resolver antes de actualizar.
-goto :abort
+:cancelar
+echo CANCELADO.
+endlocal
+exit /b 1
 
 :abort
 echo === Restaurando servicios tras abortar ===
