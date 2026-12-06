@@ -135,11 +135,13 @@ echo === Iniciando servicios ===
 echo === Commit desplegado ===
 git rev-parse --short HEAD
 echo OK.
+pause
 endlocal
 exit /b 0
 
 :cancelar
 echo CANCELADO.
+pause
 endlocal
 exit /b 1
 
@@ -148,5 +150,6 @@ echo === Restaurando servicios tras abortar ===
 "%NSSM%" start TaurusWMS   >nul 2>&1
 "%NSSM%" start TaurusAdmin >nul 2>&1
 echo ABORTADO.
+pause
 endlocal
 exit /b 1
