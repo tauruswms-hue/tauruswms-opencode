@@ -21,7 +21,17 @@ set "APP_DIR=C:\taurus\app"
 set "LOG_DIR=C:\taurus\logs"
 set "RESP_DIR=C:\taurus\respaldos"
 set "NSSM=C:\herramientas\nssm.exe"
+rem Ruta completa a mysqldump.exe si no esta en el PATH.
 set "MYSQLDUMP=mysqldump"
+where mysqldump >nul 2>&1
+if errorlevel 1 (
+    if exist "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe" set "MYSQLDUMP=C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe"
+    if exist "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" set "MYSQLDUMP=C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe"
+    if exist "C:\Program Files\MySQL\MySQL Server 5.7\bin\mysqldump.exe" set "MYSQLDUMP=C:\Program Files\MySQL\MySQL Server 5.7\bin\mysqldump.exe"
+    if exist "C:\Program Files\MariaDB 11.4\bin\mysqldump.exe" set "MYSQLDUMP=C:\Program Files\MariaDB 11.4\bin\mysqldump.exe"
+    if exist "C:\Program Files\MariaDB 10.11\bin\mysqldump.exe" set "MYSQLDUMP=C:\Program Files\MariaDB 10.11\bin\mysqldump.exe"
+    if exist "C:\xampp\mysql\bin\mysqldump.exe" set "MYSQLDUMP=C:\xampp\mysql\bin\mysqldump.exe"
+)
 set "MYSQL_CNF=C:\taurus\mysql.cnf"
 set "PY=%APP_DIR%\.venv\Scripts\python.exe"
 set "PIP=%APP_DIR%\.venv\Scripts\pip.exe"
