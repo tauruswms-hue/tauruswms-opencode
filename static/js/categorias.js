@@ -2,7 +2,9 @@ $(document).ready(function() {
     $('#tablaCategorias').DataTable({
         "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
         "scrollY": "calc(100vh - 300px)",   // cuerpo con scroll vertical; el header queda fijo
+        "scrollX": true,
         "scrollCollapse": true,
+        "autoWidth": false,
         "language": DataTablesEs
     });
 });

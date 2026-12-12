@@ -7,6 +7,21 @@
 #tablaCategorias_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
 #tablaCategorias_wrapper .dataTables_scrollBody td,
 #tablaCategorias_wrapper .dataTables_scrollHead th { font-size: 0.9rem; padding: 3px 5px; }
+#tablaCategorias_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 768px) {
+  .categorias-header { flex-direction: column; align-items: stretch !important; }
+  .categorias-acciones { width: 100%; }
+  .categorias-acciones > .mat-dropdown,
+  .categorias-acciones > button { flex: 1 1 calc(50% - 10px); }
+  .categorias-acciones > .mat-dropdown > button,
+  .categorias-acciones > button { width: 100%; justify-content: center; }
+  #tablaCategorias_wrapper .dataTables_length,
+  #tablaCategorias_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+}
+@media (max-width: 480px) {
+  .categorias-acciones > .mat-dropdown,
+  .categorias-acciones > button { flex: 1 1 100%; }
+}
 </style>
 
 <div class="materiales-container">
