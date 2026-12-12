@@ -1,9 +1,10 @@
 $(document).ready(function() {
-    $('#tablaTransportes').DataTable({
+    var tablaTransportes = $('#tablaTransportes').DataTable({
         "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
         "scrollY": "calc(100vh - 300px)",
         "scrollX": true,
         "scrollCollapse": true,
+        "autoWidth": false,
         "language": {
             sProcessing:   "Procesando...",
             sLengthMenu:   "Mostrar _MENU_ registros",
@@ -22,6 +23,11 @@ $(document).ready(function() {
             }
         }
     });
+    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    $(window).on('resize orientationchange', function() {
+        tablaTransportes.columns.adjust();
+    });
+    setTimeout(function() { tablaTransportes.columns.adjust(); }, 0);
 });
 
 // Escapa un valor para insertarlo en HTML (texto o atributo)

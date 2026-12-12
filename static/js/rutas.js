@@ -1,10 +1,11 @@
 $(document).ready(function() {
     // Inicializar DataTable con idioma español
-    $('#tablaRutas').DataTable({
+    var tablaRutas = $('#tablaRutas').DataTable({
         "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
         "scrollY": "calc(100vh - 300px)",
         "scrollX": true,
         "scrollCollapse": true,
+        "autoWidth": false,
         "language": {
             sProcessing:   "Procesando...",
             sLengthMenu:   "Mostrar _MENU_ registros",
@@ -23,6 +24,11 @@ $(document).ready(function() {
             }
         }
     });
+    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    $(window).on('resize orientationchange', function() {
+        tablaRutas.columns.adjust();
+    });
+    setTimeout(function() { tablaRutas.columns.adjust(); }, 0);
 });
 
 // Escapa un valor para insertarlo en HTML

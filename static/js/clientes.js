@@ -4,6 +4,7 @@ $(document).ready(function() {
         "scrollY": "calc(100vh - 300px)",
         "scrollX": true,
         "scrollCollapse": true,
+        "autoWidth": false,
         "language": {
             sProcessing:   "Procesando...",
             sLengthMenu:   "Mostrar _MENU_ registros",
@@ -29,6 +30,12 @@ $(document).ready(function() {
     if (codigo) {
         tabla.column(0).search('^' + $.fn.dataTable.util.escapeRegex(codigo) + '$', true, false).draw();
     }
+
+    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    $(window).on('resize orientationchange', function() {
+        tabla.columns.adjust();
+    });
+    setTimeout(function() { tabla.columns.adjust(); }, 0);
 });
 
 // Transportes que se ofrecen en la ficha: los que cubren la ruta elegida (o todos, si la ruta no

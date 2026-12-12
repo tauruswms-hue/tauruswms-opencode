@@ -36,12 +36,33 @@
 #tablaClientes_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
         #tablaClientes_wrapper .dataTables_scrollBody td,
         #tablaClientes_wrapper .dataTables_scrollHead th { font-size: 0.9rem; padding: 3px 5px; }
+#tablaClientes_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+#tablaClientes_wrapper .dataTables_scroll { overflow-x: auto; }
+@media (max-width: 768px) {
+  .clientes-header { flex-direction: column; align-items: stretch !important; margin: 0 0 12px 0 !important; padding: 8px 0 !important; }
+  .clientes-acciones { width: 100%; }
+  .clientes-acciones > .mat-dropdown,
+  .clientes-acciones > button,
+  .clientes-acciones > a { flex: 1 1 calc(50% - 10px); }
+  .clientes-acciones > .mat-dropdown > button,
+  .clientes-acciones > button,
+  .clientes-acciones > a { width: 100%; justify-content: center; text-align: center; }
+  #tablaClientes_wrapper .dataTables_length,
+  #tablaClientes_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+  .clientes-container { padding: 0 10px 10px 10px !important; height: auto !important; }
+  .table-card { padding: 10px !important; }
+}
+@media (max-width: 480px) {
+  .clientes-acciones > .mat-dropdown,
+  .clientes-acciones > button,
+  .clientes-acciones > a { flex: 1 1 100%; }
+}
 </style>
 
 <div class="clientes-container" style="padding: 0 20px 20px 20px; height: calc(100vh - 50px); display: flex; flex-direction: column;">
-    <div class="header-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px;">
-        <h1><i class="fas fa-users"></i> Gestión de Clientes</h1>
-        <div style="display:flex; gap:10px; align-items:center;">
+    <div class="header-actions clientes-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px; gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0;"><i class="fas fa-users"></i> Gesti?n de Clientes</h1>
+        <div class="clientes-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             {% include 'partials/_volver.html' %}
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
