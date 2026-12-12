@@ -31,7 +31,7 @@ $(document).ready(function() {
         tabla.column(0).search('^' + $.fn.dataTable.util.escapeRegex(codigo) + '$', true, false).draw();
     }
 
-    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    // En móvil el ancho cambia (rotación / barra de direcciones): reajustar columnas.
     $(window).on('resize orientationchange', function() {
         tabla.columns.adjust();
     });

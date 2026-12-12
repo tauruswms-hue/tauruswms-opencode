@@ -400,8 +400,8 @@
     else movil.addListener(alCambiarViewport);
 
     // ---- Recordar scroll lateral -------------------------------------------
-    // Mantiene la posici?n del men? entre navegaciones (el sidebar es fijo y
-    // tiene su propio scroll; sin esto, al cargar la nueva p?gina vuelve arriba).
+    // Mantiene la posición del menú entre navegaciones (el sidebar es fijo y
+    // tiene su propio scroll; sin esto, al cargar la nueva página vuelve arriba).
     var CLAVE_SCROLL = 'taurus_sidebar_scroll';
 
     function guardarScroll() {
@@ -423,7 +423,7 @@
         temporizadorScroll = window.setTimeout(guardarScroll, 100);
     }, { passive: true });
 
-    // Guardar justo al navegar a una opci?n (antes de que cambie la p?gina).
+    // Guardar justo al navegar a una opción (antes de que cambie la página).
     sidebar.addEventListener('click', function (evento) {
         if (evento.target.closest('a.sidebar-link')) guardarScroll();
     });

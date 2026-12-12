@@ -7,7 +7,7 @@ $(document).ready(function() {
         "autoWidth": false,
         "language": DataTablesEs
     });
-    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    // En móvil el ancho cambia (rotación / barra de direcciones): reajustar columnas.
     $(window).on('resize orientationchange', function() {
         tablaUnidades.columns.adjust();
     });
