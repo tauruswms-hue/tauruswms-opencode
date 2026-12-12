@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
@@ -6,9 +6,9 @@
 <div style="min-height: calc(100dvh - 130px); display: flex; flex-direction: column; padding: 0 16px 12px;">
 
     <!-- Encabezado -->
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 8px 0 8px 0;">
-        <div style="display:flex; align-items:center; gap:10px; margin-right:16px;">
-            <h2 style="margin:0; font-size:1.2rem;"><i class="fas fa-tasks"></i> Consola de Pedidos</h2>
+    <div class="pedidos-header" style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 8px 0 8px 0; gap:10px; flex-wrap:wrap;">
+        <div class="pedidos-titulo" style="display:flex; align-items:center; gap:10px; margin-right:16px; flex-wrap:wrap;">
+            <h2 style="margin:0; font-size:1.2rem;"><i class="fas fa-tasks"></i> Pedidos</h2>
             <span id="badgeSeleccionados"
                   style="display:none; background:#6c3483; color:white; font-size:0.78rem;
                          font-weight:bold; padding:3px 10px; border-radius:12px; white-space:nowrap;">
@@ -20,7 +20,7 @@
             </span>
             {% endif %}
         </div>
-        <div style="display: flex; gap: 8px;">
+        <div class="pedidos-acciones" style="display: flex; gap: 8px; flex-wrap:wrap;">
             <button onclick="verificarStockSeleccionado()" class="btn-action" style="background: #3498db; color: white; border: none; padding: 7px 12px; border-radius: 4px; cursor: pointer; font-size:0.85rem;">
                 <i class="fas fa-warehouse"></i> Verificar Stock
             </button>
@@ -43,8 +43,8 @@
     </div>
 
     <!-- Filtros compactos -->
-    <div style="background: #f8f9fa; padding: 7px 12px; border-radius: 6px; margin-bottom: 8px; flex-shrink: 0;
-                display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; border: 1px solid #e0e0e0; align-items: end;">
+    <div class="pedidos-filtros" style="background: #f8f9fa; padding: 7px 12px; border-radius: 6px; margin-bottom: 8px; flex-shrink: 0;
+                display: grid; gap: 8px; border: 1px solid #e0e0e0; align-items: end;">
         <div>
             <label style="font-size: 0.72rem; font-weight: bold; display:block; margin-bottom:2px;">Cliente</label>
             <select id="filterCliente" style="width: 100%; padding: 3px 6px; font-size:0.82rem; border:1px solid #ccc; border-radius:3px;">
@@ -105,7 +105,7 @@
     </div>
 
     <!-- Grilla -->
-    <div id="tablaPedidosCard" style="background: white; padding: 10px 16px 10px 16px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: hidden;">
+    <div id="tablaPedidosCard" style="background: white; padding: 10px 16px 10px 16px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
         <table id="tablaPedidos" class="display cell-border hover" style="width:100%">
             <thead>
                 <tr>
@@ -709,6 +709,39 @@
     .btn-action:hover { opacity: 0.9; transform: scale(1.02); }
     .badge { display: inline-block; min-width: 80px; text-align: center; }
 
+    .pedidos-filtros { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .pedidos-resumen-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px; }
+    .pedidos-preparar-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+
+    @media (max-width: 1200px) {
+        .pedidos-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+        .pedidos-filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 768px) {
+        .pedidos-header { flex-direction: column; align-items: stretch !important; }
+        .pedidos-acciones { width: 100%; }
+        .pedidos-acciones .btn-action,
+        .pedidos-acciones > button,
+        .pedidos-acciones > a { flex: 1 1 calc(50% - 8px); justify-content: center; text-align: center; }
+        .pedidos-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .pedidos-resumen-grid,
+        .pedidos-preparar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #tablaPedidosCard { padding: 8px !important; overflow-x: auto; }
+        #modalInformeStock > div,
+        #modalResumenPreparar > div,
+        #modalCambioRutaTransporte > div { margin: 10px !important; }
+    }
+    @media (max-width: 480px) {
+        .pedidos-filtros { grid-template-columns: 1fr; }
+        .pedidos-acciones .btn-action,
+        .pedidos-acciones > button,
+        .pedidos-acciones > a { flex: 1 1 100%; }
+        .pedidos-resumen-grid,
+        .pedidos-preparar-grid { grid-template-columns: 1fr; }
+    }
+
     table#tablaPedidos thead th,
     table#tablaPedidos tbody td { padding: 1px 6px !important; font-size: 0.78rem !important; line-height: 1.1 !important; }
     table#tablaPedidos tbody .badge { padding: 1px 5px !important; font-size: 0.72rem !important; min-width: 0 !important; }
@@ -718,6 +751,12 @@
     #tablaPedidos_wrapper .dataTables_paginate { padding-top: 4px; font-size: 0.82rem; }
     #tablaPedidos td a.enlace-cliente { color: #2b6cb0; text-decoration: none; }
     #tablaPedidos td a.enlace-cliente:hover { text-decoration: underline; }
+
+    #tablaPedidos_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+    @media (max-width: 768px) {
+        #tablaPedidos_wrapper .dataTables_length,
+        #tablaPedidos_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+    }
 </style>
 
 <!-- ── MODAL INFORME DE STOCK ─────────────────────────────────── -->
@@ -747,7 +786,7 @@
                     overflow-y:auto; overscroll-behavior:contain;">
 
             <!-- Resumen -->
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px;">
+            <div class="pedidos-resumen-grid">
                 <div style="background:#eaf4fb; border-radius:8px; padding:14px 18px; border-left:4px solid #3498db;">
                     <div style="font-size:1.8rem; font-weight:bold; color:#1a365d;" id="informe-npedidos">0</div>
                     <div style="color:#555; font-size:0.85rem;">Pedidos verificados</div>
@@ -842,7 +881,7 @@
             </p>
 
             <!-- Cards métricas: 3 columnas -->
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;">
+            <div class="pedidos-preparar-grid">
                 <div style="background:#f3e5f5; border-radius:6px; padding:8px 12px; border-left:3px solid #8e44ad;">
                     <div style="font-size:1.4rem; font-weight:bold; color:#6c3483;" id="res-pedidos">0</div>
                     <div style="color:#666; font-size:0.72rem; margin-top:1px;">Pedidos</div>
@@ -1077,3 +1116,5 @@ function aplicarCambioRuta() {
 }
 </script>
 {% endblock %}
+
+
