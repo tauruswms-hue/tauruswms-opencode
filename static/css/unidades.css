@@ -8,7 +8,7 @@
 /* Pie de grilla */
 .bottom {
     display: flex; justify-content: space-between; align-items: center; padding-top: 15px; margin-top: 10px;
-    border-top: 1px solid #eee; font-size: 0.9rem; color: #666;
+    border-top: 1px solid #eee; font-size: 0.9rem; color: #666; flex-wrap: wrap; gap: 8px;
 }
 .dataTables_info { padding-top: 0 !important; font-weight: 600; }
 .dataTables_paginate { padding-top: 0 !important; }

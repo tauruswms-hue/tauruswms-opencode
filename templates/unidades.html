@@ -7,12 +7,27 @@
 #tablaUnidades_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
 #tablaUnidades_wrapper .dataTables_scrollBody td,
 #tablaUnidades_wrapper .dataTables_scrollHead th { font-size: 0.9rem; padding: 3px 5px; }
+#tablaUnidades_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 768px) {
+  .unidades-header { flex-direction: column; align-items: stretch !important; }
+  .unidades-acciones { width: 100%; }
+  .unidades-acciones > .mat-dropdown,
+  .unidades-acciones > button { flex: 1 1 calc(50% - 10px); }
+  .unidades-acciones > .mat-dropdown > button,
+  .unidades-acciones > button { width: 100%; justify-content: center; }
+  #tablaUnidades_wrapper .dataTables_length,
+  #tablaUnidades_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+}
+@media (max-width: 480px) {
+  .unidades-acciones > .mat-dropdown,
+  .unidades-acciones > button { flex: 1 1 100%; }
+}
 </style>
 
 <div class="materiales-container">
-    <div class="header-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h1><i class="fas fa-ruler-combined"></i> Maestro de Unidades</h1>
-        <div style="display:flex; gap:10px; align-items:center;">
+    <div class="header-actions unidades-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0;"><i class="fas fa-ruler-combined"></i> Unidades de Medida</h1>
+        <div class="unidades-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <!-- Exportar dropdown -->
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
