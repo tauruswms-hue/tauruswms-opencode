@@ -4,10 +4,32 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tipoubicacion.css') }}">
 
+<style>
+#tablaTipos { min-width: 640px; }
+#tablaTipos_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+#tablaTipos_wrapper .dataTables_scroll { overflow-x: auto; }
+@media (max-width: 768px) {
+  .tipoubicacion-header { flex-direction: column; align-items: stretch !important; }
+  .tipoubicacion-acciones { width: 100%; }
+  .tipoubicacion-acciones > .mat-dropdown,
+  .tipoubicacion-acciones > button { flex: 1 1 calc(50% - 10px); }
+  .tipoubicacion-acciones > .mat-dropdown > button,
+  .tipoubicacion-acciones > button { width: 100%; justify-content: center; }
+  #tablaTipos_wrapper .dataTables_length,
+  #tablaTipos_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+  .materiales-container { padding: 10px; }
+  .table-card { padding: 10px; overflow-x: auto; }
+}
+@media (max-width: 480px) {
+  .tipoubicacion-acciones > .mat-dropdown,
+  .tipoubicacion-acciones > button { flex: 1 1 100%; }
+}
+</style>
+
 <div class="materiales-container">
-    <div class="header-actions">
-        <h1><i class="fas fa-project-diagram"></i> Tipos de Ubicación</h1>
-        <div style="display:flex; gap:10px; align-items:center;">
+    <div class="header-actions tipoubicacion-header" style="gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0;"><i class="fas fa-project-diagram"></i> Tipos de Ubicaci?n</h1>
+        <div class="tipoubicacion-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
                     <i class="fas fa-file-export"></i> Exportar <i class="fas fa-caret-down" style="margin-left:4px;"></i>
@@ -27,7 +49,7 @@
         </div>
     </div>
 
-    <div class="table-card">
+    <div class="table-card" style="overflow-x:auto;">
         <table id="tablaTipos" class="display cell-border hover stripe" style="width:100%">
             <thead>
                 <tr>

@@ -1,8 +1,16 @@
 $(document).ready(function() {
-    $('#tablaTipos').DataTable({
+    var tablaTipos = $('#tablaTipos').DataTable({
         "pageLength": 10,
+        "scrollX": true,
+        "autoWidth": false,
         "language": DataTablesEs
     });
+
+    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    $(window).on('resize orientationchange', function() {
+        tablaTipos.columns.adjust();
+    });
+    setTimeout(function() { tablaTipos.columns.adjust(); }, 0);
 });
 
 function openModal() {
