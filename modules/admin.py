@@ -50,6 +50,9 @@ SECRET_SALT = os.getenv('SECRET_SALT', 'taurus-wms-salt-2024')
 # El WMS da acceso total al rol con este nombre (app.py), así que no se puede
 # crear ni renombrar un rol a él desde el panel. ADMIN ya tiene '*' por seed.
 ROLES_RESERVADOS = ('SUPERADMIN', 'ADMIN')
+# Roles que no se pueden asignar a usuarios WMS desde el panel. SUPERADMIN no
+# es un rol de usuario WMS; ADMIN s? puede asignarse (tiene acceso total por seed).
+ROLES_NO_ASIGNABLES = ('SUPERADMIN',)
 
 # Inactividad del panel: se cierra aunque la cookie siga vigente (8 h).
 PANEL_IDLE_TIMEOUT_SECONDS = int(os.getenv('PANEL_IDLE_TIMEOUT_SECONDS', '900'))
@@ -171,9 +174,9 @@ def _validar_sesion_panel():
 
 
 def _roles_asignables(cursor):
-    """Roles habilitados y asignables desde el panel (nunca los reservados del WMS)."""
+    """Roles habilitados y asignables desde el panel (nunca los no asignables)."""
     cursor.execute("SELECT nombre FROM roles WHERE activo")
-    return {fila['nombre'] for fila in cursor.fetchall() if fila['nombre'] not in ROLES_RESERVADOS}
+    return {fila['nombre'] for fila in cursor.fetchall() if fila['nombre'] not in ROLES_NO_ASIGNABLES}
 
 
 def _rutas_catalogadas():

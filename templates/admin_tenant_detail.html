@@ -322,7 +322,9 @@
 
         function configurarRoles(rolActual) {
             document.querySelectorAll('#usuarioRol option').forEach(function(opcion) {
-                var reservado = opcion.value === 'ADMIN' || opcion.value === 'SUPERADMIN';
+                // SUPERADMIN es del panel (superusuario.exe), no un rol de usuario WMS.
+                // ADMIN s? es asignable (rol base con acceso total por seed).
+                var reservado = opcion.value === 'SUPERADMIN';
                 opcion.disabled = reservado && opcion.value !== rolActual;
             });
         }
