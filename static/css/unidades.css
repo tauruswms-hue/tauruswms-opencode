@@ -3,7 +3,11 @@
 .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .btn-add { background: #27ae60; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
 
-.table-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 50px; }
+.table-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 50px; overflow-x: auto; }
+@media (max-width: 768px) {
+  .materiales-container { padding: 10px; }
+  .table-card { padding: 10px; }
+}
 
 /* Pie de grilla */
 .bottom {

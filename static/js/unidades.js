@@ -1,5 +1,5 @@
 $(document).ready(function() {
-    $('#tablaUnidades').DataTable({
+    var tablaUnidades = $('#tablaUnidades').DataTable({
         "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
         "scrollY": "calc(100vh - 300px)",   // cuerpo con scroll vertical; el header queda fijo
         "scrollX": true,
@@ -7,6 +7,11 @@ $(document).ready(function() {
         "autoWidth": false,
         "language": DataTablesEs
     });
+    // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+    $(window).on('resize orientationchange', function() {
+        tablaUnidades.columns.adjust();
+    });
+    setTimeout(function() { tablaUnidades.columns.adjust(); }, 0);
 });
 
 // ─── Unidad base ─────────────────────────────────────────────────────────────
