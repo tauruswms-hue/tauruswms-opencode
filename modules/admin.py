@@ -51,7 +51,7 @@ SECRET_SALT = os.getenv('SECRET_SALT', 'taurus-wms-salt-2024')
 # crear ni renombrar un rol a él desde el panel. ADMIN ya tiene '*' por seed.
 ROLES_RESERVADOS = ('SUPERADMIN', 'ADMIN')
 # Roles que no se pueden asignar a usuarios WMS desde el panel. SUPERADMIN no
-# es un rol de usuario WMS; ADMIN s? puede asignarse (tiene acceso total por seed).
+# es un rol de usuario WMS; ADMIN sí puede asignarse (tiene acceso total por seed).
 ROLES_NO_ASIGNABLES = ('SUPERADMIN',)
 
 # Inactividad del panel: se cierra aunque la cookie siga vigente (8 h).
