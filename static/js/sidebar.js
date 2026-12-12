@@ -399,6 +399,38 @@
     if (movil.addEventListener) movil.addEventListener('change', alCambiarViewport);
     else movil.addListener(alCambiarViewport);
 
+    // ---- Recordar scroll lateral -------------------------------------------
+    // Mantiene la posici?n del men? entre navegaciones (el sidebar es fijo y
+    // tiene su propio scroll; sin esto, al cargar la nueva p?gina vuelve arriba).
+    var CLAVE_SCROLL = 'taurus_sidebar_scroll';
+
+    function guardarScroll() {
+        try { sessionStorage.setItem(CLAVE_SCROLL, String(sidebar.scrollTop)); } catch (e) { /* storage no disponible */ }
+    }
+
+    function restaurarScroll() {
+        try {
+            var guardado = sessionStorage.getItem(CLAVE_SCROLL);
+            if (guardado === null) return;
+            var valor = parseInt(guardado, 10);
+            if (!isNaN(valor)) sidebar.scrollTop = valor;
+        } catch (e) { /* storage no disponible */ }
+    }
+
+    var temporizadorScroll;
+    sidebar.addEventListener('scroll', function () {
+        window.clearTimeout(temporizadorScroll);
+        temporizadorScroll = window.setTimeout(guardarScroll, 100);
+    }, { passive: true });
+
+    // Guardar justo al navegar a una opci?n (antes de que cambie la p?gina).
+    sidebar.addEventListener('click', function (evento) {
+        if (evento.target.closest('a.sidebar-link')) guardarScroll();
+    });
+
+    window.addEventListener('pagehide', guardarScroll);
+
     aplicarModo();
     filtrar();
+    restaurarScroll();
 })();
