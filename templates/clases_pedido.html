@@ -8,12 +8,31 @@
 #tablaClasesPedido_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
         #tablaClasesPedido_wrapper .dataTables_scrollBody td,
         #tablaClasesPedido_wrapper .dataTables_scrollHead th { font-size: 0.9rem; padding: 3px 5px; }
+#tablaClasesPedido_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+#tablaClasesPedido { min-width: 420px; }
+#tablaClasesPedido_wrapper .dataTables_scroll { overflow-x: auto; }
+@media (max-width: 768px) {
+  .clases-header { flex-direction: column; align-items: stretch !important; margin: 0 0 12px 0 !important; padding: 8px 0 !important; }
+  .clases-acciones { width: 100%; }
+  .clases-acciones > .mat-dropdown,
+  .clases-acciones > button { flex: 1 1 calc(50% - 10px); }
+  .clases-acciones > .mat-dropdown > button,
+  .clases-acciones > button { width: 100%; justify-content: center; }
+  #tablaClasesPedido_wrapper .dataTables_length,
+  #tablaClasesPedido_wrapper .dataTables_filter { float: none; text-align: left; margin-bottom: 6px; }
+  .materiales-container { padding: 0 10px 10px 10px !important; height: auto !important; }
+  .table-card { padding: 10px !important; }
+}
+@media (max-width: 480px) {
+  .clases-acciones > .mat-dropdown,
+  .clases-acciones > button { flex: 1 1 100%; }
+}
 </style>
 
 <div class="materiales-container" style="padding: 0 20px 20px 20px; height: calc(100vh - 50px); display: flex; flex-direction: column;">
-    <div class="header-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px;">
-        <h1><i class="fas fa-layer-group"></i> Clases de Pedido</h1>
-        <div style="display:flex; gap:10px; align-items:center;">
+    <div class="header-actions clases-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px; gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0;"><i class="fas fa-layer-group"></i> Clases de Pedido</h1>
+        <div class="clases-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
                     <i class="fas fa-file-export"></i> Exportar <i class="fas fa-caret-down" style="margin-left:4px;"></i>
@@ -34,7 +53,7 @@
     </div>
 
     <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
-        <table id="tablaClasesPedido" class="display cell-border hover stripe" style="width:100%; min-width: 500px;">
+        <table id="tablaClasesPedido" class="display cell-border hover stripe" style="width:100%; min-width: 420px;">
             <thead>
                 <tr>
                     <th scope="col">Nombre</th>
@@ -77,11 +96,12 @@
 <script src="{{ url_for('static', filename='vendor/datatables/js/dataTables.fixedHeader.min.js') }}"></script>
 <script>
     $(document).ready(function() {
-        $('#tablaClasesPedido').DataTable({
+        var tablaClases = $('#tablaClasesPedido').DataTable({
             "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
             "scrollY": "calc(100vh - 300px)",
             "scrollX": true,
             "scrollCollapse": true,
+            "autoWidth": false,
             "language": {
                 sProcessing:   "Procesando...",
                 sLengthMenu:   "Mostrar _MENU_ registros",
@@ -100,6 +120,11 @@
                 }
             }
         });
+        // En m?vil el ancho cambia (rotaci?n / barra de direcciones): reajustar columnas.
+        $(window).on('resize orientationchange', function() {
+            tablaClases.columns.adjust();
+        });
+        setTimeout(function() { tablaClases.columns.adjust(); }, 0);
     });
 </script>
 <script src="{{ url_for('static', filename='js/clases_pedido.js') }}"></script>
