@@ -7,12 +7,23 @@
 #tablaUbicaciones_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
 #tablaUbicaciones_wrapper .dataTables_scrollBody td,
 #tablaUbicaciones_wrapper .dataTables_scrollHead th { font-size: 0.7rem; padding: 1px 5px; }
+#tablaUbicaciones_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 768px) {
+  .ubicaciones-header { flex-direction: column; align-items: stretch !important; margin: 0 0 12px 0 !important; padding: 8px 0 !important; }
+  .ubicaciones-acciones { width: 100%; }
+  .ubicaciones-acciones > .mat-dropdown, .ubicaciones-acciones > button { flex: 1 1 calc(50% - 10px); }
+  .ubicaciones-acciones > .mat-dropdown > button, .ubicaciones-acciones > button { width: 100%; justify-content: center; }
+  #tablaUbicaciones_wrapper .dataTables_length, #tablaUbicaciones_wrapper .dataTables_filter { float:none; text-align:left; margin-bottom:6px; }
+  .materiales-container { padding: 0 10px 10px 10px !important; height: auto !important; }
+  .table-card { padding: 10px !important; }
+}
+@media (max-width: 480px) { .ubicaciones-acciones > .mat-dropdown, .ubicaciones-acciones > button { flex: 1 1 100%; } }
 </style>
 
 <div class="materiales-container" style="padding: 0 20px 20px 20px; height: calc(100vh - 50px); display: flex; flex-direction: column;">
-    <div class="header-actions" style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px;">
-        <h1><i class="fas fa-warehouse"></i> Gestión de Ubicaciones</h1>
-        <div style="display:flex; gap:10px; align-items:center;">
+    <div class="header-actions ubicaciones-header" style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px; gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0;"><i class="fas fa-warehouse"></i> Gesti?n de Ubicaciones</h1>
+        <div class="ubicaciones-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
                     <i class="fas fa-file-export"></i> Exportar <i class="fas fa-caret-down" style="margin-left:4px;"></i>
@@ -96,7 +107,7 @@
 
     </div>
 
-    <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
+    <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto; overflow-x:auto;">
         <table id="tablaUbicaciones" class="display cell-border hover stripe" style="width:100%">
             <thead>
                 <tr>

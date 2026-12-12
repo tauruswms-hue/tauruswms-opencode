@@ -248,14 +248,56 @@
         };
     };
 
+        // ---- Responsive global -------------------------------------------------
+    // Envuelve tablas "sueltas" (sin wrapper responsive/DataTables/card) para
+    // que tengan scroll horizontal en m?vil, y reajusta DataTables al cambiar tama?o.
+    function aplicarResponsive(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        scope.querySelectorAll('table').forEach(function (tabla) {
+            if (tabla.closest('.table-responsive, .tabla-responsive, .table-card, .dataTables_wrapper')) return;
+            var parent = tabla.parentNode;
+            if (!parent) return;
+            var wrap = document.createElement('div');
+            wrap.className = 'table-responsive';
+            wrap.style.overflowX = 'auto';
+            wrap.style.width = '100%';
+            wrap.style.webkitOverflowScrolling = 'touch';
+            parent.insertBefore(wrap, tabla);
+            wrap.appendChild(tabla);
+        });
+    }
+
+    function ajustarDataTables() {
+        if (window.jQuery && jQuery.fn && jQuery.fn.dataTable && jQuery.fn.dataTable.tables) {
+            try {
+                jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            } catch (e) { /* noop */ }
+        }
+    }
+
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(ajustarDataTables, 120);
+    });
+    window.addEventListener('orientationchange', function () {
+        setTimeout(ajustarDataTables, 120);
+    });
+
     function iniciar() {
         iniciarFlashes(document);
         observarModales();
+        aplicarResponsive(document);
+        ajustarDataTables();
+        setTimeout(ajustarDataTables, 0);
+        setTimeout(ajustarDataTables, 300);
 
-        // Los modales se inyectan también desde includes que llegan después del script.
+        // Los modales se inyectan tambi?n desde includes que llegan despu?s del script.
         document.addEventListener('DOMContentLoaded', function () {
             iniciarFlashes(document);
             if (UI.observarModales) UI.observarModales();
+            aplicarResponsive(document);
+            ajustarDataTables();
         });
     }
 

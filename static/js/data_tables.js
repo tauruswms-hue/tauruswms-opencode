@@ -27,10 +27,19 @@ var DataTablesDefault = {
     "paging": false,
     "scrollY": "calc(100vh - 300px)",
     "scrollCollapse": true,
+    "autoWidth": false,
     "language": DataTablesEs
 };
 
 function initDataTable(selector, options) {
     var opts = $.extend({}, DataTablesDefault, options || {});
-    return $(selector).DataTable(opts);
+    // Responsive por defecto: scroll horizontal + reajuste en cambio de tama?o.
+    if (opts.scrollX === undefined) opts.scrollX = true;
+    var table = $(selector).DataTable(opts);
+    function ajustar() {
+        try { table.columns.adjust(); } catch (e) { /* noop */ }
+    }
+    $(window).on('resize orientationchange', ajustar);
+    setTimeout(ajustar, 0);
+    return table;
 }

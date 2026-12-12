@@ -2342,3 +2342,111 @@ textarea:focus-visible {
         scroll-behavior: auto !important;
     }
 }
+/* ============================================================================
+   BASE RESPONSIVE GLOBAL (aplica a toda la app)
+   Regla: todo formulario, grilla/tabla y objeto interactivo debe ser 100%
+   responsive (desktop/tablet/m?vil). Usar estas clases/patrones en pantallas
+   nuevas y no agregar anchos fijos que rompan el layout.
+   ============================================================================ */
+
+img, video, canvas, svg { max-width: 100%; height: auto; }
+input, select, textarea, button { max-width: 100%; font: inherit; }
+input[type="text"], input[type="number"], input[type="email"], input[type="password"],
+input[type="search"], input[type="date"], input[type="tel"], input[type="url"],
+select, textarea { min-width: 0; }
+
+.header-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap !important;
+}
+.header-actions > h1,
+.header-actions > h2,
+.header-actions > h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.header-actions .acciones,
+.header-actions .acciones-header,
+.header-actions > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap !important; }
+
+.materiales-container { max-width: 100%; box-sizing: border-box; }
+.table-card { max-width: 100%; overflow-x: auto; box-sizing: border-box; }
+
+/* Grillas / tablas */
+.table-responsive, .tabla-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { max-width: 100%; }
+.dataTables_wrapper { max-width: 100%; }
+.dataTables_wrapper .dataTables_scroll { overflow-x: auto; }
+.dataTables_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+
+/* Formularios */
+.form-row, .form-grid, .filters-row, .filtros-row, .toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.form-group { min-width: 0; }
+.form-group input, .form-group select, .form-group textarea { width: 100%; box-sizing: border-box; }
+
+/* Modales */
+.modal-overlay { padding: 10px; box-sizing: border-box; }
+.modal-content, .modal-card, .modal-dialog { max-width: min(100%, 100vw - 20px); box-sizing: border-box; }
+.modal-content { overflow-x: hidden; }
+.modal-content .modal-body, .modal-body { overflow-x: auto; }
+
+/* Botones / acciones */
+.btn-group, .actions-cell { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+@media screen and (max-width: 768px) {
+    .main-content { padding: 12px; }
+    .header-actions { flex-direction: column; align-items: stretch !important; }
+    .header-actions > div,
+    .header-actions .acciones,
+    .header-actions .acciones-header { width: 100%; }
+    .header-actions > div > button,
+    .header-actions > div > a,
+    .header-actions > div > .mat-dropdown,
+    .header-actions .acciones > button,
+    .header-actions .acciones > a { flex: 1 1 calc(50% - 10px); }
+    .header-actions > div > .mat-dropdown > button { width: 100%; justify-content: center; }
+    .header-actions button,
+    .header-actions a.btn,
+    .header-actions a.btn-add { justify-content: center; }
+    .dataTables_wrapper .dataTables_length,
+    .dataTables_wrapper .dataTables_filter,
+    .dataTables_wrapper .dataTables_info,
+    .dataTables_wrapper .dataTables_paginate { float: none; text-align: left; width: 100%; margin-bottom: 6px; }
+    .dataTables_wrapper .dataTables_filter label,
+    .dataTables_wrapper .dataTables_length label { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .modal-content, .modal-card { width: min(100%, 96vw) !important; margin: 0 auto; }
+    .table-card { padding: 10px !important; }
+    .form-row, .form-grid { flex-direction: column; }
+    .form-row > *, .form-grid > * { width: 100% !important; max-width: 100% !important; flex: 1 1 100% !important; }
+}
+
+@media screen and (max-width: 480px) {
+    .header-actions > div > button,
+    .header-actions > div > a,
+    .header-actions > div > .mat-dropdown,
+    .header-actions .acciones > button,
+    .header-actions .acciones > a { flex: 1 1 100%; }
+    .navbar { padding: 0 10px; }
+}
+
+/* Grillas/filtros declarados con grid inline (patr?n legacy) */
+@media screen and (max-width: 1024px) {
+  .materiales-container [style*="grid-template-columns"],
+  .table-card [style*="grid-template-columns"],
+  .modal-content [style*="grid-template-columns"],
+  .modal-body [style*="grid-template-columns"],
+  .filters [style*="grid-template-columns"],
+  .filtros [style*="grid-template-columns"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media screen and (max-width: 768px) {
+  .materiales-container [style*="grid-template-columns"],
+  .table-card [style*="grid-template-columns"],
+  .modal-content [style*="grid-template-columns"],
+  .modal-body [style*="grid-template-columns"],
+  .filters [style*="grid-template-columns"],
+  .filtros [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+}
+
+/* Evitar overflow horizontal accidental */
+html, body { max-width: 100%; overflow-x: hidden; }
+.main-content { max-width: 100%; overflow-x: hidden; }
