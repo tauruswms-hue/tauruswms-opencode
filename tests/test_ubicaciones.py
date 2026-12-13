@@ -68,13 +68,13 @@ def _fila(client, codigo):
 
 @pytest.fixture
 def maestros(wms, usuario_wms):
-    """Un tipo de salida y una zona de la empresa de prueba, una zona inactiva, y un tipo y una zona de otra empresa."""
+    """Un tipo de almacenamiento y una zona de la empresa de prueba, una zona inactiva, y un tipo y una zona de otra empresa."""
     tenant = usuario_wms['tenant_id']
     cur = wms.cursor()
     nombres = {clave: _codigo() for clave in ('tipo', 'tipo_ajeno', 'zona', 'zona_inactiva', 'zona_ajena')}
     # Los códigos de zona admiten 20 caracteres
-    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, 'S', %s)", (nombres['tipo'], tenant))
-    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, 'S', %s)", (nombres['tipo_ajeno'], tenant + 100000))
+    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)", (nombres['tipo'], tenant))
+    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)", (nombres['tipo_ajeno'], tenant + 100000))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona de prueba', 1, %s)", (nombres['zona'], tenant))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona inactiva', 0, %s)", (nombres['zona_inactiva'], tenant))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona ajena', 1, %s)", (nombres['zona_ajena'], tenant + 100000))
@@ -107,6 +107,29 @@ def test_alta_y_edicion(logged_client, wms, usuario_wms, maestros):
     u = _ubicacion(wms, codigo)
     assert u['descipcion'] is None and u['capacidad_maxima'] == 0 and u['tipoubicacion'] is None
     assert u['activo'] and u['disponible_salida'] and not u['disponible_entrada']
+
+
+@requires_db
+def test_capacidad_ilimitada_se_guarda_como_cero(logged_client, wms, maestros):
+    """El tilde "Capacidad ilimitada" fija la capacidad en 0 y en la grilla se muestra como Ilimitada."""
+    codigo, ids = _codigo(), maestros['ids']
+    assert _guardar(logged_client, codigo=codigo, tipoubicacion=ids['tipo'],
+                    capacidad_maxima='500', capacidad_ilimitada='on') == ['Ubicación guardada']
+    u = _ubicacion(wms, codigo)
+    assert u['capacidad_maxima'] == 0
+    assert 'Ilimitada' in _fila(logged_client, codigo)
+
+    # Sin el tilde se guarda el número indicado.
+    otro = _codigo()
+    _guardar(logged_client, codigo=otro, capacidad_maxima='25')
+    assert _ubicacion(wms, otro)['capacidad_maxima'] == 25
+    assert 'Ilimitada' not in _fila(logged_client, otro)
+
+    # En un archivo también se acepta el texto "ilimitada".
+    importado = _codigo()
+    _importar(logged_client, 'codigo,capacidad_maxima\n'
+                             f'{importado},ilimitada\n')
+    assert _ubicacion(wms, importado)['capacidad_maxima'] == 0
 
 
 @requires_db
@@ -169,6 +192,35 @@ def test_tipo_de_recepcion_es_siempre_de_entrada(logged_client, wms, usuario_wms
                              f'{codigo_importado},{nombre},9,Z9,,on\n')
     u = _ubicacion(wms, codigo_importado)
     assert u['disponible_entrada'] and not u['disponible_salida']
+    assert (u['orden_picking'], u['coordenadaA']) == (0, None)
+
+
+@requires_db
+def test_tipo_de_muelle_es_siempre_de_salida(logged_client, wms, usuario_wms, maestros):
+    """Un tipo de muelle (operacion S) siempre es de salida y no usa picking ni coordenadas."""
+    nombre = _codigo()
+    cur = wms.cursor()
+    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, 'S', %s)",
+                (nombre, usuario_wms['tenant_id']))
+    wms.commit()
+    cur.execute("SELECT id FROM tipoubicacion WHERE descripcion = %s", (nombre,))
+    tipo_muelle = cur.fetchone()['id']
+
+    codigo = _codigo()
+    assert _guardar(logged_client, codigo=codigo, tipoubicacion=tipo_muelle,
+                    orden_picking='7', coordenadaA='A1', coordenadaB='B2',
+                    disponible_entrada='on') == ['Ubicación guardada']
+    u = _ubicacion(wms, codigo)
+    assert u['tipoubicacion'] == tipo_muelle
+    assert u['disponible_salida'] and not u['disponible_entrada']
+    assert (u['orden_picking'], u['coordenadaA'], u['coordenadaB']) == (0, None, None)
+
+    # Al importar se aplica la misma regla.
+    codigo_importado = _codigo()
+    _importar(logged_client, 'codigo,tipoubicacion,orden_picking,coordenadaA,disponible_entrada,disponible_salida\n'
+                             f'{codigo_importado},{nombre},9,Z9,on,\n')
+    u = _ubicacion(wms, codigo_importado)
+    assert u['disponible_salida'] and not u['disponible_entrada']
     assert (u['orden_picking'], u['coordenadaA']) == (0, None)
 
 

@@ -60,15 +60,46 @@ def _entero(valor, rotulo):
 
 def _validar(datos):
     """Datos propios de una ubicación (formulario o fila importada), verificados."""
+    # Capacidad 0 = ilimitada (tilde del formulario o texto "ilimitada" en un archivo).
+    capacidad = datos.get('capacidad_maxima')
+    texto_capacidad = str(capacidad if capacidad is not None else '').strip().lower()
+    if str(datos.get('capacidad_ilimitada') or '').strip().lower() in _SI \
+            or texto_capacidad in ('ilimitada', 'ilimitado', 'sin limite', 'sin límite', 'inf', '∞'):
+        capacidad_maxima = 0
+    else:
+        capacidad_maxima = _entero(capacidad, 'Capacidad máxima')
     validos = {
         'codigo': _texto(datos, 'codigo', 'Código', LARGOS['codigo'], obligatorio=True),
         'descipcion': _texto(datos, 'descipcion', 'Descripción', LARGOS['descipcion']),
         'orden_picking': _entero(datos.get('orden_picking'), 'Orden de picking'),
-        'capacidad_maxima': _entero(datos.get('capacidad_maxima'), 'Capacidad máxima'),
+        'capacidad_maxima': capacidad_maxima,
     }
     for eje, campo in zip('ABCD', _COORDENADAS, strict=True):
         validos[campo] = _texto(datos, campo, f'Coordenada {eje}', LARGOS['coordenada'])
     return validos
+
+
+def _reglas_tipo(operacion, validos, origen, por_archivo=False):
+    """Entrada/Salida, orden de picking y coordenadas según la operación del tipo.
+
+    `R` (recepción) siempre es de entrada y `S` (muelle) siempre de salida; en ambos
+    casos no aplican el orden de picking ni las coordenadas.
+    """
+    op = str(operacion or '').upper()
+    if op == 'R':
+        entrada, salida = 1, 0
+    elif op == 'S':
+        entrada, salida = 0, 1
+    elif por_archivo:
+        entrada = _si_no(origen.get('disponible_entrada'))
+        salida = _si_no(origen.get('disponible_salida'))
+    else:
+        entrada = 1 if origen.get('disponible_entrada') else 0
+        salida = 1 if origen.get('disponible_salida') else 0
+    sin_picking = op in ('R', 'S')
+    orden = 0 if sin_picking else validos['orden_picking']
+    coordenadas = tuple(None if sin_picking else validos[c] for c in _COORDENADAS)
+    return entrada, salida, orden, coordenadas
 
 
 def _activo(valor, por_defecto=True):
@@ -235,11 +266,8 @@ def guardar():
                 aviso = _aviso_muelle(cursor, u_id)
 
             tipo_id, tipo_operacion = _tipo(cursor, d.get('tipoubicacion'), tenant_id)
-            es_recepcion = (str(tipo_operacion or '').upper() == 'R')
-            disponible_entrada = 1 if es_recepcion else (1 if d.get('disponible_entrada') else 0)
-            disponible_salida = 0 if es_recepcion else (1 if d.get('disponible_salida') else 0)
-            orden_picking = 0 if es_recepcion else datos['orden_picking']
-            coordenadas = tuple(None if es_recepcion else datos[c] for c in _COORDENADAS)
+            disponible_entrada, disponible_salida, orden_picking, coordenadas = _reglas_tipo(
+                tipo_operacion, datos, d)
             valores = (datos['codigo'], datos['descipcion'], tipo_id,
                        _zona(cursor, d.get('id_zona'), tenant_id), orden_picking,
                        *coordenadas, datos['capacidad_maxima'],
@@ -355,11 +383,8 @@ def importar():
                         omitidos.append(codigo)
                         continue
                     tipo_id, tipo_operacion = _tipo(cursor, row.get('tipoubicacion'), tenant_id, por_nombre=True)
-                    es_recepcion = (str(tipo_operacion or '').upper() == 'R')
-                    disponible_entrada = 1 if es_recepcion else _si_no(row.get('disponible_entrada'))
-                    disponible_salida = 0 if es_recepcion else _si_no(row.get('disponible_salida'))
-                    orden_picking = 0 if es_recepcion else datos['orden_picking']
-                    coordenadas = tuple(None if es_recepcion else datos[c] for c in _COORDENADAS)
+                    disponible_entrada, disponible_salida, orden_picking, coordenadas = _reglas_tipo(
+                        tipo_operacion, datos, row, por_archivo=True)
                     cursor.execute("""
                         INSERT INTO ubicaciones
                             (codigo, descipcion, tipoubicacion, id_zona, orden_picking,

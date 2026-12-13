@@ -149,7 +149,7 @@
                             D:{{ u.coordenadaD or '-' }}
                         </small>
                     </td>
-                    <td>{{ u.capacidad_maxima }}</td>
+                    <td>{% if u.capacidad_maxima %}{{ u.capacidad_maxima }}{% else %}<span title="Sin límite de unidades">Ilimitada</span>{% endif %}</td>
                     <td style="white-space:nowrap;">
                         {% if u.disponible_entrada %}Entrada{% endif %}{% if u.disponible_entrada and u.disponible_salida %} / {% endif %}{% if u.disponible_salida %}Salida{% endif %}{% if not u.disponible_entrada and not u.disponible_salida %}<span style="color:#ccc;">—</span>{% endif %}
                     </td>
