@@ -144,6 +144,35 @@ def test_tipo_y_zona_tienen_que_ser_de_la_empresa(logged_client, wms, maestros):
 
 
 @requires_db
+def test_tipo_de_recepcion_es_siempre_de_entrada(logged_client, wms, usuario_wms, maestros):
+    """Un tipo de recepción (operacion R) siempre es de entrada y no usa picking ni coordenadas."""
+    nombre = _codigo()
+    cur = wms.cursor()
+    cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, 'R', %s)",
+                (nombre, usuario_wms['tenant_id']))
+    wms.commit()
+    cur.execute("SELECT id FROM tipoubicacion WHERE descripcion = %s", (nombre,))
+    tipo_recepcion = cur.fetchone()['id']
+
+    codigo = _codigo()
+    assert _guardar(logged_client, codigo=codigo, tipoubicacion=tipo_recepcion,
+                    orden_picking='7', coordenadaA='A1', coordenadaB='B2',
+                    disponible_salida='on') == ['Ubicación guardada']
+    u = _ubicacion(wms, codigo)
+    assert u['tipoubicacion'] == tipo_recepcion
+    assert u['disponible_entrada'] and not u['disponible_salida']
+    assert (u['orden_picking'], u['coordenadaA'], u['coordenadaB']) == (0, None, None)
+
+    # Al importar se aplica la misma regla.
+    codigo_importado = _codigo()
+    _importar(logged_client, 'codigo,tipoubicacion,orden_picking,coordenadaA,disponible_entrada,disponible_salida\n'
+                             f'{codigo_importado},{nombre},9,Z9,,on\n')
+    u = _ubicacion(wms, codigo_importado)
+    assert u['disponible_entrada'] and not u['disponible_salida']
+    assert (u['orden_picking'], u['coordenadaA']) == (0, None)
+
+
+@requires_db
 def test_codigo_repetido_se_rechaza(logged_client, wms):
     codigo, otro = _codigo(), _codigo()
     _guardar(logged_client, codigo=codigo)

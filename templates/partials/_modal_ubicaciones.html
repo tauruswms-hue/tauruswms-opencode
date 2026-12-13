@@ -24,9 +24,9 @@
                         <div class="form-group">
                             <label>Tipo de Ubicación</label>
                             <select name="tipoubicacion" id="form_tipo">
-                                <option value="">Seleccione...</option>
+                                <option value="" data-operacion="">Seleccione...</option>
                                 {% for t in tipos %}
-                                <option value="{{ t.id }}">{{ t.descripcion }}</option>
+                                <option value="{{ t.id }}" data-operacion="{{ t.operacion or '' }}">{{ t.descripcion }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -47,7 +47,7 @@
                     </div>
                 </div>
 
-                <div class="form-section">
+                <div class="form-section" id="grupo-picking-coordenadas">
                     <h4><i class="fas fa-map-marker-alt"></i> Coordenadas</h4>
                     <div class="form-row">
                         <div class="form-group"><label>Eje A</label><input type="text" name="coordenadaA" id="form_coorA" maxlength="{{ largos.coordenada }}"></div>
@@ -64,9 +64,12 @@
                             <label>Capacidad Máxima (Unidades)</label>
                             <input type="number" name="capacidad_maxima" id="form_capacidad" value="0" min="0" step="1">
                         </div>
-                        <div class="form-group check-group" style="padding-top:20px;">
-                            <label><input type="checkbox" name="disponible_entrada" id="form_entrada" checked> Entrada</label>
-                            <label><input type="checkbox" name="disponible_salida" id="form_salida" checked> Salida</label>
+                        <div class="form-group check-group">
+                            <label>Permite</label>
+                            <div class="check-options">
+                                <label class="check-option"><input type="checkbox" name="disponible_entrada" id="form_entrada" checked> <span>Entrada</span></label>
+                                <label class="check-option"><input type="checkbox" name="disponible_salida" id="form_salida" checked> <span>Salida</span></label>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label title="Una ubicación inactiva no se ofrece en recepciones, OMC ni pedidos">Estado</label>

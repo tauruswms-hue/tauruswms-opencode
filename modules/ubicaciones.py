@@ -80,25 +80,25 @@ def _activo(valor, por_defecto=True):
 
 
 def _tipo(cursor, valor, tenant_id, por_nombre=False):
-    """Id del tipo de ubicación (None si no se indica). En un archivo se acepta su nombre o su id."""
+    """Devuelve (id, operacion) del tipo de ubicación (None, '') si no se indica. En archivo acepta nombre o id."""
     valor = str(valor if valor is not None else '').strip()
     if not valor:
-        return None
+        return None, ''
     filtro = "(%s IS NULL OR tenant_id = %s)"
     if por_nombre:
-        cursor.execute(f"SELECT id FROM tipoubicacion WHERE {quote('descripcion')} = %s AND {filtro}",
+        cursor.execute(f"SELECT id, operacion FROM tipoubicacion WHERE {quote('descripcion')} = %s AND {filtro}",
                        (valor, tenant_id, tenant_id))
         filas = cursor.fetchall()
         if len(filas) > 1:
             raise DatoInvalido(f'Tipo de ubicación: hay más de un tipo llamado "{valor}"; indicar su ID.')
         if filas:
-            return filas[0]['id']
+            return filas[0]['id'], str(filas[0].get('operacion') or '').upper()
     numero = valor[:-2] if valor.endswith('.0') else valor
     if numero.isdigit():
-        cursor.execute(f"SELECT id FROM tipoubicacion WHERE id = %s AND {filtro}", (int(numero), tenant_id, tenant_id))
+        cursor.execute(f"SELECT id, operacion FROM tipoubicacion WHERE id = %s AND {filtro}", (int(numero), tenant_id, tenant_id))
         fila = cursor.fetchone()
         if fila:
-            return fila['id']
+            return fila['id'], str(fila.get('operacion') or '').upper()
     raise DatoInvalido(f'Tipo de ubicación: no existe "{valor}".' if por_nombre
                        else 'Tipo de ubicación: el valor elegido no existe.')
 
@@ -234,10 +234,16 @@ def guardar():
                     raise DatoInvalido(f'No se puede inactivar la ubicación: {motivo}.')
                 aviso = _aviso_muelle(cursor, u_id)
 
-            valores = (datos['codigo'], datos['descipcion'], _tipo(cursor, d.get('tipoubicacion'), tenant_id),
-                       _zona(cursor, d.get('id_zona'), tenant_id), datos['orden_picking'],
-                       *(datos[c] for c in _COORDENADAS), datos['capacidad_maxima'],
-                       1 if d.get('disponible_entrada') else 0, 1 if d.get('disponible_salida') else 0, activo)
+            tipo_id, tipo_operacion = _tipo(cursor, d.get('tipoubicacion'), tenant_id)
+            es_recepcion = (str(tipo_operacion or '').upper() == 'R')
+            disponible_entrada = 1 if es_recepcion else (1 if d.get('disponible_entrada') else 0)
+            disponible_salida = 0 if es_recepcion else (1 if d.get('disponible_salida') else 0)
+            orden_picking = 0 if es_recepcion else datos['orden_picking']
+            coordenadas = tuple(None if es_recepcion else datos[c] for c in _COORDENADAS)
+            valores = (datos['codigo'], datos['descipcion'], tipo_id,
+                       _zona(cursor, d.get('id_zona'), tenant_id), orden_picking,
+                       *coordenadas, datos['capacidad_maxima'],
+                       disponible_entrada, disponible_salida, activo)
             if u_id:
                 cursor.execute("""UPDATE ubicaciones SET
                          codigo=%s, descipcion=%s, tipoubicacion=%s, id_zona=%s, orden_picking=%s,
@@ -348,6 +354,12 @@ def importar():
                     if _codigo_en_uso(cursor, codigo, tenant_id):
                         omitidos.append(codigo)
                         continue
+                    tipo_id, tipo_operacion = _tipo(cursor, row.get('tipoubicacion'), tenant_id, por_nombre=True)
+                    es_recepcion = (str(tipo_operacion or '').upper() == 'R')
+                    disponible_entrada = 1 if es_recepcion else _si_no(row.get('disponible_entrada'))
+                    disponible_salida = 0 if es_recepcion else _si_no(row.get('disponible_salida'))
+                    orden_picking = 0 if es_recepcion else datos['orden_picking']
+                    coordenadas = tuple(None if es_recepcion else datos[c] for c in _COORDENADAS)
                     cursor.execute("""
                         INSERT INTO ubicaciones
                             (codigo, descipcion, tipoubicacion, id_zona, orden_picking,
@@ -356,10 +368,10 @@ def importar():
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         datos['codigo'], datos['descipcion'],
-                        _tipo(cursor, row.get('tipoubicacion'), tenant_id, por_nombre=True),
+                        tipo_id,
                         _zona(cursor, row.get('id_zona'), tenant_id, por_codigo=True),
-                        datos['orden_picking'], *(datos[c] for c in _COORDENADAS), datos['capacidad_maxima'],
-                        _si_no(row.get('disponible_entrada')), _si_no(row.get('disponible_salida')),
+                        orden_picking, *coordenadas, datos['capacidad_maxima'],
+                        disponible_entrada, disponible_salida,
                         _activo(row.get('activo')), tenant_id,
                     ))
                     insertados += 1
