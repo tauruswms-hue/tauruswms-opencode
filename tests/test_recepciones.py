@@ -1,8 +1,10 @@
 """Recepciones: cabecera, renglones, cierre, confirmación por OMC, numeración por empresa e importación."""
 
 import io
+import json
 import re
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -87,12 +89,12 @@ def datos(wms, usuario_wms):
         d['prov_codigos'][id_prov] = codigo
         return id_prov
 
-    def material(trazabilidad='ninguna', activo=1, del_proveedor=True):
+    def material(trazabilidad='ninguna', activo=1, del_proveedor=True, nombre='Material de prueba'):
         codigo = _codigo()
         d.setdefault('mat_codigos', {})
         id_mat = _insertar(wms, """INSERT INTO materiales (codigo, nombre, trazabilidad, metodo_picking, activo, tenant_id)
-                                   VALUES (%s, 'Material de prueba', %s, 'libre', %s, %s)""",
-                           (codigo, trazabilidad, activo, tenant), 'materiales', 'id', 'codigo', codigo)
+                                   VALUES (%s, %s, %s, 'libre', %s, %s)""",
+                           (codigo, nombre, trazabilidad, activo, tenant), 'materiales', 'id', 'codigo', codigo)
         if del_proveedor:
             cur = wms.cursor()
             cur.execute("INSERT INTO material_proveedor (id_material, id_proveedor, es_habitual, tenant_id) VALUES (%s, %s, 1, %s)",
@@ -106,6 +108,7 @@ def datos(wms, usuario_wms):
     d['recep_inactiva'], d['recep_ajena'] = ubicacion(tipo_r, activo=0), ubicacion(tipo_r, de=tenant + 100000)
     d['proveedor'], d['proveedor_inactivo'] = proveedor(), proveedor(activo=0)
     d['material'], d['material_lote'] = material(), material('lote')
+    d['material_comillas'] = material(nombre='Tornillo 1/4" x 2"')
     d['material_ajeno_al_proveedor'], d['material_inactivo'] = material(del_proveedor=False), material(activo=0)
     return d
 
@@ -427,3 +430,24 @@ def test_la_ficha_de_una_recepcion_abierta_ofrece_cerrarla(logged_client, wms, d
     assert _recepcion(wms, id_recepcion)['estado'] == 'Abierta'          # tal cual, no 'ABIERTA'
     html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
     assert f'/recepciones/cerrar/{id_recepcion}' in html and '>Abierta</span>' in html
+
+
+@requires_db
+def test_los_nombres_con_comillas_no_rompen_el_buscador_ni_el_boton_editar(logged_client, wms, datos):
+    """Un material como Tornillo 1/4" x 2" rompía el HTML de los resultados del buscador
+    y del botón Editar: la comilla cerraba el atributo y el clic no hacía nada."""
+    id_recepcion, _ = _nueva(logged_client, datos)
+    assert _item(logged_client, id_recepcion, datos['material_comillas'], lote='LOTE"1',
+                 observaciones='Dice "x"')['ok'] is True
+    html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
+
+    # El botón de la grilla lleva los datos en un atributo JSON, no en un onclick con comillas
+    assert 'class="btn-editar-item"' in html and 'onclick="editarItem(' not in html
+    datos_item = json.loads(re.search(r"data-item='([^']*)'", html).group(1))
+    assert (datos_item['material_nombre'], datos_item['lote'], datos_item['observaciones']) == (
+        'Tornillo 1/4" x 2"', 'LOTE"1', 'Dice "x"')
+
+    # El desplegable del buscador se arma con nodos del DOM, sin onclick interpolado
+    plantilla = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
+    assert 'onclick="seleccionarMaterial(' not in plantilla
+    assert "document.createElement('div')" in plantilla and 'codigo.textContent' in plantilla

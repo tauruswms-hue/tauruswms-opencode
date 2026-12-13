@@ -3,6 +3,21 @@
 
 {% block content %}
 {% set total_recibido = detalle | sum(attribute='cantidad_recibida') %}
+<style>
+    /* Resultados del buscador de materiales: se arman con nodos del DOM, sin
+       HTML interpolado, para que los nombres con comillas no rompan el clic. */
+    .item-material {
+        padding: 10px 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 0.88rem;
+        line-height: 1.35;
+    }
+    .item-material:last-child { border-bottom: none; }
+    .item-material:hover, .item-material.activo { background: #f0f7ff; }
+    .item-material .mat-unidad { color: #27ae60; font-size: 0.8rem; }
+    .item-material .mat-meta { color: #888; font-size: 0.8rem; }
+</style>
 <div style="padding:20px; max-width:1200px; margin:auto;">
 
     <!-- ENCABEZADO -->
@@ -170,9 +185,12 @@
                 <input type="text" id="inp_buscar_mat"
                        placeholder="Buscar por código, descripción o código de barras..."
                        autocomplete="off"
+                       role="combobox" aria-expanded="false" aria-autocomplete="list"
+                       aria-controls="dropdown_mat" aria-label="Buscar material"
                        style="width:100%; padding:8px 8px 8px 32px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
                 <!-- Dropdown de resultados -->
-                <div id="dropdown_mat" style="display:none; position:absolute; top:100%; left:0; right:0;
+                <div id="dropdown_mat" role="listbox" aria-label="Materiales encontrados"
+                     style="display:none; position:absolute; top:100%; left:0; right:0;
                      background:white; border:1px solid #ddd; border-top:none; border-radius:0 0 4px 4px;
                      z-index:1000; max-height:220px; overflow-y:auto; box-shadow:0 4px 8px rgba(0,0,0,0.12);">
                 </div>
@@ -322,7 +340,20 @@
                         <td style="padding:10px; color:#666; font-size:0.85rem;">{{ d.observaciones or '—' }}</td>
                         {% if recepcion.estado == 'Abierta' %}
                         <td style="padding:10px; text-align:center; white-space:nowrap;">
-                            <button onclick="editarItem({{ d.id_detalle }}, {{ d.id_material }}, '{{ d.lote }}', '{{ d.fecha_vencimiento or '' }}', {{ d.cantidad_esperada }}, {{ d.cantidad_recibida }}, '{{ d.tipo_stock }}', '{{ d.observaciones or '' }}', '{{ d.material_codigo }}', '{{ d.material_nombre|replace("'", "\\'") }}', '{{ d.unidad_nombre or '' }}')"
+                            {% set item = {
+                                'id_detalle': d.id_detalle,
+                                'id_material': d.id_material,
+                                'lote': d.lote or '',
+                                'fecha_vencimiento': d.fecha_vencimiento.strftime('%Y-%m-%d') if d.fecha_vencimiento else '',
+                                'cantidad_esperada': d.cantidad_esperada | float,
+                                'cantidad_recibida': d.cantidad_recibida | float,
+                                'tipo_stock': d.tipo_stock or 'Libre Venta',
+                                'observaciones': d.observaciones or '',
+                                'material_codigo': d.material_codigo or '',
+                                'material_nombre': d.material_nombre or '',
+                                'unidad_nombre': d.unidad_nombre or ''
+                            } %}
+                            <button type="button" class="btn-editar-item" data-item='{{ item | tojson }}'
                                     style="background:none; border:none; cursor:pointer; color:#f39c12; margin:0 4px;" title="Editar">
                                 <i class="fas fa-edit"></i>
                             </button>
@@ -496,6 +527,8 @@ function filtrarUbicaciones(selectId, texto) {
 
 // ── Buscador de material (AJAX) ───────────────────────────
 let debounceTimer = null;
+let busquedaActual = 0;        // descarta respuestas que llegan tarde
+let materialesBuscados = {};   // id -> material que se está mostrando
 
 document.getElementById('inp_buscar_mat')?.addEventListener('input', function() {
     clearTimeout(debounceTimer);
@@ -505,39 +538,122 @@ document.getElementById('inp_buscar_mat')?.addEventListener('input', function() 
 });
 
 document.getElementById('inp_buscar_mat')?.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') cerrarDropdown();
+    const dd = document.getElementById('dropdown_mat');
+    if (e.key === 'Escape') { cerrarDropdown(); return; }
+    if (!dd || dd.style.display === 'none') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        moverSeleccion(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter') {
+        const activo = dd.querySelector('.item-material.activo');
+        if (activo) { e.preventDefault(); elegirMaterial(activo.dataset.id); }
+    }
 });
 
+function moverSeleccion(paso) {
+    const dd = document.getElementById('dropdown_mat');
+    const items = Array.from(dd.querySelectorAll('.item-material'));
+    if (!items.length) return;
+    let i = items.findIndex(it => it.classList.contains('activo'));
+    i = i < 0 ? (paso > 0 ? 0 : items.length - 1) : (i + paso + items.length) % items.length;
+    items.forEach(it => {
+        it.classList.remove('activo');
+        it.setAttribute('aria-selected', 'false');
+    });
+    items[i].classList.add('activo');
+    items[i].setAttribute('aria-selected', 'true');
+    items[i].scrollIntoView({block: 'nearest'});
+    document.getElementById('inp_buscar_mat').setAttribute('aria-activedescendant', items[i].id);
+}
+
 function buscarMaterialAjax(q) {
+    const pedido = ++busquedaActual;
     fetch(`/recepciones/buscar_materiales/${ID_PROVEEDOR}?q=${encodeURIComponent(q)}`)
-        .then(r => r.json())
-        .then(lista => mostrarDropdown(lista))
+        .then(r => r.ok ? r.json() : [])
+        .then(lista => {
+            if (pedido === busquedaActual) mostrarDropdown(Array.isArray(lista) ? lista : []);
+        })
         .catch(() => {});
 }
 
 function mostrarDropdown(lista) {
     const dd = document.getElementById('dropdown_mat');
+    dd.innerHTML = '';
+    materialesBuscados = {};
     if (!lista.length) {
-        dd.innerHTML = '<div style="padding:10px; color:#999; font-size:0.88rem;">Sin resultados</div>';
-        dd.style.display = 'block';
+        const vacio = document.createElement('div');
+        vacio.style.cssText = 'padding:10px; color:#999; font-size:0.88rem;';
+        vacio.textContent = 'Sin resultados';
+        dd.appendChild(vacio);
+        abrirDropdown();
         return;
     }
-    dd.innerHTML = lista.map(m => {
-        const barras = m.codigo_barras ? `<span style="color:#888; font-size:0.8rem;"> | CB: ${m.codigo_barras}</span>` : '';
-        const refprov = m.codigo_referencia_prov ? `<span style="color:#888; font-size:0.8rem;"> | Ref. prov: ${m.codigo_referencia_prov}</span>` : '';
-        const unidad = m.unidad_nombre ? `<span style="color:#27ae60; font-size:0.8rem;"> [${m.unidad_nombre}]</span>` : '';
-        return `<div onclick="seleccionarMaterial(${m.id}, '${escJS(m.codigo)}', '${escJS(m.nombre)}', '${escJS(m.unidad_nombre || '')}')"
-                     style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #f0f0f0; font-size:0.88rem;"
-                     onmouseover="this.style.background='#f0f7ff'" onmouseout="this.style.background=''">
-                    <strong>${escHTML(m.codigo)}</strong> — ${escHTML(m.nombre)}${unidad}${barras}${refprov}
-                </div>`;
-    }).join('');
+    lista.forEach(function(m) {
+        materialesBuscados[String(m.id)] = m;
+        const item = document.createElement('div');
+        item.className = 'item-material';
+        item.id = 'mat_opcion_' + m.id;
+        item.dataset.id = m.id;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', 'false');
+
+        const codigo = document.createElement('strong');
+        codigo.textContent = m.codigo || '';
+        item.appendChild(codigo);
+        item.appendChild(document.createTextNode(' — ' + (m.nombre || '')));
+        if (m.unidad_nombre) {
+            const unidad = document.createElement('span');
+            unidad.className = 'mat-unidad';
+            unidad.textContent = ' [' + m.unidad_nombre + ']';
+            item.appendChild(unidad);
+        }
+        if (m.codigo_barras) {
+            const barras = document.createElement('span');
+            barras.className = 'mat-meta';
+            barras.textContent = ' | CB: ' + m.codigo_barras;
+            item.appendChild(barras);
+        }
+        if (m.codigo_referencia_prov) {
+            const refprov = document.createElement('span');
+            refprov.className = 'mat-meta';
+            refprov.textContent = ' | Ref. prov: ' + m.codigo_referencia_prov;
+            item.appendChild(refprov);
+        }
+        dd.appendChild(item);
+    });
+    abrirDropdown();
+}
+
+function abrirDropdown() {
+    const dd = document.getElementById('dropdown_mat');
+    if (!dd) return;
     dd.style.display = 'block';
+    document.getElementById('inp_buscar_mat')?.setAttribute('aria-expanded', 'true');
 }
 
 function cerrarDropdown() {
     const dd = document.getElementById('dropdown_mat');
     if (dd) dd.style.display = 'none';
+    busquedaActual++;               // lo que llegue después ya no corresponde
+    materialesBuscados = {};
+    const input = document.getElementById('inp_buscar_mat');
+    input?.setAttribute('aria-expanded', 'false');
+    input?.removeAttribute('aria-activedescendant');
+}
+
+// Elegir con el mouse o con el dedo: pointerdown llega antes que cualquier
+// cierre por "clic afuera" y antes de que el campo pierda el foco.
+document.getElementById('dropdown_mat')?.addEventListener('pointerdown', function(e) {
+    const item = e.target.closest('.item-material');
+    if (!item) return;
+    e.preventDefault();
+    elegirMaterial(item.dataset.id);
+});
+
+function elegirMaterial(id) {
+    const m = materialesBuscados[String(id)];
+    if (!m) return;
+    seleccionarMaterial(m.id, m.codigo, m.nombre, m.unidad_nombre || '');
 }
 
 function seleccionarMaterial(id, codigo, nombre, unidad) {
@@ -558,8 +674,8 @@ function limpiarMaterial() {
     document.getElementById('inp_buscar_mat').focus();
 }
 
-// Cerrar dropdown al hacer clic fuera
-document.addEventListener('click', function(e) {
+// Cerrar dropdown al tocar fuera del cuadro de búsqueda
+document.addEventListener('pointerdown', function(e) {
     const wrap = document.getElementById('inp_buscar_mat')?.parentElement;
     if (wrap && !wrap.contains(e.target)) cerrarDropdown();
 });
@@ -608,6 +724,17 @@ function limpiarPanel() {
 }
 
 // ── Editar ítem ──────────────────────────────────────────
+// Los datos viajan en un atributo JSON: el nombre del material puede traer
+// comillas (pulgadas) y no tiene que romper el clic del botón.
+document.addEventListener('click', function(e) {
+    const boton = e.target.closest('.btn-editar-item');
+    if (!boton) return;
+    const d = JSON.parse(boton.dataset.item || '{}');
+    editarItem(d.id_detalle, d.id_material, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
+               d.cantidad_recibida, d.tipo_stock, d.observaciones, d.material_codigo,
+               d.material_nombre, d.unidad_nombre);
+});
+
 function editarItem(id_det, id_mat, lote, fvenc, cant_esp, cant_rec, tipo, obs, mat_codigo, mat_nombre, mat_unidad) {
     document.getElementById('edit_id_detalle').value = id_det;
     // Mostrar material como seleccionado (no se puede cambiar en edición)
@@ -711,12 +838,6 @@ function actualizarContador() {
 }
 
 // ── Helpers ──────────────────────────────────────────────
-function escJS(s) { return (s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
-function escHTML(s) {
-    const d = document.createElement('div');
-    d.textContent = s || '';
-    return d.innerHTML;
-}
 
 // Cerrar modal al hacer click fuera
 document.getElementById('modalCerrar')?.addEventListener('click', function(e) {
