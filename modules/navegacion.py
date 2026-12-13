@@ -201,6 +201,14 @@ NAVEGACION = (
                 'palabras_clave': 'tipos ubicacion muelles recepcion salida',
             },
             {
+                'clave': 'tipos_almacenamiento',
+                'etiqueta': 'Tipos de almacenamiento',
+                'icono': 'fas fa-layer-group',
+                'ruta': '/tipos-almacenamiento',
+                'endpoint': 'tipos_almacenamiento.listar',
+                'palabras_clave': 'tipos almacenamiento rack mezzanine vlm carrusel piso estructura',
+            },
+            {
                 'clave': 'stock',
                 'etiqueta': 'Stock',
                 'icono': 'fas fa-clipboard-check',

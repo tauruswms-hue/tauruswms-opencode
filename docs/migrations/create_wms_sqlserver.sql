@@ -35,6 +35,19 @@ CREATE TABLE [tipoubicacion] (
 );
 CREATE INDEX [idx_tipoubicacion_tenant] ON [tipoubicacion] ([tenant_id]);
 
+-- --- tipos_almacenamiento ---;
+CREATE TABLE [tipos_almacenamiento] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [codigo] NVARCHAR(20) NOT NULL,
+    [nombre] NVARCHAR(100) NOT NULL,
+    [descripcion] NVARCHAR(200),
+    [automatizado] BIT NOT NULL DEFAULT 0,
+    [activo] BIT NOT NULL DEFAULT 1,
+    [tenant_id] INT
+);
+CREATE INDEX [idx_tipos_almac_tenant] ON [tipos_almacenamiento] ([tenant_id]);
+CREATE UNIQUE INDEX [uk_tipos_almac_codigo_tenant] ON [tipos_almacenamiento] ([codigo], [tenant_id]);
+
 -- --- categorias ---;
 CREATE TABLE [categorias] (
     [id_categoria] INT IDENTITY(1,1) PRIMARY KEY,
@@ -98,6 +111,7 @@ CREATE TABLE [ubicaciones] (
     [nombre] NVARCHAR(100),
     [descipcion] NVARCHAR(200),
     [tipoubicacion] INT,
+    [id_tipo_almacenamiento] INT,
     [zona] NVARCHAR(50),
     [id_zona] INT,
     [pasillo] NVARCHAR(20),
@@ -116,12 +130,14 @@ CREATE TABLE [ubicaciones] (
     [activo] BIT NOT NULL DEFAULT 1,
     [tenant_id] INT,
     [created_at] DATETIME2 NOT NULL DEFAULT GETDATE(),
-    CONSTRAINT [fk_ubicaciones_id_zona] FOREIGN KEY ([id_zona]) REFERENCES [zonas] ([id]) ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT [fk_ubicaciones_id_zona] FOREIGN KEY ([id_zona]) REFERENCES [zonas] ([id]) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT [fk_ubicaciones_id_tipo_almacenamiento] FOREIGN KEY ([id_tipo_almacenamiento]) REFERENCES [tipos_almacenamiento] ([id]) ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE INDEX [idx_ubicaciones_tenant] ON [ubicaciones] ([tenant_id]);
 CREATE UNIQUE INDEX [uk_ubicaciones_codigo_tenant] ON [ubicaciones] ([codigo], [tenant_id]);
 CREATE INDEX [idx_ubi_zona] ON [ubicaciones] ([id_zona]);
 CREATE INDEX [idx_ubi_tipo] ON [ubicaciones] ([tipoubicacion]);
+CREATE INDEX [idx_ubi_tipo_almac] ON [ubicaciones] ([id_tipo_almacenamiento]);
 
 -- --- transportes ---;
 CREATE TABLE [transportes] (

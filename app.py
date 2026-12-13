@@ -81,6 +81,7 @@ from modules.rutas import rutas_bp
 from modules.schema_generator import ROUTE_CATALOG
 from modules.sql_dialect import quote as sql_quote
 from modules.stockcontable import stockcontable_bp
+from modules.tipos_almacenamiento import tipos_almacenamiento_bp
 from modules.tipoubicacion import tipoubicacion_bp
 from modules.transportes import transportes_bp
 from modules.ubicaciones import ubicaciones_bp
@@ -103,6 +104,7 @@ app.register_blueprint(clases_pedido_bp)
 app.register_blueprint(stockcontable_bp)
 app.register_blueprint(recepciones_bp)
 app.register_blueprint(zonas_bp)
+app.register_blueprint(tipos_almacenamiento_bp)
 app.register_blueprint(omc_bp)
 app.register_blueprint(inventario_bp)
 app.register_blueprint(despacho_bp)

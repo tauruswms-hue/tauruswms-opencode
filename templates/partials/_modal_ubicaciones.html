@@ -45,6 +45,20 @@
                                    min="0" step="1" value="0" required>
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label title="Estructura física: rack, mezzanine, VLM, carrusel, piso...">Tipo de Almacenamiento</label>
+                            <select name="id_tipo_almacenamiento" id="form_tipo_almacenamiento">
+                                <option value="">Sin definir</option>
+                                {% for ta in tipos_almacenamiento %}
+                                <option value="{{ ta.id }}"{% if not ta.activo %} data-inactivo="1"{% endif %}>{{ ta.codigo }} — {{ ta.nombre }}{% if not ta.activo %} (inactivo){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                            <small style="color:#888; display:block; margin-top:4px;">
+                                Es la estructura donde está la posición. No define el uso: eso es el Tipo de Ubicación.
+                            </small>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-section" id="grupo-picking-coordenadas">

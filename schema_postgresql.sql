@@ -157,6 +157,13 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/zonas/eliminar/*
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/zonas/importar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/zonas/exportar/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/zonas/plantilla/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/guardar') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/eliminar/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/sugeridos') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/importar') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/exportar/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/plantilla/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/guardar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/eliminar/*') ON CONFLICT DO NOTHING;
@@ -265,6 +272,7 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/unidades') ON CO
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/transportes') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/rutas') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos/ver/*') ON CONFLICT DO NOTHING;
@@ -326,6 +334,19 @@ CREATE TABLE "tipoubicacion" (
     "tenant_id" INTEGER
 );
 CREATE INDEX "idx_tipoubicacion_tenant" ON "tipoubicacion" ("tenant_id");
+
+-- --- tipos_almacenamiento ---;
+CREATE TABLE "tipos_almacenamiento" (
+    "id" SERIAL,
+    "codigo" VARCHAR(20) NOT NULL,
+    "nombre" VARCHAR(100) NOT NULL,
+    "descripcion" VARCHAR(200),
+    "automatizado" BOOLEAN NOT NULL DEFAULT FALSE,
+    "activo" BOOLEAN NOT NULL DEFAULT TRUE,
+    "tenant_id" INTEGER
+);
+CREATE INDEX "idx_tipos_almac_tenant" ON "tipos_almacenamiento" ("tenant_id");
+CREATE UNIQUE INDEX "uk_tipos_almac_codigo_tenant" ON "tipos_almacenamiento" ("codigo", "tenant_id");
 
 -- --- categorias ---;
 CREATE TABLE "categorias" (
@@ -390,6 +411,7 @@ CREATE TABLE "ubicaciones" (
     "nombre" VARCHAR(100),
     "descipcion" VARCHAR(200),
     "tipoubicacion" INTEGER,
+    "id_tipo_almacenamiento" INTEGER,
     "zona" VARCHAR(50),
     "id_zona" INTEGER,
     "pasillo" VARCHAR(20),
@@ -408,12 +430,14 @@ CREATE TABLE "ubicaciones" (
     "activo" BOOLEAN NOT NULL DEFAULT TRUE,
     "tenant_id" INTEGER,
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "fk_ubicaciones_id_zona" FOREIGN KEY ("id_zona") REFERENCES "zonas" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "fk_ubicaciones_id_zona" FOREIGN KEY ("id_zona") REFERENCES "zonas" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "fk_ubicaciones_id_tipo_almacenamiento" FOREIGN KEY ("id_tipo_almacenamiento") REFERENCES "tipos_almacenamiento" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE INDEX "idx_ubicaciones_tenant" ON "ubicaciones" ("tenant_id");
 CREATE UNIQUE INDEX "uk_ubicaciones_codigo_tenant" ON "ubicaciones" ("codigo", "tenant_id");
 CREATE INDEX "idx_ubi_zona" ON "ubicaciones" ("id_zona");
 CREATE INDEX "idx_ubi_tipo" ON "ubicaciones" ("tipoubicacion");
+CREATE INDEX "idx_ubi_tipo_almac" ON "ubicaciones" ("id_tipo_almacenamiento");
 
 -- --- transportes ---;
 CREATE TABLE "transportes" (

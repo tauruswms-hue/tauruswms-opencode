@@ -154,6 +154,29 @@ def _zona(cursor, valor, tenant_id, por_codigo=False):
     raise DatoInvalido(f'Zona: no existe "{valor}".' if por_codigo else 'Zona: el valor elegido no existe.')
 
 
+def _tipo_almacenamiento(cursor, valor, tenant_id, por_archivo=False):
+    """Id del tipo de almacenamiento (None si no se indica). En un archivo se acepta código, nombre o id."""
+    valor = str(valor if valor is not None else '').strip()
+    if not valor:
+        return None
+    filtro = "(%s IS NULL OR tenant_id = %s)"
+    if por_archivo:
+        for columna in ('codigo', 'nombre'):
+            cursor.execute(f"SELECT id FROM tipos_almacenamiento WHERE {columna} = %s AND {filtro}",
+                           (valor, tenant_id, tenant_id))
+            fila = cursor.fetchone()
+            if fila:
+                return fila['id']
+    numero = valor[:-2] if valor.endswith('.0') else valor
+    if numero.isdigit():
+        cursor.execute(f"SELECT id FROM tipos_almacenamiento WHERE id = %s AND {filtro}", (int(numero), tenant_id, tenant_id))
+        fila = cursor.fetchone()
+        if fila:
+            return fila['id']
+    raise DatoInvalido(f'Tipo de almacenamiento: no existe "{valor}".' if por_archivo
+                       else 'Tipo de almacenamiento: el valor elegido no existe.')
+
+
 def _codigo_en_uso(cursor, codigo, tenant_id, excluir_id=0):
     cursor.execute("""SELECT id FROM ubicaciones
                       WHERE codigo = %s AND id <> %s AND (%s IS NULL OR tenant_id = %s)""",
@@ -208,9 +231,12 @@ def listar():
         with conn.cursor() as cursor:
             cursor.execute(f"""
                 SELECT u.*, t.{quote('descripcion')} AS tipo_nombre,
+                       ta.codigo AS tipo_almacenamiento_codigo,
+                       ta.nombre AS tipo_almacenamiento_nombre,
                        z.codigo AS zona_codigo, z.nombre AS zona_nombre
                 FROM ubicaciones u
                 LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
+                LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id
                 LEFT JOIN zonas z ON u.id_zona = z.id
                 WHERE (%s IS NULL OR u.tenant_id = %s)
                 ORDER BY z.codigo, u.orden_picking, u.codigo
@@ -220,6 +246,11 @@ def listar():
             cursor.execute(f"SELECT * FROM tipoubicacion WHERE (%s IS NULL OR tenant_id = %s) ORDER BY {quote('descripcion')}", (tenant_id, tenant_id))
             tipos = cursor.fetchall()
 
+            # Con los inactivos: la ficha los oculta, salvo el que la ubicación ya tiene
+            cursor.execute("""SELECT id, codigo, nombre, activo FROM tipos_almacenamiento
+                              WHERE (%s IS NULL OR tenant_id = %s) ORDER BY codigo""", (tenant_id, tenant_id))
+            tipos_almacenamiento = cursor.fetchall()
+
             # Con las inactivas: la ficha las oculta, salvo la que la ubicación ya tiene
             cursor.execute("SELECT id, codigo, nombre, activo FROM zonas WHERE (%s IS NULL OR tenant_id = %s) ORDER BY codigo", (tenant_id, tenant_id))
             zonas = cursor.fetchall()
@@ -227,6 +258,7 @@ def listar():
         return render_template('ubicaciones.html',
                                ubicaciones=ubicaciones,
                                tipos=tipos,
+                               tipos_almacenamiento=tipos_almacenamiento,
                                zonas=zonas,
                                largos=LARGOS)
     finally:
@@ -268,22 +300,23 @@ def guardar():
             tipo_id, tipo_operacion = _tipo(cursor, d.get('tipoubicacion'), tenant_id)
             disponible_entrada, disponible_salida, orden_picking, coordenadas = _reglas_tipo(
                 tipo_operacion, datos, d)
-            valores = (datos['codigo'], datos['descipcion'], tipo_id,
+            tipo_almacenamiento_id = _tipo_almacenamiento(cursor, d.get('id_tipo_almacenamiento'), tenant_id)
+            valores = (datos['codigo'], datos['descipcion'], tipo_id, tipo_almacenamiento_id,
                        _zona(cursor, d.get('id_zona'), tenant_id), orden_picking,
                        *coordenadas, datos['capacidad_maxima'],
                        disponible_entrada, disponible_salida, activo)
             if u_id:
                 cursor.execute("""UPDATE ubicaciones SET
-                         codigo=%s, descipcion=%s, tipoubicacion=%s, id_zona=%s, orden_picking=%s,
+                         codigo=%s, descipcion=%s, tipoubicacion=%s, id_tipo_almacenamiento=%s, id_zona=%s, orden_picking=%s,
                          coordenadaA=%s, coordenadaB=%s, coordenadaC=%s, coordenadaD=%s,
                          capacidad_maxima=%s, disponible_entrada=%s, disponible_salida=%s, activo=%s
                          WHERE id=%s""", (*valores, u_id))
             else:
                 cursor.execute("""INSERT INTO ubicaciones
-                         (codigo, descipcion, tipoubicacion, id_zona, orden_picking,
+                         (codigo, descipcion, tipoubicacion, id_tipo_almacenamiento, id_zona, orden_picking,
                           coordenadaA, coordenadaB, coordenadaC, coordenadaD,
                           capacidad_maxima, disponible_entrada, disponible_salida, activo, tenant_id)
-                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", (*valores, tenant_id))
+                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", (*valores, tenant_id))
 
             conn.commit()
             flash("Ubicación guardada", "success")
@@ -338,17 +371,20 @@ def eliminar(id):
 
 
 # ── Batch: definición de columnas ─────────────────────────────────────────────
-# tipoubicacion lleva el nombre del tipo e id_zona el código de la zona: es lo que
-# lee la importación y lo que vale en cualquier servidor (los ID internos cambian).
+# tipoubicacion lleva el nombre del tipo, tipo_almacenamiento el código del tipo de
+# almacenamiento e id_zona el código de la zona: es lo que lee la importación y lo
+# que vale en cualquier servidor (los ID internos cambian).
 _CAMPOS_EXPORT = ['codigo', 'descipcion', 'tipo_nombre', 'tipoubicacion',
+                  'tipo_almacenamiento',
                   'zona_codigo', 'id_zona', 'orden_picking',
                   'coordenadaA', 'coordenadaB', 'coordenadaC', 'coordenadaD',
                   'capacidad_maxima', 'disponible_entrada', 'disponible_salida', 'activo']
-_CAMPOS_IMPORT = ['codigo', 'descipcion', 'tipoubicacion', 'id_zona',
+_CAMPOS_IMPORT = ['codigo', 'descipcion', 'tipoubicacion', 'tipo_almacenamiento', 'id_zona',
                   'orden_picking', 'coordenadaA', 'coordenadaB', 'coordenadaC', 'coordenadaD',
                   'capacidad_maxima', 'disponible_entrada', 'disponible_salida', 'activo']
-# El tipo y la zona del ejemplo van vacíos: dependen de los tipos y zonas de cada instalación
-_EJEMPLO_IMPORT = ['UB-001', 'Pasillo A - Estante 1', '', '',
+# El tipo, el tipo de almacenamiento y la zona del ejemplo van vacíos: dependen de los
+# catálogos de cada instalación
+_EJEMPLO_IMPORT = ['UB-001', 'Pasillo A - Estante 1', '', '', '',
                    '10', 'A1', 'B2', 'C3', '', '100', '1', '1', '1']
 
 
@@ -385,15 +421,17 @@ def importar():
                     tipo_id, tipo_operacion = _tipo(cursor, row.get('tipoubicacion'), tenant_id, por_nombre=True)
                     disponible_entrada, disponible_salida, orden_picking, coordenadas = _reglas_tipo(
                         tipo_operacion, datos, row, por_archivo=True)
+                    tipo_almacenamiento_id = _tipo_almacenamiento(
+                        cursor, row.get('tipo_almacenamiento'), tenant_id, por_archivo=True)
                     cursor.execute("""
                         INSERT INTO ubicaciones
-                            (codigo, descipcion, tipoubicacion, id_zona, orden_picking,
+                            (codigo, descipcion, tipoubicacion, id_tipo_almacenamiento, id_zona, orden_picking,
                              coordenadaA, coordenadaB, coordenadaC, coordenadaD,
                              capacidad_maxima, disponible_entrada, disponible_salida, activo, tenant_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         datos['codigo'], datos['descipcion'],
-                        tipo_id,
+                        tipo_id, tipo_almacenamiento_id,
                         _zona(cursor, row.get('id_zona'), tenant_id, por_codigo=True),
                         orden_picking, *coordenadas, datos['capacidad_maxima'],
                         disponible_entrada, disponible_salida,
@@ -419,11 +457,13 @@ def exportar(formato):
         with conn.cursor() as cursor:
             cursor.execute(f"""
                 SELECT u.codigo, u.descipcion, t.{quote('descripcion')} AS tipo_nombre, u.tipoubicacion,
+                       ta.codigo AS tipo_almacenamiento_codigo, u.id_tipo_almacenamiento,
                        z.codigo AS zona_codigo, u.id_zona, u.orden_picking,
                        u.coordenadaA, u.coordenadaB, u.coordenadaC, u.coordenadaD,
                        u.capacidad_maxima, u.disponible_entrada, u.disponible_salida, u.activo
                 FROM ubicaciones u
                 LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
+                LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id
                 LEFT JOIN zonas z ON u.id_zona = z.id
                 WHERE (%s IS NULL OR u.tenant_id = %s)
                 ORDER BY z.codigo, u.orden_picking, u.codigo
@@ -433,6 +473,7 @@ def exportar(formato):
         conn.close()
     for r in rows:
         r['tipoubicacion'] = r['tipo_nombre'] or r['tipoubicacion']
+        r['tipo_almacenamiento'] = r['tipo_almacenamiento_codigo']
         r['id_zona'] = r['zona_codigo'] or r['id_zona']
 
     if formato == 'csv':

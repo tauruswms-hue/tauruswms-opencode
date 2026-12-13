@@ -208,6 +208,23 @@ WMS_TABLES = [
         ],
     },
     {
+        "name": "tipos_almacenamiento",
+        "comment": "Estructura física de la ubicación (rack, mezzanine, VLM, piso...), descriptiva y por tenant",
+        "columns": [
+            {"name": "id",           "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "codigo",       "type": "varchar(20)",  "not_null": True},
+            {"name": "nombre",       "type": "varchar(100)", "not_null": True},
+            {"name": "descripcion",  "type": "varchar(200)"},
+            {"name": "automatizado", "type": "boolean", "not_null": True, "default": False},
+            {"name": "activo",       "type": "boolean", "not_null": True, "default": True},
+            {"name": "tenant_id",    "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_id"], "name": "idx_tipos_almac_tenant"},
+            {"columns": ["codigo", "tenant_id"], "name": "uk_tipos_almac_codigo_tenant", "unique": True},
+        ],
+    },
+    {
         "name": "categorias",
         "columns": [
             {"name": "id_categoria", "type": "int",          "pk": True, "autoincrement": True},
@@ -284,6 +301,7 @@ WMS_TABLES = [
             {"name": "nombre",             "type": "varchar(100)"},
             {"name": "descipcion",         "type": "varchar(200)"},
             {"name": "tipoubicacion",      "type": "int"},
+            {"name": "id_tipo_almacenamiento", "type": "int"},
             {"name": "zona",               "type": "varchar(50)"},
             {"name": "id_zona",            "type": "int"},
             {"name": "pasillo",            "type": "varchar(20)"},
@@ -308,9 +326,12 @@ WMS_TABLES = [
             {"columns": ["codigo", "tenant_id"], "name": "uk_ubicaciones_codigo_tenant", "unique": True},
             {"columns": ["id_zona"],       "name": "idx_ubi_zona"},
             {"columns": ["tipoubicacion"], "name": "idx_ubi_tipo"},
+            {"columns": ["id_tipo_almacenamiento"], "name": "idx_ubi_tipo_almac"},
         ],
         "foreign_keys": [
             {"columns": ["id_zona"], "ref_table": "zonas", "ref_columns": ["id"],
+             "on_update": "CASCADE", "on_delete": "SET NULL"},
+            {"columns": ["id_tipo_almacenamiento"], "ref_table": "tipos_almacenamiento", "ref_columns": ["id"],
              "on_update": "CASCADE", "on_delete": "SET NULL"},
         ],
     },
@@ -1058,6 +1079,11 @@ ROUTE_CATALOG = [
         "/zonas", "/zonas/guardar", "/zonas/eliminar/*",
         "/zonas/importar", "/zonas/exportar/*", "/zonas/plantilla/*",
     ]},
+    {"grupo": "Tipos de almacenamiento", "rutas": [
+        "/tipos-almacenamiento", "/tipos-almacenamiento/guardar", "/tipos-almacenamiento/eliminar/*",
+        "/tipos-almacenamiento/sugeridos", "/tipos-almacenamiento/importar",
+        "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
+    ]},
     {"grupo": "Clases de pedido", "rutas": [
         "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
         "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
@@ -1122,6 +1148,9 @@ ROUTES_OPERADOR = [
     "/tipoubicacion/importar", "/tipoubicacion/exportar/*", "/tipoubicacion/plantilla/*",
     "/zonas", "/zonas/guardar", "/zonas/eliminar/*",
     "/zonas/importar", "/zonas/exportar/*", "/zonas/plantilla/*",
+    "/tipos-almacenamiento", "/tipos-almacenamiento/guardar", "/tipos-almacenamiento/eliminar/*",
+    "/tipos-almacenamiento/sugeridos", "/tipos-almacenamiento/importar",
+    "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
     "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
     "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
     "/clases-pedido/plantilla-datos/*",
@@ -1162,7 +1191,7 @@ ROUTES_OPERADOR = [
 ROUTES_CONSULTA = [
     "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/ubicaciones", "/tipoubicacion", "/proveedores",
     "/clientes", "/categorias", "/unidades", "/transportes", "/rutas",
-    "/zonas", "/clases-pedido",
+    "/zonas", "/tipos-almacenamiento", "/clases-pedido",
     "/pedidos", "/pedidos/ver/*", "/pedidos/filtros/*",
     "/pedidos/buscar_contenedores", "/pedidos/contenedor_stock",
     "/recepciones", "/recepciones/ver/*", "/recepciones/buscar_*",

@@ -15,7 +15,7 @@
         <h1>Diagrama de taurus_wms</h1>
         <p class="bajada">Tablas de la base operativa y cómo se relacionan, divididas en áreas: depósito, materiales, distribución, stock, recepciones, pedidos, órdenes de movimiento e inventarios.</p>
 
-        <p>25 tablas, 31 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
+        <p>26 tablas, 32 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
         <a href="../../inicio/base-de-datos/taurus-wms.html">taurus_wms</a>.</p>
 
         <h2>Cómo leer los diagramas</h2>
@@ -35,45 +35,46 @@
         </ul>
 
         <h2>Mapa general</h2>
-        <p>La base tiene 25 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
+        <p>La base tiene 26 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
         cuáles depende cada una: la flecha apunta al área cuyas tablas se usan. A la izquierda quedan los datos
         maestros, que no dependen de nadie; a la derecha, las operaciones, que se apoyan en ellos. Cada caja
         lleva al diagrama detallado de su área.</p>
         <div class="diagrama ancho">
 <svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1048 351" width="1048" height="351" role="img" aria-label="Mapa de áreas de taurus_wms">
 <defs><marker id="flecha-wms-mapa-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-mapa-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-mapa-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-mapa-3" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c3" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-mapa-4" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c4" d="M0,5 L10,1 L10,9 z"/></marker></defs>
-<path class="rel c0" d="M222,58 C254,58.0 254,29.0 286,29.0" marker-start="url(#flecha-wms-mapa-0)"><title>Clientes y distribución usa tablas de Depósito: transportes → ubicaciones</title></path>
-<path class="rel c0" d="M222,58 C254,58.0 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-0)"><title>Stock usa tablas de Depósito: stock_movimientos → ubicaciones, stockcontable → ubicaciones</title></path>
-<path class="rel c1" d="M222,173 C254,173.0 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-1)"><title>Stock usa tablas de Materiales y proveedores: stock_movimientos → materiales, stockcontable → materiales</title></path>
-<path class="rel c1" d="M222,173 C250,173.0 250,151.0 278,151.0 L500,151 C528,151.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales</title></path>
-<path class="rel c0" d="M222,58 C250,58.0 250,3.0 278,3.0 L500,3 C528,3.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones</title></path>
+<path class="rel c0" d="M222,48 C254,48.5 254,29.0 286,29.0" marker-start="url(#flecha-wms-mapa-0)"><title>Clientes y distribución usa tablas de Depósito: transportes → ubicaciones</title></path>
+<path class="rel c0" d="M222,48 C254,48.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-0)"><title>Stock usa tablas de Depósito: stock_movimientos → ubicaciones, stockcontable → ubicaciones</title></path>
+<path class="rel c1" d="M222,182 C254,182.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-1)"><title>Stock usa tablas de Materiales y proveedores: stock_movimientos → materiales, stockcontable → materiales</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,151.0 278,151.0 L500,151 C528,151.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,3.0 278,3.0 L500,3 C528,3.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones</title></path>
 <path class="rel c2" d="M492,29 C524,29.0 524,192.0 556,192.0" marker-start="url(#flecha-wms-mapa-2)"><title>Pedidos usa tablas de Clientes y distribución: pedidos_cabecera → clientes, pedidos_cabecera → rutas, pedidos_cabecera → transportes</title></path>
-<path class="rel c1" d="M222,173 C250,173.0 250,156.0 278,156.0 L500,156 C528,156.0 528,192.0 556,192.0" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales</title></path>
-<path class="rel c0" d="M222,58 C250,58.0 250,161.0 278,161.0 L500,161 C524,161.0 524,166.0 548,166.0 L770,166 C798,166.0 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,156.0 278,156.0 L500,156 C528,156.0 528,192.0 556,192.0" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,161.0 278,161.0 L500,161 C524,161.0 524,166.0 548,166.0 L770,166 C798,166.0 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
 <path class="rel c3" d="M762,96 C794,96.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-3)"><title>Órdenes de movimiento (OMC) usa tablas de Recepciones: omc → recepciones_cabecera</title></path>
 <path class="rel c4" d="M762,192 C794,192.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-4)"><title>Órdenes de movimiento (OMC) usa tablas de Pedidos: omc → pedidos_cabecera</title></path>
-<path class="rel c0" d="M222,58 C254,58.0 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-0)"><title>Inventarios usa tablas de Depósito: inventarios_detalle → ubicaciones</title></path>
-<path class="rel c1" d="M222,173 C254,173.0 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-1)"><title>Inventarios usa tablas de Materiales y proveedores: inventarios_detalle → materiales</title></path>
+<path class="rel c0" d="M222,48 C254,48.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-0)"><title>Inventarios usa tablas de Depósito: inventarios_detalle → ubicaciones</title></path>
+<path class="rel c1" d="M222,182 C254,182.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-1)"><title>Inventarios usa tablas de Materiales y proveedores: inventarios_detalle → materiales</title></path>
 <a href="#area-deposito"><g class="tabla">
-<rect class="caja" x="16" y="45" width="206" height="89" rx="5"/>
-<path class="titulo" d="M16,71 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="62">Depósito</text>
-<rect class="franja c0" x="216" y="74" width="4" height="57" rx="2"/>
-<text class="col" x="26" y="85">zonas</text>
-<text class="col" x="26" y="104">tipoubicacion</text>
-<text class="col" x="26" y="123">ubicaciones</text>
+<rect class="caja" x="16" y="36" width="206" height="108" rx="5"/>
+<path class="titulo" d="M16,62 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="52">Depósito</text>
+<rect class="franja c0" x="216" y="64" width="4" height="76" rx="2"/>
+<text class="col" x="26" y="76">zonas</text>
+<text class="col" x="26" y="94">tipoubicacion</text>
+<text class="col" x="26" y="114">tipos_almacenamiento</text>
+<text class="col" x="26" y="132">ubicaciones</text>
 </g></a>
 <a href="#area-materiales"><g class="tabla">
-<rect class="caja" x="16" y="160" width="206" height="146" rx="5"/>
-<path class="titulo" d="M16,186 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="177">Materiales y proveedores</text>
-<rect class="franja c1" x="216" y="189" width="4" height="114" rx="2"/>
-<text class="col" x="26" y="200">categorias</text>
-<text class="col" x="26" y="219">unidades_medida</text>
-<text class="col" x="26" y="238">materiales</text>
-<text class="col" x="26" y="257">material_presentaciones</text>
-<text class="col" x="26" y="276">proveedores</text>
-<text class="col" x="26" y="295">material_proveedor</text>
+<rect class="caja" x="16" y="170" width="206" height="146" rx="5"/>
+<path class="titulo" d="M16,196 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="186">Materiales y proveedores</text>
+<rect class="franja c1" x="216" y="198" width="4" height="114" rx="2"/>
+<text class="col" x="26" y="210">categorias</text>
+<text class="col" x="26" y="228">unidades_medida</text>
+<text class="col" x="26" y="248">materiales</text>
+<text class="col" x="26" y="266">material_presentaciones</text>
+<text class="col" x="26" y="286">proveedores</text>
+<text class="col" x="26" y="304">material_proveedor</text>
 </g></a>
 <a href="#area-distribucion"><g class="tabla">
 <rect class="caja" x="286" y="16" width="206" height="127" rx="5"/>
@@ -130,7 +131,7 @@
             <table>
                 <thead><tr><th>Área</th><th>Tablas</th></tr></thead>
                 <tbody>
-                    <tr><td><a href="#area-deposito">Depósito</a></td><td><code>zonas</code>, <code>tipoubicacion</code>, <code>ubicaciones</code></td></tr>
+                    <tr><td><a href="#area-deposito">Depósito</a></td><td><code>zonas</code>, <code>tipoubicacion</code>, <code>tipos_almacenamiento</code>, <code>ubicaciones</code></td></tr>
                     <tr><td><a href="#area-materiales">Materiales y proveedores</a></td><td><code>categorias</code>, <code>unidades_medida</code>, <code>materiales</code>, <code>material_presentaciones</code>, <code>proveedores</code>, <code>material_proveedor</code></td></tr>
                     <tr><td><a href="#area-distribucion">Clientes y distribución</a></td><td><code>rutas</code>, <code>transportes</code>, <code>transporte_rutas</code>, <code>clientes</code>, <code>cliente_contactos</code></td></tr>
                     <tr><td><a href="#area-stock">Stock</a></td><td><code>stockcontable</code>, <code>stock_movimientos</code></td></tr>
@@ -145,12 +146,13 @@
         <h2>Diagramas por área</h2>
 
         <h3 id="area-deposito">Depósito</h3>
-        <p>La estructura física: cada ubicación pertenece a una zona y tiene un tipo.</p>
+        <p>La estructura física: cada ubicación pertenece a una zona, tiene un tipo de ubicación (que define su uso: recepción, muelle o almacenamiento) y un tipo de almacenamiento (la estructura: rack, mezzanine, VLM, piso...).</p>
         <div class="diagrama ancho">
-<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 198" width="576" height="198" role="img" aria-label="Diagrama del área Depósito de taurus_wms">
-<defs><marker id="flecha-wms-deposito-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-deposito-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker></defs>
-<path class="rel c0" d="M246,52 C288,51.5 288,118.5 330,118.5" marker-start="url(#flecha-wms-deposito-0)"><title>ubicaciones.id_zona → zonas.id</title></path>
-<path class="rel c1 logica" d="M246,148 C288,147.5 288,99.5 330,99.5" marker-start="url(#flecha-wms-deposito-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
+<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 294" width="576" height="294" role="img" aria-label="Diagrama del área Depósito de taurus_wms">
+<defs><marker id="flecha-wms-deposito-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-deposito-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-deposito-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker></defs>
+<path class="rel c0" d="M246,52 C288,51.5 288,176.0 330,176.0" marker-start="url(#flecha-wms-deposito-0)"><title>ubicaciones.id_zona → zonas.id</title></path>
+<path class="rel c2" d="M246,244 C288,243.5 288,157.0 330,157.0" marker-start="url(#flecha-wms-deposito-2)"><title>ubicaciones.id_tipo_almacenamiento → tipos_almacenamiento.id</title></path>
+<path class="rel c1 logica" d="M246,148 C288,147.5 288,138.0 330,138.0" marker-start="url(#flecha-wms-deposito-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
 <g class="tabla">
 <rect class="caja" x="16" y="16" width="230" height="70" rx="5"/>
 <path class="titulo" d="M16,42 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
@@ -170,16 +172,27 @@
 <text class="resto" x="26" y="171">+ 4 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="45" width="230" height="108" rx="5"/>
-<path class="titulo" d="M330,71 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="62">ubicaciones</text>
-<text class="col" x="340" y="85">id</text>
-<text class="marca" x="546" y="85" text-anchor="end">PK</text>
-<text class="col" x="340" y="104">tipoubicacion</text>
-<text class="marca" x="546" y="104" text-anchor="end">REF</text>
-<text class="col" x="340" y="123">id_zona</text>
-<text class="marca" x="546" y="123" text-anchor="end">FK</text>
-<text class="resto" x="340" y="142">+ 20 columnas más</text>
+<rect class="caja" x="16" y="208" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,234 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="225">tipos_almacenamiento</text>
+<rect class="franja c2" x="240" y="237" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="248">id</text>
+<text class="marca" x="232" y="248" text-anchor="end">PK</text>
+<text class="resto" x="26" y="267">+ 6 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="330" y="84" width="230" height="127" rx="5"/>
+<path class="titulo" d="M330,110 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="100">ubicaciones</text>
+<text class="col" x="340" y="124">id</text>
+<text class="marca" x="546" y="124" text-anchor="end">PK</text>
+<text class="col" x="340" y="142">tipoubicacion</text>
+<text class="marca" x="546" y="142" text-anchor="end">REF</text>
+<text class="col" x="340" y="162">id_tipo_almacenamiento</text>
+<text class="marca" x="546" y="162" text-anchor="end">FK</text>
+<text class="col" x="340" y="180">id_zona</text>
+<text class="marca" x="546" y="180" text-anchor="end">FK</text>
+<text class="resto" x="340" y="200">+ 20 columnas más</text>
 </g>
 </svg>
         </div>
@@ -683,116 +696,128 @@
             <div class="diagrama">
 <svg class="der" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2146 1021" width="2146" height="1021" role="img" aria-label="Diagrama completo de tablas y relaciones de taurus_wms">
 <defs><marker id="flecha-wms-todo-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-3" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c3" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-4" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c4" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-5" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c5" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-6" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c6" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-7" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c7" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-8" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c8" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-9" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c9" d="M0,5 L10,1 L10,9 z"/></marker></defs>
-<path class="rel c0" d="M246,367 C288,367.0 288,357.5 330,357.5" marker-start="url(#flecha-wms-todo-0)"><title>ubicaciones.id_zona → zonas.id</title></path>
-<path class="rel c4" d="M560,320 C602,319.5 602,338.5 644,338.5" marker-start="url(#flecha-wms-todo-4)"><title>transportes.id_muelle_salida → ubicaciones.id</title></path>
-<path class="rel c8" d="M874,320 C916,319.5 916,549.5 958,549.5" marker-start="url(#flecha-wms-todo-8)"><title>transporte_rutas.id_transporte → transportes.id_transporte</title></path>
-<path class="rel c9" d="M874,702 C916,702.5 916,568.5 958,568.5" marker-start="url(#flecha-wms-todo-9)"><title>transporte_rutas.id_ruta → rutas.id_ruta</title></path>
-<path class="rel c9" d="M874,702 C916,702.5 916,434.5 958,434.5" marker-start="url(#flecha-wms-todo-9)"><title>clientes.id_ruta → rutas.id_ruta</title></path>
-<path class="rel c8" d="M874,320 C916,319.5 916,453.5 958,453.5" marker-start="url(#flecha-wms-todo-8)"><title>clientes.id_transporte_predeterminado → transportes.id_transporte</title></path>
-<path class="rel c2" d="M1188,416 C1230,415.5 1230,434.5 1272,434.5" marker-start="url(#flecha-wms-todo-2)"><title>cliente_contactos.id_cliente → clientes.id_cliente</title></path>
-<path class="rel c2" d="M246,559 C288,559.0 288,472.5 330,472.5" marker-start="url(#flecha-wms-todo-2)"><title>materiales.categoria_id → categorias.id_categoria</title></path>
-<path class="rel c5" d="M560,454 C602,453.5 602,951.5 644,951.5" marker-start="url(#flecha-wms-todo-5)"><title>material_proveedor.id_material → materiales.id</title></path>
-<path class="rel c7" d="M560,702 C602,702.5 602,970.5 644,970.5" marker-start="url(#flecha-wms-todo-7)"><title>material_proveedor.id_proveedor → proveedores.id</title></path>
-<path class="rel c5" d="M560,454 L644,454" marker-start="url(#flecha-wms-todo-5)"><title>material_presentaciones.id_material → materiales.id</title></path>
-<path class="rel c4" d="M560,320 C602,319.5 602,70.5 644,70.5" marker-start="url(#flecha-wms-todo-4)"><title>stockcontable.Ubicacion → ubicaciones.id</title></path>
-<path class="rel c5" d="M560,454 C602,453.5 602,89.5 644,89.5" marker-start="url(#flecha-wms-todo-5)"><title>stockcontable.Material → materiales.id</title></path>
-<path class="rel c7" d="M560,702 C602,702.5 602,817.5 644,817.5" marker-start="url(#flecha-wms-todo-7)"><title>recepciones_cabecera.id_proveedor → proveedores.id</title></path>
-<path class="rel c4" d="M560,320 C602,319.5 602,836.5 644,836.5" marker-start="url(#flecha-wms-todo-4)"><title>recepciones_cabecera.id_ubicacion_recep → ubicaciones.id</title></path>
-<path class="rel c4" d="M560,320 C602,319.5 602,855.5 644,855.5" marker-start="url(#flecha-wms-todo-4)"><title>recepciones_cabecera.id_ubicacion_destino → ubicaciones.id</title></path>
-<path class="rel c0" d="M874,798 C916,798.5 916,683.5 958,683.5" marker-start="url(#flecha-wms-todo-0)"><title>recepciones_detalle.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
-<path class="rel c5" d="M560,454 C598,453.5 598,654.0 636,654.0 L882,654 C920,654.0 920,702.5 958,702.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_detalle.id_material → materiales.id</title></path>
-<path class="rel c2" d="M1188,416 C1230,415.5 1230,549.5 1272,549.5" marker-start="url(#flecha-wms-todo-2)"><title>pedidos_cabecera.id_cliente → clientes.id_cliente</title></path>
-<path class="rel c1" d="M1188,320 C1230,319.5 1230,568.5 1272,568.5" marker-start="url(#flecha-wms-todo-1)"><title>pedidos_cabecera.id_clase → clases_pedido.id_clase</title></path>
-<path class="rel c9" d="M874,702 C912,702.5 912,616.0 950,616.0 L1196,616 C1234,616.0 1234,587.5 1272,587.5" marker-start="url(#flecha-wms-todo-9)"><title>pedidos_cabecera.id_ruta → rutas.id_ruta</title></path>
-<path class="rel c8" d="M874,320 C912,319.5 912,493.5 950,493.5 L1196,494 C1234,493.5 1234,606.5 1272,606.5" marker-start="url(#flecha-wms-todo-8)"><title>pedidos_cabecera.id_transporte → transportes.id_transporte</title></path>
-<path class="rel c3" d="M1502,530 C1544,530.5 1544,425.0 1586,425.0" marker-start="url(#flecha-wms-todo-3)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
-<path class="rel c5" d="M560,454 C598,453.5 598,501.0 636,501.0 L882,501 C916,501.0 916,498.5 950,498.5 L1196,498 C1230,498.5 1230,474.5 1264,474.5 L1510,474 C1548,474.5 1548,444.0 1586,444.0" marker-start="url(#flecha-wms-todo-5)"><title>pedidos_detalle.id_material → materiales.id</title></path>
-<path class="rel c4" d="M560,320 C598,319.5 598,381.0 636,381.0 L882,381 C916,381.0 916,503.5 950,503.5 L1196,504 C1230,503.5 1230,479.5 1264,479.5 L1510,480 C1548,479.5 1548,559.0 1586,559.0" marker-start="url(#flecha-wms-todo-4)"><title>omc.id_ubicacion_origen → ubicaciones.id</title></path>
-<path class="rel c4" d="M560,320 C598,319.5 598,386.0 636,386.0 L882,386 C916,386.0 916,508.5 950,508.5 L1196,508 C1230,508.5 1230,484.5 1264,484.5 L1510,484 C1548,484.5 1548,578.0 1586,578.0" marker-start="url(#flecha-wms-todo-4)"><title>omc.id_ubicacion_destino → ubicaciones.id</title></path>
-<path class="rel c0" d="M874,798 C912,798.5 912,750.0 950,750.0 L1196,750 C1230,750.0 1230,654.0 1264,654.0 L1510,654 C1548,654.0 1548,597.0 1586,597.0" marker-start="url(#flecha-wms-todo-0)"><title>omc.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
-<path class="rel c3" d="M1502,530 C1544,530.5 1544,616.0 1586,616.0" marker-start="url(#flecha-wms-todo-3)"><title>omc.id_pedido → pedidos_cabecera.id_pedido</title></path>
-<path class="rel c4" d="M1816,540 C1858,540.0 1858,511.0 1900,511.0" marker-start="url(#flecha-wms-todo-4)"><title>omc_contenedores.id_omc → omc.id_omc</title></path>
-<path class="rel c4" d="M560,320 C598,319.5 598,391.0 636,391.0 L882,391 C916,391.0 916,367.0 950,367.0 L1196,367 C1230,367.0 1230,489.5 1264,489.5 L1510,490 C1544,489.5 1544,491.5 1578,491.5 L1824,492 C1862,491.5 1862,530.0 1900,530.0" marker-start="url(#flecha-wms-todo-4)"><title>omc_contenedores.id_ubicacion_origen → ubicaciones.id</title></path>
-<path class="rel c6" d="M560,606 C602,606.5 602,568.5 644,568.5" marker-start="url(#flecha-wms-todo-6)"><title>inventarios_detalle.id_inventario → inventarios_cabecera.id</title></path>
-<path class="rel c1 logica" d="M246,463 C288,463.0 288,338.5 330,338.5" marker-start="url(#flecha-wms-todo-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
-<path class="rel c3 logica" d="M246,655 C288,655.0 288,491.5 330,491.5" marker-start="url(#flecha-wms-todo-3)"><title>materiales.unidad_medida_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
-<path class="rel c3 logica" d="M246,655 C288,655.0 288,510.5 330,510.5" marker-start="url(#flecha-wms-todo-3)"><title>materiales.volumen_unidad_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
-<path class="rel c4 logica" d="M560,320 C602,319.5 602,204.5 644,204.5" marker-start="url(#flecha-wms-todo-4)"><title>stock_movimientos.id_ubicacion → ubicaciones.id (sin clave foránea declarada)</title></path>
-<path class="rel c5 logica" d="M560,454 C602,453.5 602,223.5 644,223.5" marker-start="url(#flecha-wms-todo-5)"><title>stock_movimientos.id_material → materiales.id (sin clave foránea declarada)</title></path>
-<path class="rel c4 logica" d="M560,320 C602,319.5 602,587.5 644,587.5" marker-start="url(#flecha-wms-todo-4)"><title>inventarios_detalle.id_ubicacion → ubicaciones.id (sin clave foránea declarada)</title></path>
-<path class="rel c5 logica" d="M560,454 C602,453.5 602,606.5 644,606.5" marker-start="url(#flecha-wms-todo-5)"><title>inventarios_detalle.id_material → materiales.id (sin clave foránea declarada)</title></path>
+<path class="rel c0" d="M246,319 C288,319.0 288,367.0 330,367.0" marker-start="url(#flecha-wms-todo-0)"><title>ubicaciones.id_zona → zonas.id</title></path>
+<path class="rel c2" d="M246,511 C288,511.0 288,348.0 330,348.0" marker-start="url(#flecha-wms-todo-2)"><title>ubicaciones.id_tipo_almacenamiento → tipos_almacenamiento.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,338.5 644,338.5" marker-start="url(#flecha-wms-todo-5)"><title>transportes.id_muelle_salida → ubicaciones.id</title></path>
+<path class="rel c9" d="M874,320 C916,319.5 916,549.5 958,549.5" marker-start="url(#flecha-wms-todo-9)"><title>transporte_rutas.id_transporte → transportes.id_transporte</title></path>
+<path class="rel c0" d="M874,702 C916,702.5 916,568.5 958,568.5" marker-start="url(#flecha-wms-todo-0)"><title>transporte_rutas.id_ruta → rutas.id_ruta</title></path>
+<path class="rel c0" d="M874,702 C916,702.5 916,434.5 958,434.5" marker-start="url(#flecha-wms-todo-0)"><title>clientes.id_ruta → rutas.id_ruta</title></path>
+<path class="rel c9" d="M874,320 C916,319.5 916,453.5 958,453.5" marker-start="url(#flecha-wms-todo-9)"><title>clientes.id_transporte_predeterminado → transportes.id_transporte</title></path>
+<path class="rel c3" d="M1188,416 C1230,415.5 1230,434.5 1272,434.5" marker-start="url(#flecha-wms-todo-3)"><title>cliente_contactos.id_cliente → clientes.id_cliente</title></path>
+<path class="rel c3" d="M246,607 C288,607.0 288,482.0 330,482.0" marker-start="url(#flecha-wms-todo-3)"><title>materiales.categoria_id → categorias.id_categoria</title></path>
+<path class="rel c6" d="M560,463 C602,463.0 602,951.5 644,951.5" marker-start="url(#flecha-wms-todo-6)"><title>material_proveedor.id_material → materiales.id</title></path>
+<path class="rel c8" d="M560,712 C602,712.0 602,970.5 644,970.5" marker-start="url(#flecha-wms-todo-8)"><title>material_proveedor.id_proveedor → proveedores.id</title></path>
+<path class="rel c6" d="M560,463 C602,463.0 602,453.5 644,453.5" marker-start="url(#flecha-wms-todo-6)"><title>material_presentaciones.id_material → materiales.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,70.5 644,70.5" marker-start="url(#flecha-wms-todo-5)"><title>stockcontable.Ubicacion → ubicaciones.id</title></path>
+<path class="rel c6" d="M560,463 C602,463.0 602,89.5 644,89.5" marker-start="url(#flecha-wms-todo-6)"><title>stockcontable.Material → materiales.id</title></path>
+<path class="rel c8" d="M560,712 C602,712.0 602,817.5 644,817.5" marker-start="url(#flecha-wms-todo-8)"><title>recepciones_cabecera.id_proveedor → proveedores.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,836.5 644,836.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_recep → ubicaciones.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,855.5 644,855.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_destino → ubicaciones.id</title></path>
+<path class="rel c1" d="M874,798 C916,798.5 916,683.5 958,683.5" marker-start="url(#flecha-wms-todo-1)"><title>recepciones_detalle.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
+<path class="rel c6" d="M560,463 C598,463.0 598,654.0 636,654.0 L882,654 C920,654.0 920,702.5 958,702.5" marker-start="url(#flecha-wms-todo-6)"><title>recepciones_detalle.id_material → materiales.id</title></path>
+<path class="rel c3" d="M1188,416 C1230,415.5 1230,549.5 1272,549.5" marker-start="url(#flecha-wms-todo-3)"><title>pedidos_cabecera.id_cliente → clientes.id_cliente</title></path>
+<path class="rel c2" d="M1188,320 C1230,319.5 1230,568.5 1272,568.5" marker-start="url(#flecha-wms-todo-2)"><title>pedidos_cabecera.id_clase → clases_pedido.id_clase</title></path>
+<path class="rel c0" d="M874,702 C912,702.5 912,616.0 950,616.0 L1196,616 C1234,616.0 1234,587.5 1272,587.5" marker-start="url(#flecha-wms-todo-0)"><title>pedidos_cabecera.id_ruta → rutas.id_ruta</title></path>
+<path class="rel c9" d="M874,320 C912,319.5 912,493.5 950,493.5 L1196,494 C1234,493.5 1234,606.5 1272,606.5" marker-start="url(#flecha-wms-todo-9)"><title>pedidos_cabecera.id_transporte → transportes.id_transporte</title></path>
+<path class="rel c4" d="M1502,530 C1544,530.5 1544,425.0 1586,425.0" marker-start="url(#flecha-wms-todo-4)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c6" d="M560,463 C598,463.0 598,501.0 636,501.0 L882,501 C916,501.0 916,498.5 950,498.5 L1196,498 C1230,498.5 1230,474.5 1264,474.5 L1510,474 C1548,474.5 1548,444.0 1586,444.0" marker-start="url(#flecha-wms-todo-6)"><title>pedidos_detalle.id_material → materiales.id</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,381.0 636,381.0 L882,381 C916,381.0 916,503.5 950,503.5 L1196,504 C1230,503.5 1230,479.5 1264,479.5 L1510,480 C1548,479.5 1548,559.0 1586,559.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_origen → ubicaciones.id</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,386.0 636,386.0 L882,386 C916,386.0 916,508.5 950,508.5 L1196,508 C1230,508.5 1230,484.5 1264,484.5 L1510,484 C1548,484.5 1548,578.0 1586,578.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_destino → ubicaciones.id</title></path>
+<path class="rel c1" d="M874,798 C912,798.5 912,750.0 950,750.0 L1196,750 C1230,750.0 1230,654.0 1264,654.0 L1510,654 C1548,654.0 1548,597.0 1586,597.0" marker-start="url(#flecha-wms-todo-1)"><title>omc.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
+<path class="rel c4" d="M1502,530 C1544,530.5 1544,616.0 1586,616.0" marker-start="url(#flecha-wms-todo-4)"><title>omc.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c5" d="M1816,540 C1858,540.0 1858,511.0 1900,511.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_omc → omc.id_omc</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,391.0 636,391.0 L882,391 C916,391.0 916,367.0 950,367.0 L1196,367 C1230,367.0 1230,489.5 1264,489.5 L1510,490 C1544,489.5 1544,491.5 1578,491.5 L1824,492 C1862,491.5 1862,530.0 1900,530.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_ubicacion_origen → ubicaciones.id</title></path>
+<path class="rel c7" d="M560,616 C602,616.0 602,568.5 644,568.5" marker-start="url(#flecha-wms-todo-7)"><title>inventarios_detalle.id_inventario → inventarios_cabecera.id</title></path>
+<path class="rel c1 logica" d="M246,415 C288,415.0 288,329.0 330,329.0" marker-start="url(#flecha-wms-todo-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
+<path class="rel c4 logica" d="M246,703 C288,703.0 288,501.0 330,501.0" marker-start="url(#flecha-wms-todo-4)"><title>materiales.unidad_medida_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
+<path class="rel c4 logica" d="M246,703 C288,703.0 288,520.0 330,520.0" marker-start="url(#flecha-wms-todo-4)"><title>materiales.volumen_unidad_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
+<path class="rel c5 logica" d="M560,310 C602,310.0 602,204.5 644,204.5" marker-start="url(#flecha-wms-todo-5)"><title>stock_movimientos.id_ubicacion → ubicaciones.id (sin clave foránea declarada)</title></path>
+<path class="rel c6 logica" d="M560,463 C602,463.0 602,223.5 644,223.5" marker-start="url(#flecha-wms-todo-6)"><title>stock_movimientos.id_material → materiales.id (sin clave foránea declarada)</title></path>
+<path class="rel c5 logica" d="M560,310 C602,310.0 602,587.5 644,587.5" marker-start="url(#flecha-wms-todo-5)"><title>inventarios_detalle.id_ubicacion → ubicaciones.id (sin clave foránea declarada)</title></path>
+<path class="rel c6 logica" d="M560,463 C602,463.0 602,606.5 644,606.5" marker-start="url(#flecha-wms-todo-6)"><title>inventarios_detalle.id_material → materiales.id (sin clave foránea declarada)</title></path>
 <g class="tabla">
-<rect class="caja" x="16" y="332" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,358 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="348">zonas</text>
-<rect class="franja c0" x="240" y="360" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="372">id</text>
-<text class="marca" x="232" y="372" text-anchor="end">PK</text>
-<text class="resto" x="26" y="390">+ 6 columnas más</text>
+<rect class="caja" x="16" y="284" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,310 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="300">zonas</text>
+<rect class="franja c0" x="240" y="312" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="324">id</text>
+<text class="marca" x="232" y="324" text-anchor="end">PK</text>
+<text class="resto" x="26" y="342">+ 6 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="428" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,454 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="444">tipoubicacion</text>
-<rect class="franja c1" x="240" y="456" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="468">id</text>
-<text class="marca" x="232" y="468" text-anchor="end">PK</text>
-<text class="resto" x="26" y="486">+ 4 columnas más</text>
+<rect class="caja" x="16" y="380" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,406 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="396">tipoubicacion</text>
+<rect class="franja c1" x="240" y="408" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="420">id</text>
+<text class="marca" x="232" y="420" text-anchor="end">PK</text>
+<text class="resto" x="26" y="438">+ 4 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="524" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,550 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="540">categorias</text>
-<rect class="franja c2" x="240" y="552" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="564">id_categoria</text>
-<text class="marca" x="232" y="564" text-anchor="end">PK</text>
-<text class="resto" x="26" y="582">+ 6 columnas más</text>
+<rect class="caja" x="16" y="476" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,502 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="492">tipos_almacenamiento</text>
+<rect class="franja c2" x="240" y="504" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="516">id</text>
+<text class="marca" x="232" y="516" text-anchor="end">PK</text>
+<text class="resto" x="26" y="534">+ 6 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="667" width="230" height="70" rx="5"/>
-<path class="titulo" d="M330,693 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="684">proveedores</text>
-<rect class="franja c7" x="554" y="696" width="4" height="38" rx="2"/>
-<text class="col" x="340" y="707">id</text>
-<text class="marca" x="546" y="707" text-anchor="end">PK</text>
-<text class="resto" x="340" y="726">+ 9 columnas más</text>
+<rect class="caja" x="16" y="572" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,598 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="588">categorias</text>
+<rect class="franja c3" x="240" y="600" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="612">id_categoria</text>
+<text class="marca" x="232" y="612" text-anchor="end">PK</text>
+<text class="resto" x="26" y="630">+ 6 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="330" y="676" width="230" height="70" rx="5"/>
+<path class="titulo" d="M330,702 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="694">proveedores</text>
+<rect class="franja c8" x="554" y="706" width="4" height="38" rx="2"/>
+<text class="col" x="340" y="716">id</text>
+<text class="marca" x="546" y="716" text-anchor="end">PK</text>
+<text class="resto" x="340" y="736">+ 9 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="644" y="667" width="230" height="70" rx="5"/>
 <path class="titulo" d="M644,693 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="654" y="684">rutas</text>
-<rect class="franja c9" x="868" y="696" width="4" height="38" rx="2"/>
+<rect class="franja c0" x="868" y="696" width="4" height="38" rx="2"/>
 <text class="col" x="654" y="707">id_ruta</text>
 <text class="marca" x="860" y="707" text-anchor="end">PK</text>
 <text class="resto" x="654" y="726">+ 4 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="620" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,646 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="636">unidades_medida</text>
-<rect class="franja c3" x="240" y="648" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="660">id_unidad</text>
-<text class="marca" x="232" y="660" text-anchor="end">PK</text>
-<text class="resto" x="26" y="678">+ 9 columnas más</text>
+<rect class="caja" x="16" y="668" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,694 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="684">unidades_medida</text>
+<rect class="franja c4" x="240" y="696" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="708">id_unidad</text>
+<text class="marca" x="232" y="708" text-anchor="end">PK</text>
+<text class="resto" x="26" y="726">+ 9 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="284" width="230" height="108" rx="5"/>
-<path class="titulo" d="M330,310 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="301">ubicaciones</text>
-<rect class="franja c4" x="554" y="313" width="4" height="76" rx="2"/>
-<text class="col" x="340" y="324">id</text>
-<text class="marca" x="546" y="324" text-anchor="end">PK</text>
-<text class="col" x="340" y="343">tipoubicacion</text>
-<text class="marca" x="546" y="343" text-anchor="end">REF</text>
-<text class="col" x="340" y="362">id_zona</text>
-<text class="marca" x="546" y="362" text-anchor="end">FK</text>
-<text class="resto" x="340" y="381">+ 20 columnas más</text>
+<rect class="caja" x="330" y="274" width="230" height="127" rx="5"/>
+<path class="titulo" d="M330,300 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="292">ubicaciones</text>
+<rect class="franja c5" x="554" y="304" width="4" height="95" rx="2"/>
+<text class="col" x="340" y="314">id</text>
+<text class="marca" x="546" y="314" text-anchor="end">PK</text>
+<text class="col" x="340" y="334">tipoubicacion</text>
+<text class="marca" x="546" y="334" text-anchor="end">REF</text>
+<text class="col" x="340" y="352">id_tipo_almacenamiento</text>
+<text class="marca" x="546" y="352" text-anchor="end">FK</text>
+<text class="col" x="340" y="372">id_zona</text>
+<text class="marca" x="546" y="372" text-anchor="end">FK</text>
+<text class="resto" x="340" y="390">+ 20 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="644" y="284" width="230" height="89" rx="5"/>
 <path class="titulo" d="M644,310 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="654" y="301">transportes</text>
-<rect class="franja c8" x="868" y="313" width="4" height="57" rx="2"/>
+<rect class="franja c9" x="868" y="313" width="4" height="57" rx="2"/>
 <text class="col" x="654" y="324">id_transporte</text>
 <text class="marca" x="860" y="324" text-anchor="end">PK</text>
 <text class="col" x="654" y="343">id_muelle_salida</text>
@@ -813,7 +838,7 @@
 <rect class="caja" x="958" y="380" width="230" height="108" rx="5"/>
 <path class="titulo" d="M958,406 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="968" y="397">clientes</text>
-<rect class="franja c2" x="1182" y="409" width="4" height="76" rx="2"/>
+<rect class="franja c3" x="1182" y="409" width="4" height="76" rx="2"/>
 <text class="col" x="968" y="420">id_cliente</text>
 <text class="marca" x="1174" y="420" text-anchor="end">PK</text>
 <text class="col" x="968" y="439">id_ruta</text>
@@ -833,19 +858,19 @@
 <text class="resto" x="1282" y="458">+ 7 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="418" width="230" height="127" rx="5"/>
-<path class="titulo" d="M330,444 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="435">materiales</text>
-<rect class="franja c5" x="554" y="447" width="4" height="95" rx="2"/>
-<text class="col" x="340" y="458">id</text>
-<text class="marca" x="546" y="458" text-anchor="end">PK</text>
-<text class="col" x="340" y="477">categoria_id</text>
-<text class="marca" x="546" y="477" text-anchor="end">FK</text>
-<text class="col" x="340" y="496">unidad_medida_id</text>
-<text class="marca" x="546" y="496" text-anchor="end">REF</text>
-<text class="col" x="340" y="515">volumen_unidad_id</text>
-<text class="marca" x="546" y="515" text-anchor="end">REF</text>
-<text class="resto" x="340" y="534">+ 21 columnas más</text>
+<rect class="caja" x="330" y="428" width="230" height="127" rx="5"/>
+<path class="titulo" d="M330,454 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="444">materiales</text>
+<rect class="franja c6" x="554" y="456" width="4" height="95" rx="2"/>
+<text class="col" x="340" y="468">id</text>
+<text class="marca" x="546" y="468" text-anchor="end">PK</text>
+<text class="col" x="340" y="486">categoria_id</text>
+<text class="marca" x="546" y="486" text-anchor="end">FK</text>
+<text class="col" x="340" y="506">unidad_medida_id</text>
+<text class="marca" x="546" y="506" text-anchor="end">REF</text>
+<text class="col" x="340" y="524">volumen_unidad_id</text>
+<text class="marca" x="546" y="524" text-anchor="end">REF</text>
+<text class="resto" x="340" y="544">+ 21 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="644" y="916" width="230" height="89" rx="5"/>
@@ -895,7 +920,7 @@
 <rect class="caja" x="958" y="284" width="230" height="70" rx="5"/>
 <path class="titulo" d="M958,310 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="968" y="301">clases_pedido</text>
-<rect class="franja c1" x="1182" y="313" width="4" height="38" rx="2"/>
+<rect class="franja c2" x="1182" y="313" width="4" height="38" rx="2"/>
 <text class="col" x="968" y="324">id_clase</text>
 <text class="marca" x="1174" y="324" text-anchor="end">PK</text>
 <text class="resto" x="968" y="343">+ 3 columnas más</text>
@@ -904,7 +929,7 @@
 <rect class="caja" x="644" y="763" width="230" height="127" rx="5"/>
 <path class="titulo" d="M644,789 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="654" y="780">recepciones_cabecera</text>
-<rect class="franja c0" x="868" y="792" width="4" height="95" rx="2"/>
+<rect class="franja c1" x="868" y="792" width="4" height="95" rx="2"/>
 <text class="col" x="654" y="803">id_recepcion</text>
 <text class="marca" x="860" y="803" text-anchor="end">PK</text>
 <text class="col" x="654" y="822">id_proveedor</text>
@@ -931,7 +956,7 @@
 <rect class="caja" x="1272" y="495" width="230" height="146" rx="5"/>
 <path class="titulo" d="M1272,521 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="1282" y="512">pedidos_cabecera</text>
-<rect class="franja c3" x="1496" y="524" width="4" height="114" rx="2"/>
+<rect class="franja c4" x="1496" y="524" width="4" height="114" rx="2"/>
 <text class="col" x="1282" y="535">id_pedido</text>
 <text class="marca" x="1488" y="535" text-anchor="end">PK</text>
 <text class="col" x="1282" y="554">id_cliente</text>
@@ -960,7 +985,7 @@
 <rect class="caja" x="1586" y="504" width="230" height="146" rx="5"/>
 <path class="titulo" d="M1586,530 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="1596" y="522">omc</text>
-<rect class="franja c4" x="1810" y="534" width="4" height="114" rx="2"/>
+<rect class="franja c5" x="1810" y="534" width="4" height="114" rx="2"/>
 <text class="col" x="1596" y="544">id_omc</text>
 <text class="marca" x="1802" y="544" text-anchor="end">PK</text>
 <text class="col" x="1596" y="564">id_ubicacion_origen</text>
@@ -986,13 +1011,13 @@
 <text class="resto" x="1910" y="554">+ 3 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="571" width="230" height="70" rx="5"/>
-<path class="titulo" d="M330,597 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="588">inventarios_cabecera</text>
-<rect class="franja c6" x="554" y="600" width="4" height="38" rx="2"/>
-<text class="col" x="340" y="611">id</text>
-<text class="marca" x="546" y="611" text-anchor="end">PK</text>
-<text class="resto" x="340" y="630">+ 10 columnas más</text>
+<rect class="caja" x="330" y="580" width="230" height="70" rx="5"/>
+<path class="titulo" d="M330,606 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="598">inventarios_cabecera</text>
+<rect class="franja c7" x="554" y="610" width="4" height="38" rx="2"/>
+<text class="col" x="340" y="620">id</text>
+<text class="marca" x="546" y="620" text-anchor="end">PK</text>
+<text class="resto" x="340" y="640">+ 10 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="644" y="514" width="230" height="127" rx="5"/>
@@ -1025,6 +1050,7 @@
                     <tr><td>Clientes y distribución</td><td><code>transporte_rutas.id_ruta</code></td><td><code>rutas.id_ruta</code></td><td>Clave foránea</td></tr>
                     <tr><td>Clientes y distribución</td><td><code>transporte_rutas.id_transporte</code></td><td><code>transportes.id_transporte</code></td><td>Clave foránea</td></tr>
                     <tr><td>Clientes y distribución</td><td><code>transportes.id_muelle_salida</code></td><td><code>ubicaciones.id</code></td><td>Clave foránea</td></tr>
+                    <tr><td>Depósito</td><td><code>ubicaciones.id_tipo_almacenamiento</code></td><td><code>tipos_almacenamiento.id</code></td><td>Clave foránea</td></tr>
                     <tr><td>Depósito</td><td><code>ubicaciones.id_zona</code></td><td><code>zonas.id</code></td><td>Clave foránea</td></tr>
                     <tr><td>Depósito</td><td><code>ubicaciones.tipoubicacion</code></td><td><code>tipoubicacion.id</code></td><td>Lógica (sin clave foránea)</td></tr>
                     <tr><td>Inventarios</td><td><code>inventarios_detalle.id_inventario</code></td><td><code>inventarios_cabecera.id</code></td><td>Clave foránea</td></tr>

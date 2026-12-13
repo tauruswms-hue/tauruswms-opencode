@@ -28,6 +28,7 @@ def wms(usuario_wms):
     cur.execute("DELETE FROM transportes WHERE codigo LIKE %s", (PREFIJO + '%',))
     cur.execute("DELETE FROM ubicaciones WHERE codigo LIKE %s OR codigo = 'UB-001'", (PREFIJO + '%',))
     cur.execute("DELETE FROM zonas WHERE codigo LIKE %s", (PREFIJO + '%',))
+    cur.execute("DELETE FROM tipos_almacenamiento WHERE codigo LIKE %s", (PREFIJO + '%',))
     cur.execute("DELETE FROM tipoubicacion WHERE descripcion LIKE %s", (PREFIJO + '%',))
     conn.commit()
     conn.close()
@@ -68,16 +69,24 @@ def _fila(client, codigo):
 
 @pytest.fixture
 def maestros(wms, usuario_wms):
-    """Un tipo de almacenamiento y una zona de la empresa de prueba, una zona inactiva, y un tipo y una zona de otra empresa."""
+    """Un tipo de ubicación, una zona y un tipo de almacenamiento de la empresa de prueba, una zona y un
+    tipo de almacenamiento inactivos, y un tipo, una zona y un tipo de almacenamiento de otra empresa."""
     tenant = usuario_wms['tenant_id']
     cur = wms.cursor()
-    nombres = {clave: _codigo() for clave in ('tipo', 'tipo_ajeno', 'zona', 'zona_inactiva', 'zona_ajena')}
-    # Los códigos de zona admiten 20 caracteres
+    nombres = {clave: _codigo() for clave in ('tipo', 'tipo_ajeno', 'zona', 'zona_inactiva', 'zona_ajena',
+                                              'almacen', 'almacen_inactivo', 'almacen_ajeno')}
+    # Los códigos de zona y de tipo de almacenamiento admiten 20 caracteres
     cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)", (nombres['tipo'], tenant))
     cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)", (nombres['tipo_ajeno'], tenant + 100000))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona de prueba', 1, %s)", (nombres['zona'], tenant))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona inactiva', 0, %s)", (nombres['zona_inactiva'], tenant))
     cur.execute("INSERT INTO zonas (codigo, nombre, activo, tenant_id) VALUES (%s, 'Zona ajena', 1, %s)", (nombres['zona_ajena'], tenant + 100000))
+    cur.execute("INSERT INTO tipos_almacenamiento (codigo, nombre, activo, tenant_id) VALUES (%s, 'Rack de prueba', 1, %s)",
+                (nombres['almacen'], tenant))
+    cur.execute("INSERT INTO tipos_almacenamiento (codigo, nombre, activo, tenant_id) VALUES (%s, 'Rack inactivo', 0, %s)",
+                (nombres['almacen_inactivo'], tenant))
+    cur.execute("INSERT INTO tipos_almacenamiento (codigo, nombre, activo, tenant_id) VALUES (%s, 'Rack ajeno', 1, %s)",
+                (nombres['almacen_ajeno'], tenant + 100000))
     wms.commit()
     ids = {}
     for clave in ('tipo', 'tipo_ajeno'):
@@ -85,6 +94,9 @@ def maestros(wms, usuario_wms):
         ids[clave] = cur.fetchone()['id']
     for clave in ('zona', 'zona_inactiva', 'zona_ajena'):
         cur.execute("SELECT id FROM zonas WHERE codigo = %s", (nombres[clave],))
+        ids[clave] = cur.fetchone()['id']
+    for clave in ('almacen', 'almacen_inactivo', 'almacen_ajeno'):
+        cur.execute("SELECT id FROM tipos_almacenamiento WHERE codigo = %s", (nombres[clave],))
         ids[clave] = cur.fetchone()['id']
     return {'ids': ids, 'nombres': nombres}
 
@@ -95,17 +107,19 @@ def maestros(wms, usuario_wms):
 def test_alta_y_edicion(logged_client, wms, usuario_wms, maestros):
     codigo, ids = _codigo(), maestros['ids']
     assert _guardar(logged_client, codigo=f'  {codigo}  ', descipcion='  Pasillo A  ', tipoubicacion=ids['tipo'],
-                    id_zona=ids['zona'], orden_picking='5', coordenadaA=' A1 ', capacidad_maxima='100',
-                    disponible_entrada='on') == ['Ubicación guardada']
+                    id_tipo_almacenamiento=ids['almacen'], id_zona=ids['zona'], orden_picking='5', coordenadaA=' A1 ',
+                    capacidad_maxima='100', disponible_entrada='on') == ['Ubicación guardada']
     u = _ubicacion(wms, codigo)
     assert (u['descipcion'], u['coordenadaA'], u['orden_picking'], u['capacidad_maxima']) == ('Pasillo A', 'A1', 5, 100)
-    assert (u['tipoubicacion'], u['id_zona'], u['tenant_id']) == (ids['tipo'], ids['zona'], usuario_wms['tenant_id'])
+    assert (u['tipoubicacion'], u['id_tipo_almacenamiento'], u['id_zona'], u['tenant_id']) == (
+        ids['tipo'], ids['almacen'], ids['zona'], usuario_wms['tenant_id'])
     assert u['activo'] and u['disponible_entrada'] and not u['disponible_salida']
 
     assert _guardar(logged_client, id=u['id'], codigo=codigo, descipcion='', capacidad_maxima='',
                     disponible_salida='on') == ['Ubicación guardada']
     u = _ubicacion(wms, codigo)
     assert u['descipcion'] is None and u['capacidad_maxima'] == 0 and u['tipoubicacion'] is None
+    assert u['id_tipo_almacenamiento'] is None
     assert u['activo'] and u['disponible_salida'] and not u['disponible_entrada']
 
 
@@ -147,6 +161,8 @@ def test_capacidad_ilimitada_se_guarda_como_cero(logged_client, wms, maestros):
     ({'id_zona': '999999999'}, 'Zona: el valor elegido no existe.'),
     ({'tipoubicacion': '999999999'}, 'Tipo de ubicación: el valor elegido no existe.'),
     ({'tipoubicacion': 'abc'}, 'Tipo de ubicación: el valor elegido no existe.'),
+    ({'id_tipo_almacenamiento': '999999999'}, 'Tipo de almacenamiento: el valor elegido no existe.'),
+    ({'id_tipo_almacenamiento': 'abc'}, 'Tipo de almacenamiento: el valor elegido no existe.'),
     ({'id': 'abc'}, 'Ubicación inválida.'),
     ({'id': '999999999'}, 'La ubicación que se intenta modificar no existe.'),
 ])
@@ -163,6 +179,8 @@ def test_tipo_y_zona_tienen_que_ser_de_la_empresa(logged_client, wms, maestros):
     assert _guardar(logged_client, codigo=codigo, id_zona=ids['zona_ajena']) == ['Zona: el valor elegido no existe.']
     assert _guardar(logged_client, codigo=codigo, tipoubicacion=ids['tipo_ajeno']) == [
         'Tipo de ubicación: el valor elegido no existe.']
+    assert _guardar(logged_client, codigo=codigo, id_tipo_almacenamiento=ids['almacen_ajeno']) == [
+        'Tipo de almacenamiento: el valor elegido no existe.']
     assert _ubicacion(wms, codigo) is None
 
 
@@ -317,6 +335,21 @@ def test_la_ubicacion_conserva_su_zona_inactiva(logged_client, wms, maestros):
     assert 'function mostrarZonasInactivas' in logged_client.get('/static/js/ubicaciones.js').get_data(as_text=True)
 
 
+@requires_db
+def test_la_ubicacion_conserva_su_tipo_de_almacenamiento_inactivo(logged_client, wms, maestros):
+    """El selector ofrece los tipos activos, pero no le quita a la ubicación el que ya tiene."""
+    ids, nombres = maestros['ids'], maestros['nombres']
+    codigo = _codigo()
+    _guardar(logged_client, codigo=codigo, id_tipo_almacenamiento=ids['almacen_inactivo'])
+    html = logged_client.get('/ubicaciones').get_data(as_text=True)
+    assert (f'<option value="{ids["almacen_inactivo"]}" data-inactivo="1">'
+            f'{nombres["almacen_inactivo"]} — Rack inactivo (inactivo)</option>') in html
+    assert f'<option value="{ids["almacen"]}">{nombres["almacen"]} — Rack de prueba</option>' in html
+    assert 'function mostrarTiposAlmacenamientoInactivos' in logged_client.get(
+        '/static/js/ubicaciones.js').get_data(as_text=True)
+    assert nombres['almacen_inactivo'] in _fila(logged_client, codigo)
+
+
 # --- Importación y exportación ---
 
 @requires_db
@@ -355,14 +388,15 @@ def test_importar_por_nombre_de_tipo_y_codigo_de_zona(logged_client, wms, maestr
 
 @requires_db
 def test_la_exportacion_se_puede_importar_en_otro_servidor(logged_client, wms, maestros):
-    """El tipo sale por su nombre y la zona por su código: los ID internos cambian de un servidor a otro."""
+    """El tipo sale por su nombre, el tipo de almacenamiento y la zona por su código: los ID internos cambian."""
     ids, nombres = maestros['ids'], maestros['nombres']
     codigo = _codigo()
-    _guardar(logged_client, codigo=codigo, tipoubicacion=ids['tipo'], id_zona=ids['zona'], capacidad_maxima='7',
-             disponible_entrada='on', activo='0')
+    _guardar(logged_client, codigo=codigo, tipoubicacion=ids['tipo'], id_tipo_almacenamiento=ids['almacen'],
+             id_zona=ids['zona'], capacidad_maxima='7', disponible_entrada='on', activo='0')
     exportado = logged_client.get('/ubicaciones/exportar/csv').get_data(as_text=True).lstrip('﻿')
     fila = next(f for f in csv.DictReader(io.StringIO(exportado)) if f['codigo'] == codigo)
-    assert (fila['tipoubicacion'], fila['id_zona'], fila['activo']) == (nombres['tipo'], nombres['zona'], '0')
+    assert (fila['tipoubicacion'], fila['tipo_almacenamiento'], fila['id_zona'], fila['activo']) == (
+        nombres['tipo'], nombres['almacen'], nombres['zona'], '0')
 
     # Como si fuera otro servidor: se borra la ubicación y se la vuelve a cargar desde esa fila
     cur = wms.cursor()
@@ -372,7 +406,8 @@ def test_la_exportacion_se_puede_importar_en_otro_servidor(logged_client, wms, m
     resultado = _importar(logged_client, exportado.splitlines()[0] + '\n' + linea + '\n')
     assert resultado['insertados'] == 1 and resultado['errores'] == []
     u = _ubicacion(wms, codigo)
-    assert (u['tipoubicacion'], u['id_zona'], u['capacidad_maxima']) == (ids['tipo'], ids['zona'], 7)
+    assert (u['tipoubicacion'], u['id_tipo_almacenamiento'], u['id_zona'], u['capacidad_maxima']) == (
+        ids['tipo'], ids['almacen'], ids['zona'], 7)
     assert not u['activo'] and u['disponible_entrada'] and not u['disponible_salida']
 
 

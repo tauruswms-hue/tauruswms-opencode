@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS "tipoubicacion" (
 );
 CREATE INDEX IF NOT EXISTS "idx_tipoubicacion_tenant" ON "tipoubicacion" ("tenant_id");
 
+-- --- tipos_almacenamiento ---;
+CREATE TABLE IF NOT EXISTS "tipos_almacenamiento" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "codigo" TEXT NOT NULL,
+    "nombre" TEXT NOT NULL,
+    "descripcion" TEXT,
+    "automatizado" INTEGER NOT NULL DEFAULT 0,
+    "activo" INTEGER NOT NULL DEFAULT 1,
+    "tenant_id" INTEGER,
+    UNIQUE ("codigo", "tenant_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_tipos_almac_tenant" ON "tipos_almacenamiento" ("tenant_id");
+
 -- --- categorias ---;
 CREATE TABLE IF NOT EXISTS "categorias" (
     "id_categoria" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95,6 +108,7 @@ CREATE TABLE IF NOT EXISTS "ubicaciones" (
     "nombre" TEXT,
     "descipcion" TEXT,
     "tipoubicacion" INTEGER,
+    "id_tipo_almacenamiento" INTEGER,
     "zona" TEXT,
     "id_zona" INTEGER,
     "pasillo" TEXT,
@@ -114,11 +128,13 @@ CREATE TABLE IF NOT EXISTS "ubicaciones" (
     "tenant_id" INTEGER,
     "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE ("codigo", "tenant_id"),
-    FOREIGN KEY ("id_zona") REFERENCES "zonas" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    FOREIGN KEY ("id_zona") REFERENCES "zonas" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY ("id_tipo_almacenamiento") REFERENCES "tipos_almacenamiento" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_ubicaciones_tenant" ON "ubicaciones" ("tenant_id");
 CREATE INDEX IF NOT EXISTS "idx_ubi_zona" ON "ubicaciones" ("id_zona");
 CREATE INDEX IF NOT EXISTS "idx_ubi_tipo" ON "ubicaciones" ("tipoubicacion");
+CREATE INDEX IF NOT EXISTS "idx_ubi_tipo_almac" ON "ubicaciones" ("id_tipo_almacenamiento");
 
 -- --- transportes ---;
 CREATE TABLE IF NOT EXISTS "transportes" (

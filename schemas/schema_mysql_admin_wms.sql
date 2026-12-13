@@ -157,6 +157,13 @@ INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/zonas/eli
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/zonas/importar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/zonas/exportar/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/zonas/plantilla/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/guardar');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/eliminar/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/sugeridos');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/importar');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/exportar/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipos-almacenamiento/plantilla/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido/guardar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -265,6 +272,7 @@ INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/unidades'
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/transportes');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/rutas');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/zonas');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/tipos-almacenamiento');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/clases-pedido');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/pedidos');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -326,6 +334,19 @@ CREATE TABLE `tipoubicacion` (
     `tenant_id` int
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_tipoubicacion_tenant` ON `tipoubicacion` (`tenant_id`);
+
+-- --- tipos_almacenamiento ---;
+CREATE TABLE `tipos_almacenamiento` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `codigo` varchar(20) NOT NULL,
+    `nombre` varchar(100) NOT NULL,
+    `descripcion` varchar(200),
+    `automatizado` TINYINT(1) NOT NULL DEFAULT FALSE,
+    `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `tenant_id` int,
+    UNIQUE KEY `uk_tipos_almac_codigo_tenant` (`codigo`, `tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_tipos_almac_tenant` ON `tipos_almacenamiento` (`tenant_id`);
 
 -- --- categorias ---;
 CREATE TABLE `categorias` (
@@ -390,6 +411,7 @@ CREATE TABLE `ubicaciones` (
     `nombre` varchar(100),
     `descipcion` varchar(200),
     `tipoubicacion` int,
+    `id_tipo_almacenamiento` int,
     `zona` varchar(50),
     `id_zona` int,
     `pasillo` varchar(20),
@@ -409,11 +431,13 @@ CREATE TABLE `ubicaciones` (
     `tenant_id` int,
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_ubicaciones_codigo_tenant` (`codigo`, `tenant_id`),
-    CONSTRAINT `fk_ubicaciones_id_zona` FOREIGN KEY (`id_zona`) REFERENCES `zonas` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT `fk_ubicaciones_id_zona` FOREIGN KEY (`id_zona`) REFERENCES `zonas` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT `fk_ubicaciones_id_tipo_almacenamiento` FOREIGN KEY (`id_tipo_almacenamiento`) REFERENCES `tipos_almacenamiento` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_ubicaciones_tenant` ON `ubicaciones` (`tenant_id`);
 CREATE INDEX `idx_ubi_zona` ON `ubicaciones` (`id_zona`);
 CREATE INDEX `idx_ubi_tipo` ON `ubicaciones` (`tipoubicacion`);
+CREATE INDEX `idx_ubi_tipo_almac` ON `ubicaciones` (`id_tipo_almacenamiento`);
 
 -- --- transportes ---;
 CREATE TABLE `transportes` (

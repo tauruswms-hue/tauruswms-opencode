@@ -81,8 +81,10 @@ BASES = [
                   'distribución, stock, recepciones, pedidos, órdenes de movimiento e inventarios.',
         'areas': [
             {'id': 'deposito', 'titulo': 'Depósito',
-             'desc': 'La estructura física: cada ubicación pertenece a una zona y tiene un tipo.',
-             'tablas': ['zonas', 'tipoubicacion', 'ubicaciones']},
+             'desc': 'La estructura física: cada ubicación pertenece a una zona, tiene un tipo de ubicación (que define '
+                     'su uso: recepción, muelle o almacenamiento) y un tipo de almacenamiento (la estructura: rack, '
+                     'mezzanine, VLM, piso...).',
+             'tablas': ['zonas', 'tipoubicacion', 'tipos_almacenamiento', 'ubicaciones']},
             {'id': 'materiales', 'titulo': 'Materiales y proveedores',
              'desc': 'El catálogo de lo que se almacena: cada material tiene una categoría y una unidad de medida, '
                      'puede tener varias presentaciones y varios proveedores habituales.',

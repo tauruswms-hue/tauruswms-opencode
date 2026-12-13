@@ -57,6 +57,14 @@ function mostrarZonasInactivas(idZonaDeLaUbicacion) {
     });
 }
 
+// Igual con los tipos de almacenamiento inactivos: solo se conserva el que la ubicación ya tiene
+function mostrarTiposAlmacenamientoInactivos(idTipoDeLaUbicacion) {
+    $('#form_tipo_almacenamiento option[data-inactivo]').each(function() {
+        var oculta = this.value != idTipoDeLaUbicacion;
+        $(this).prop('hidden', oculta).prop('disabled', oculta);
+    });
+}
+
 // Operación del tipo elegido: R = recepción, S = muelle (salida), vacío = almacenamiento.
 function operacionTipo() {
     var op = $('#form_tipo option:selected').data('operacion');
@@ -106,6 +114,7 @@ function openModal() {
     $('#form_id').val('');
     $('#form_activo').val('1');   // una ubicación nueva se propone Activa
     mostrarZonasInactivas(null);
+    mostrarTiposAlmacenamientoInactivos(null);
     $('#modalTitle').text('Nueva ubicación');
     $('#form_codigo').prop('readonly', false);
     $('#form_entrada').prop('checked', true).prop('disabled', false);
@@ -130,6 +139,8 @@ function editUbicacion(data) {
     $('#form_tipo').val(data.tipoubicacion);
     mostrarZonasInactivas(data.id_zona);
     $('#form_zona').val(data.id_zona || '');
+    mostrarTiposAlmacenamientoInactivos(data.id_tipo_almacenamiento);
+    $('#form_tipo_almacenamiento').val(data.id_tipo_almacenamiento || '');
     $('#form_activo').val(data.activo ? '1' : '0');
     $('#form_orden_picking').val(data.orden_picking ?? 0);
     $('#form_coorA').val(data.coordenadaA);

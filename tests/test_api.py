@@ -151,6 +151,9 @@ def test_api_consultas(client, tenant_api, datos_api):
     ubi_codigos = [u['codigo'] for u in resp.get_json()['items']]
     assert 'TEST-API-RECEP-' + datos_api['sufijo'] in ubi_codigos
     assert 'TEST-API-DEST-' + datos_api['sufijo'] in ubi_codigos
+    # La API también informa la estructura física de la ubicación
+    assert all('tipo_almacenamiento' in u and 'tipo_almacenamiento_nombre' in u
+               for u in resp.get_json()['items'])
 
     resp = client.get('/api/v1/stock', headers=headers)
     assert resp.status_code == 200

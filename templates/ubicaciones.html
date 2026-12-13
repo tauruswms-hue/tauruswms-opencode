@@ -8,7 +8,9 @@
 #tablaUbicaciones_wrapper .dataTables_scrollBody td,
 #tablaUbicaciones_wrapper .dataTables_scrollHead th { font-size: 0.7rem; padding: 1px 5px; }
 #tablaUbicaciones_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
+.ubicaciones-filtros { display:grid; grid-template-columns:1.5fr repeat(4, 1fr); gap:14px; }
 @media (max-width: 768px) {
+  .ubicaciones-filtros { grid-template-columns: 1fr; }
   .ubicaciones-header { flex-direction: column; align-items: stretch !important; margin: 0 0 12px 0 !important; padding: 8px 0 !important; }
   .ubicaciones-acciones { width: 100%; }
   .ubicaciones-acciones > .mat-dropdown, .ubicaciones-acciones > button { flex: 1 1 calc(50% - 10px); }
@@ -22,7 +24,7 @@
 
 <div class="materiales-container" style="padding: 0 20px 20px 20px; height: calc(100vh - 50px); display: flex; flex-direction: column;">
     <div class="header-actions ubicaciones-header" style="display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px; gap:10px; flex-wrap:wrap;">
-        <h1 style="margin:0;"><i class="fas fa-warehouse"></i> Gesti?n de Ubicaciones</h1>
+        <h1 style="margin:0;"><i class="fas fa-warehouse"></i> Gestión de Ubicaciones</h1>
         <div class="ubicaciones-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <div class="mat-dropdown" style="position:relative;">
                 <button onclick="toggleDropdownExportar(event)" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
@@ -44,7 +46,7 @@
     </div>
 
     <!-- Filtros -->
-    <div style="background:#f8f9fa; padding:14px 16px; border-radius:8px; margin-bottom:16px; display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:14px; border:1px solid #e0e0e0;">
+    <div class="ubicaciones-filtros" style="background:#f8f9fa; padding:14px 16px; border-radius:8px; margin-bottom:16px; border:1px solid #e0e0e0;">
 
         <!-- Código: texto libre -->
         <div>
@@ -87,6 +89,23 @@
             </div>
         </div>
 
+        <!-- Tipo de almacenamiento: multi-select -->
+        <div style="position:relative;">
+            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Almacenamiento:</label>
+            <div id="almacenamientoDropdown" onclick="toggleFiltroMenu('almacenamientoMenu', event)"
+                 style="padding:5px 8px; background:white; border:1px solid #ccc; border-radius:4px; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
+                <span id="almacenamientoLabel">Todos</span>
+                <i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i>
+            </div>
+            <div id="almacenamientoMenu" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.12); z-index:1000; padding:6px 0; max-height:220px; overflow-y:auto;">
+                {% for ta in tipos_almacenamiento %}
+                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
+                    <input type="checkbox" value="{{ ta.codigo }}" class="chkAlmacenamiento"> {{ ta.codigo }}{% if ta.nombre %} — {{ ta.nombre }}{% endif %}{% if not ta.activo %} (inactivo){% endif %}
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
         <!-- Estado: multi-select -->
         <div style="position:relative;">
             <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Estado:</label>
@@ -114,6 +133,7 @@
                     <th scope="col">Código</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Tipo</th>
+                    <th scope="col" title="Estructura física: rack, mezzanine, VLM, piso...">Tipo de Almacenamiento</th>
                     <th scope="col">Zona</th>
                     <th scope="col">Orden Picking</th>
                     <th scope="col">Coordenadas</th>
@@ -129,6 +149,13 @@
                     <td><strong>{{ u.codigo }}</strong></td>
                     <td>{{ u.descipcion or '-' }}</td>
                     <td>{{ u.tipo_nombre or '-' }}</td>
+                    <td>
+                        {% if u.tipo_almacenamiento_codigo %}
+                        <span title="{{ u.tipo_almacenamiento_nombre }}" style="background:#f3e8ff; border:1px solid #d7bde2; padding:2px 8px; border-radius:10px; font-size:0.85rem;">
+                            {{ u.tipo_almacenamiento_codigo }}
+                        </span>
+                        {% else %}-{% endif %}
+                    </td>
                     <td>
                         {% if u.zona_codigo %}
                         <span style="background:#eaf4fb; border:1px solid #bee3f8; padding:2px 8px; border-radius:10px; font-size:0.85rem;">
@@ -205,7 +232,7 @@
         // ── Toggle menú ──────────────────────────────────────────
         window.toggleFiltroMenu = function(menuId, e) {
             e.stopPropagation();
-            ['tipoMenu','zonaMenu','estadoMenu'].forEach(id => {
+            ['tipoMenu','zonaMenu','almacenamientoMenu','estadoMenu'].forEach(id => {
                 if (id !== menuId) document.getElementById(id).style.display = 'none';
             });
             const m = document.getElementById(menuId);
@@ -214,7 +241,7 @@
 
         $(document).on('click', function(e) {
             if (!$(e.target).closest('[id$="Dropdown"],[id$="Menu"]').length) {
-                ['tipoMenu','zonaMenu','estadoMenu'].forEach(id => {
+                ['tipoMenu','zonaMenu','almacenamientoMenu','estadoMenu'].forEach(id => {
                     document.getElementById(id).style.display = 'none';
                 });
             }
@@ -223,6 +250,7 @@
         // ── Filtro personalizado ─────────────────────────────────
         const totalTipos  = document.querySelectorAll('.chkTipo').length;
         const totalZonas  = document.querySelectorAll('.chkZona').length;
+        const totalAlmac  = document.querySelectorAll('.chkAlmacenamiento').length;
         const totalEstado = 2;
 
         $.fn.dataTable.ext.search.push(function(settings, data) {
@@ -230,17 +258,21 @@
 
             const tipos   = getChecked('chkTipo');
             const zonas   = getChecked('chkZona');
+            const almac   = getChecked('chkAlmacenamiento');
             const estados = getChecked('chkEstado');
 
             // Tipo (col 2): si hay selección, la celda debe coincidir
             if (tipos.length > 0 && !tipos.some(v => data[2].trim() === v)) return false;
 
-            // Zona (col 3): si hay selección, la celda debe ser ese código (Z1 no trae las de Z10)
-            if (zonas.length > 0 && !zonas.some(v => data[3].trim() === v)) return false;
+            // Tipo de almacenamiento (col 3): la celda trae el código
+            if (almac.length > 0 && !almac.some(v => data[3].trim() === v)) return false;
 
-            // Estado (col 8)
+            // Zona (col 4): si hay selección, la celda debe ser ese código (Z1 no trae las de Z10)
+            if (zonas.length > 0 && !zonas.some(v => data[4].trim() === v)) return false;
+
+            // Estado (col 9)
             if (estados.length === 0) return false;
-            if (!estados.some(v => data[8].trim() === v)) return false;
+            if (!estados.some(v => data[9].trim() === v)) return false;
 
             return true;
         });
@@ -257,6 +289,11 @@
 
         $(document).on('change', '.chkZona', function() {
             updateLabel('zonaLabel', getChecked('chkZona'), totalZonas, 'Todas');
+            table.draw();
+        });
+
+        $(document).on('change', '.chkAlmacenamiento', function() {
+            updateLabel('almacenamientoLabel', getChecked('chkAlmacenamiento'), totalAlmac, 'Todos');
             table.draw();
         });
 

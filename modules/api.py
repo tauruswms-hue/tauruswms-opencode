@@ -199,10 +199,14 @@ def ubicaciones_listar():
             where = ' AND '.join(condiciones)
             cursor.execute(f"""
                 SELECT u.id, u.codigo, u.descipcion AS nombre,
-                       t.{quote('descripcion')} AS tipo, u.zona, u.activo,
+                       t.{quote('descripcion')} AS tipo,
+                       ta.codigo AS tipo_almacenamiento,
+                       ta.nombre AS tipo_almacenamiento_nombre,
+                       u.zona, u.activo,
                        u.disponible_entrada, u.disponible_salida
                 FROM ubicaciones u
                 JOIN tipoubicacion t ON u.tipoubicacion = t.id
+                LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id
                 WHERE {where}
                 ORDER BY u.codigo
                 {limit_sql(_limite_param())}
