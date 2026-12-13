@@ -1041,7 +1041,7 @@ ROUTE_CATALOG = [
     {"grupo": "Materiales", "rutas": [
         "/materiales", "/materiales/guardar", "/materiales/importar",
         "/materiales/exportar/*", "/materiales/plantilla/*", "/materiales/eliminar/*",
-        "/materiales/imagen/*", "/materiales/distribucion/*",
+        "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     ]},
     {"grupo": "Ubicaciones", "rutas": [
         "/ubicaciones", "/ubicaciones/guardar", "/ubicaciones/eliminar/*",
@@ -1141,7 +1141,7 @@ ROUTE_CATALOG = [
 ROUTES_OPERADOR = [
     "/materiales", "/materiales/guardar", "/materiales/importar",
     "/materiales/exportar/*", "/materiales/plantilla/*", "/materiales/eliminar/*",
-    "/materiales/imagen/*", "/materiales/distribucion/*",
+    "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     "/ubicaciones", "/ubicaciones/guardar", "/ubicaciones/eliminar/*",
     "/ubicaciones/importar", "/ubicaciones/exportar/*", "/ubicaciones/plantilla/*",
     "/tipoubicacion", "/tipoubicacion/guardar", "/tipoubicacion/eliminar/*",
@@ -1189,7 +1189,8 @@ ROUTES_OPERADOR = [
 ]
 
 ROUTES_CONSULTA = [
-    "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/ubicaciones", "/tipoubicacion", "/proveedores",
+    "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
+    "/ubicaciones", "/tipoubicacion", "/proveedores",
     "/clientes", "/categorias", "/unidades", "/transportes", "/rutas",
     "/zonas", "/tipos-almacenamiento", "/clases-pedido",
     "/pedidos", "/pedidos/ver/*", "/pedidos/filtros/*",

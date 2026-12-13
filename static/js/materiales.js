@@ -428,6 +428,29 @@ function editMaterial(data) {
 
 // toggleDropdownExportar y funciones de importación viven en batch_ui.js
 
+// ─── FICHAS PDF ──────────────────────────────────────────────────────────────
+// Una ficha por material (datos maestros + código de barras) filtrada por criterios.
+function openModalFichas() {
+    $('#modalFichas').css('display', 'flex').hide().fadeIn(150);
+    $('#fichas_q').trigger('focus');
+}
+
+function closeModalFichas() { $('#modalFichas').fadeOut(150); }
+
+function emitirFichas() {
+    var parametros = new URLSearchParams();
+    parametros.set('estado', $('#fichas_estado').val() || 'activos');
+    var q = $.trim($('#fichas_q').val() || '');
+    if (q) parametros.set('q', q);
+    var categoria = $('#fichas_categoria').val();
+    if (categoria) parametros.set('categoria', categoria);
+    var proveedor = $('#fichas_proveedor').val();
+    if (proveedor) parametros.set('proveedor', proveedor);
+    if ($('#fichas_con_barras').prop('checked')) parametros.set('con_barras', '1');
+    window.open('/materiales/fichas?' + parametros.toString(), '_blank');
+    closeModalFichas();
+}
+
 // ─── DISTRIBUCIÓN ─────────────────────────────────────────────────────────────
 // Stock del material en cada posición (ubicación + contenedor + lote + tipo de stock).
 function cerrarDistribucion() { $('#modalDistribucion').fadeOut(150); }

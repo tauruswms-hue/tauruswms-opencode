@@ -55,6 +55,9 @@
                 </div>
             </div>
 
+            <button class="btn-add" onclick="openModalFichas()" style="background:#16a085; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;" title="PDF con los datos maestros y el código de barras de cada material">
+                <i class="fas fa-barcode"></i> Fichas PDF
+            </button>
             <button class="btn-add" onclick="openModalImportar()" style="background:#3498db; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
                 <i class="fas fa-file-import"></i> Importar
             </button>
@@ -151,6 +154,7 @@
 
 {% include "partials/_modal_materiales.html" %}
 {% include "partials/_modal_importar_materiales.html" %}
+{% include "partials/_modal_fichas_materiales.html" %}
 {% include "partials/_modal_distribucion_material.html" %}
 
 <script src="{{ url_for('static', filename='vendor/datatables/js/jquery.dataTables.min.js') }}"></script>

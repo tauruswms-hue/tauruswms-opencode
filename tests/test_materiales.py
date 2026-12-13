@@ -1,6 +1,7 @@
 """Materiales: alta, validaciones, baja y plantillas de importación."""
 
 import io
+import re
 import uuid
 from pathlib import Path
 
@@ -1034,3 +1035,88 @@ def test_el_retorno_al_pedido_se_oculta_si_el_rol_no_tiene_permiso(logged_client
         sesion['rutas_permitidas'] = ['/materiales']
     html = logged_client.get('/materiales?desde=pedido&id_pedido=123').get_data(as_text=True)
     assert 'btn-volver-transaccion' not in html
+
+
+# --- Fichas PDF con código de barras ---
+
+def _pdf_texto(respuesta):
+    """El PDF se genera sin comprimir: el texto dibujado se puede leer tal cual.
+
+    Las letras fuera de ASCII viajan escapadas en octal (Ó = \\323).
+    """
+    texto = respuesta.data.decode('latin-1')
+    return re.sub(r'\\([0-7]{3})', lambda m: chr(int(m.group(1), 8)), texto)
+
+
+def _categoria(conn, tenant):
+    codigo = _codigo()
+    cur = conn.cursor()
+    cur.execute("INSERT INTO categorias (codigo, nombre, tenant_id) VALUES (%s, %s, %s)",
+                (codigo, 'Categoría ' + codigo, tenant))
+    conn.commit()
+    cur.execute("SELECT id_categoria FROM categorias WHERE codigo = %s AND tenant_id = %s",
+                (codigo, tenant))
+    return cur.fetchone()['id_categoria']
+
+
+@requires_db
+def test_fichas_pdf_incluye_los_datos_y_el_codigo_de_barras(logged_client, wms):
+    con_barras, sin_barras = _codigo(), _codigo()
+    barras = _barras()
+    _guardar(logged_client, codigo=con_barras, nombre='Ficha con barras', codigo_barras=barras)
+    _guardar(logged_client, codigo=sin_barras, nombre='Ficha sin barras')
+
+    respuesta = logged_client.get('/materiales/fichas')
+    assert respuesta.status_code == 200
+    assert respuesta.mimetype == 'application/pdf'
+    assert respuesta.data.startswith(b'%PDF-')
+    assert 'inline' in respuesta.headers['Content-Disposition']
+    texto = _pdf_texto(respuesta)
+    assert con_barras in texto and barras in texto
+    # Sin código de barras propio, se imprime el código del material
+    assert sin_barras in texto
+    assert 'CÓDIGO DE BARRAS' in texto
+
+
+@requires_db
+def test_fichas_pdf_se_filtran_por_categoria_estado_y_codigo_de_barras(logged_client, wms, usuario_wms):
+    tenant = usuario_wms['tenant_id']
+    categoria = _categoria(wms, tenant)
+    propia, ajena, inactiva = _codigo(), _codigo(), _codigo()
+    _guardar(logged_client, codigo=propia, nombre='Ficha de la categoría', categoria_id=categoria,
+             codigo_barras=_barras())
+    _guardar(logged_client, codigo=ajena, nombre='Ficha de otra categoría')
+    _guardar(logged_client, codigo=inactiva, nombre='Ficha inactiva', categoria_id=categoria, activo='0')
+
+    solo_categoria = _pdf_texto(logged_client.get(f'/materiales/fichas?categoria={categoria}'))
+    assert propia in solo_categoria and ajena not in solo_categoria
+    assert inactiva not in solo_categoria            # por defecto, solo activos
+
+    todos = _pdf_texto(logged_client.get(f'/materiales/fichas?categoria={categoria}&estado=todos'))
+    assert propia in todos and inactiva in todos
+
+    con_barras = _pdf_texto(logged_client.get(f'/materiales/fichas?categoria={categoria}&con_barras=1'))
+    assert propia in con_barras and inactiva not in con_barras
+
+
+@requires_db
+def test_fichas_pdf_avisa_cuando_no_hay_resultados(logged_client):
+    respuesta = logged_client.get('/materiales/fichas?q=NO-EXISTE-' + uuid.uuid4().hex)
+    assert respuesta.status_code == 200 and respuesta.data.startswith(b'%PDF-')
+    assert 'No hay materiales que cumplan los criterios de selección.' in _pdf_texto(respuesta)
+
+
+def test_el_valor_del_codigo_de_barras_siempre_se_puede_leer():
+    """Code 128 solo admite ASCII imprimible: si no hay valor legible, la ficha lo avisa."""
+    from modules.materiales_pdf import valor_barcode
+    assert valor_barcode({'codigo': 'MAT-1', 'codigo_barras': '7790001000019'}) == '7790001000019'
+    assert valor_barcode({'codigo': 'MAT-1', 'codigo_barras': ''}) == 'MAT-1'
+    assert valor_barcode({'codigo': 'MAT-1', 'codigo_barras': 'CAÑO-1'}) == 'MAT-1'
+    assert valor_barcode({'codigo': 'CAÑO-1', 'codigo_barras': ''}) is None
+    assert valor_barcode({'codigo': 'X' * 60, 'codigo_barras': None}) is None
+
+
+def test_la_emision_de_fichas_esta_en_el_catalogo_de_permisos():
+    from modules.schema_generator import ROUTE_CATALOG, ROUTES_CONSULTA, ROUTES_OPERADOR
+    assert any('/materiales/fichas' in g['rutas'] for g in ROUTE_CATALOG)
+    assert '/materiales/fichas' in ROUTES_OPERADOR and '/materiales/fichas' in ROUTES_CONSULTA

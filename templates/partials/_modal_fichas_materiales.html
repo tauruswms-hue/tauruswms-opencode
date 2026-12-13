@@ -1,0 +1,77 @@
+<div id="modalFichas" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloFichas"
+     style="display:none; position:fixed; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.6); justify-content:center; align-items:flex-start; overflow-y:auto; padding:20px 0;">
+    <div style="background:white; width:min(96vw, 560px); border-radius:8px; margin:auto; display:flex; flex-direction:column; max-height:calc(100vh - 40px); box-sizing:border-box;">
+
+        <!-- Cabecera -->
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 25px 14px; border-bottom:1px solid #eee; flex-shrink:0;">
+            <h3 id="tituloFichas" style="margin:0;"><i class="fas fa-barcode" style="color:#16a085;"></i> Fichas PDF de materiales</h3>
+            <button type="button" onclick="closeModalFichas()" aria-label="Cerrar"
+                    style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+
+        <form onsubmit="emitirFichas(); return false;" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+            <div style="overflow-y:auto; flex:1; padding:18px 25px;">
+
+                <p style="margin:0 0 16px; font-size:0.88rem; color:#555;">
+                    Se emite una ficha por material, tres por hoja A4, con sus datos maestros y el
+                    <strong>código de barras</strong> impreso para leer con un lector.
+                </p>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:16px;">
+                    <div>
+                        <label for="fichas_estado" style="display:block; font-size:0.85rem; font-weight:bold; color:#555; margin-bottom:6px;">Estado</label>
+                        <select id="fichas_estado" style="width:100%; padding:8px; border:1px solid #bdc3c7; border-radius:4px; box-sizing:border-box; background:#fff;">
+                            <option value="activos" selected>Solo activos</option>
+                            <option value="inactivos">Solo inactivos</option>
+                            <option value="todos">Activos e inactivos</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fichas_categoria" style="display:block; font-size:0.85rem; font-weight:bold; color:#555; margin-bottom:6px;">Categoría</label>
+                        <select id="fichas_categoria" style="width:100%; padding:8px; border:1px solid #bdc3c7; border-radius:4px; box-sizing:border-box; background:#fff;">
+                            <option value="">Todas</option>
+                            {% for c in categorias %}
+                            <option value="{{ c.id_categoria }}">{{ c.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fichas_proveedor" style="display:block; font-size:0.85rem; font-weight:bold; color:#555; margin-bottom:6px;">Proveedor habitual</label>
+                        <select id="fichas_proveedor" style="width:100%; padding:8px; border:1px solid #bdc3c7; border-radius:4px; box-sizing:border-box; background:#fff;">
+                            <option value="">Todos</option>
+                            {% for p in proveedores %}
+                            <option value="{{ p.id }}">{{ p.razonsocial }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fichas_q" style="display:block; font-size:0.85rem; font-weight:bold; color:#555; margin-bottom:6px;">Buscar</label>
+                        <input type="search" id="fichas_q" autocomplete="off"
+                               placeholder="Código, nombre o código de barras"
+                               style="width:100%; padding:8px; border:1px solid #bdc3c7; border-radius:4px; box-sizing:border-box;">
+                    </div>
+                </div>
+
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; color:#555; cursor:pointer;">
+                    <input type="checkbox" id="fichas_con_barras" style="width:16px; height:16px;">
+                    Solo materiales con código de barras propio
+                </label>
+
+                <div style="background:#f0f7ff; border:1px solid #bee3f8; border-radius:6px; padding:12px 14px; margin-top:16px; font-size:0.84rem; color:#2980b9;">
+                    <i class="fas fa-info-circle"></i>
+                    El código de barras se imprime en <strong>Code 128</strong> con el código de barras del material;
+                    si no tiene, con su código. Se abre en una pestaña nueva para imprimir o guardar.
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; padding:14px 25px; border-top:1px solid #eee; flex-shrink:0; flex-wrap:wrap;">
+                <button type="button" onclick="closeModalFichas()"
+                        style="background:#95a5a6; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer;">Cancelar</button>
+                <button type="submit"
+                        style="background:#16a085; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
+                    <i class="fas fa-file-pdf"></i> Generar PDF
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

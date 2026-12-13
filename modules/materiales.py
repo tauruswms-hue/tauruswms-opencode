@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+from datetime import datetime
 from urllib.parse import urlparse
 
 import openpyxl
@@ -837,6 +838,127 @@ def exportar(formato):
     elif formato == 'xlsx':
         return export_xlsx(rows, CAMPOS, 'materiales.xlsx')
     return 'Formato no válido', 400
+
+
+# ============================================================================
+# FICHAS PDF CON CÓDIGO DE BARRAS
+# ============================================================================
+
+FICHAS_ESTADOS = ('activos', 'inactivos', 'todos')
+FICHAS_CON_BARRAS = ('1', 'true', 'on', 'si', 'sí', 'yes')
+
+
+def _entero_positivo(valor):
+    try:
+        numero = int(str(valor).strip())
+    except (TypeError, ValueError):
+        return None
+    return numero if numero > 0 else None
+
+
+def _filtros_fichas(args):
+    """Criterios de selección de las fichas: texto, categoría, proveedor, estado y con barras."""
+    estado = (args.get('estado') or 'activos').strip().lower()
+    return {
+        'q': (args.get('q') or '').strip()[:120],
+        'categoria': _entero_positivo(args.get('categoria')),
+        'proveedor': _entero_positivo(args.get('proveedor')),
+        'estado': estado if estado in FICHAS_ESTADOS else 'activos',
+        'con_barras': (args.get('con_barras') or '').strip().lower() in FICHAS_CON_BARRAS,
+    }
+
+
+def _nombre_de_maestro(cursor, tabla, columna_id, valor, tenant_id, columna_nombre='nombre'):
+    cursor.execute(f"""
+        SELECT {columna_nombre} AS nombre FROM {tabla}
+        WHERE {columna_id} = %s AND (%s IS NULL OR tenant_id = %s)
+    """, (valor, tenant_id, tenant_id))
+    fila = cursor.fetchone()
+    return fila['nombre'] if fila else str(valor)
+
+
+def _materiales_para_fichas(cursor, tenant_id, filtros):
+    sql = """
+        SELECT m.id, m.codigo, m.nombre, m.descripcion, m.codigo_barras,
+               m.codigo_alternativo, m.codigo_proveedor, m.trazabilidad,
+               m.metodo_picking, m.stock_minimo, m.stock_reposicion, m.stock_maximo,
+               m.peso_bruto, m.peso_neto, m.volumen, m.activo,
+               c.nombre AS categoria_nombre,
+               u.nombre AS unidad_nombre, u.simbolo AS unidad_simbolo,
+               p.razonsocial AS proveedor_habitual,
+               mp.codigo_referencia_prov
+        FROM materiales m
+        LEFT JOIN categorias c ON c.id_categoria = m.categoria_id AND (%s IS NULL OR c.tenant_id = %s)
+        LEFT JOIN unidades_medida u ON u.id_unidad = m.unidad_medida_id AND (%s IS NULL OR u.tenant_id = %s)
+        LEFT JOIN material_proveedor mp ON mp.id_material = m.id AND mp.es_habitual = 1
+             AND (%s IS NULL OR mp.tenant_id = %s)
+        LEFT JOIN proveedores p ON p.id = mp.id_proveedor AND (%s IS NULL OR p.tenant_id = %s)
+        WHERE (%s IS NULL OR m.tenant_id = %s)
+    """
+    parametros = [tenant_id] * 10
+    if filtros['q']:
+        sql += """ AND (m.codigo LIKE %s OR m.nombre LIKE %s OR COALESCE(m.codigo_barras, '') LIKE %s
+                        OR COALESCE(m.codigo_alternativo, '') LIKE %s
+                        OR COALESCE(m.codigo_proveedor, '') LIKE %s)"""
+        like = f"%{filtros['q']}%"
+        parametros += [like] * 5
+    if filtros['categoria']:
+        sql += " AND m.categoria_id = %s"
+        parametros.append(filtros['categoria'])
+    if filtros['proveedor']:
+        sql += " AND mp.id_proveedor = %s"
+        parametros.append(filtros['proveedor'])
+    if filtros['estado'] != 'todos':
+        sql += " AND m.activo = %s"
+        parametros.append(1 if filtros['estado'] == 'activos' else 0)
+    if filtros['con_barras']:
+        sql += " AND COALESCE(m.codigo_barras, '') <> ''"
+    sql += " ORDER BY m.codigo"
+    cursor.execute(sql, parametros)
+    return [dict(fila) for fila in cursor.fetchall()]
+
+
+def _criterios_fichas(cursor, tenant_id, filtros):
+    """Texto que resume, en el encabezado del PDF, con qué criterios se seleccionaron."""
+    partes = [{'activos': 'Solo activos',
+               'inactivos': 'Solo inactivos',
+               'todos': 'Activos e inactivos'}[filtros['estado']]]
+    if filtros['q']:
+        partes.append(f'Texto: "{filtros["q"]}"')
+    if filtros['categoria']:
+        partes.append('Categoría: ' + _nombre_de_maestro(
+            cursor, 'categorias', 'id_categoria', filtros['categoria'], tenant_id))
+    if filtros['proveedor']:
+        partes.append('Proveedor habitual: ' + _nombre_de_maestro(
+            cursor, 'proveedores', 'id', filtros['proveedor'], tenant_id, 'razonsocial'))
+    if filtros['con_barras']:
+        partes.append('Solo con código de barras')
+    return ' · '.join(partes)
+
+
+@materiales_bp.route('/materiales/fichas')
+def fichas():
+    """PDF con una ficha por material: datos maestros y código de barras imprimible."""
+    tenant_id = get_tenant_filter()
+    filtros = _filtros_fichas(request.args)
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            materiales = _materiales_para_fichas(cursor, tenant_id, filtros)
+            criterios = _criterios_fichas(cursor, tenant_id, filtros)
+    finally:
+        conn.close()
+
+    from modules.materiales_pdf import generar_fichas_pdf
+
+    pdf = generar_fichas_pdf(
+        materiales,
+        empresa=session.get('tenant_nombre') or '',
+        criterios=criterios,
+        etiquetas_picking=PICKING_METODOS_LABELS,
+    )
+    return send_file(io.BytesIO(pdf), mimetype='application/pdf', as_attachment=False,
+                     download_name=f'fichas-materiales-{datetime.now():%Y%m%d-%H%M}.pdf')
 
 
 @materiales_bp.route('/materiales/plantilla/<formato>')
