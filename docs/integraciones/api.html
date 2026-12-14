@@ -71,7 +71,10 @@
                     <tr><td><code>/api/v1/recepciones</code></td><td>Alta de recepción con sus ítems.</td></tr>
                     <tr><td><code>/api/v1/recepciones/&lt;numero&gt;/agregar-item</code></td><td>Agrega o actualiza un ítem en una recepción Abierta.</td></tr>
                     <tr><td><code>/api/v1/recepciones/&lt;numero&gt;/cerrar</code></td><td>Cierra la recepción: mueve el stock y genera una OMC Pendiente
-                        (devuelve <code>numero_omc</code>).</td></tr>
+                        por destino. Destino común en <code>ubicacion_destino_codigo</code> (o el de la cabecera) y, por
+                        contenedor, <code>destinos: {"&lt;contenedor&gt;": "&lt;código ubicación&gt;"}</code>. Devuelve
+                        <code>omcs</code> (<code>numero</code>, <code>id_omc</code>) y, por compatibilidad,
+                        <code>numero_omc</code>/<code>id_omc</code> de la primera.</td></tr>
                     <tr><td><code>/api/v1/omcs/&lt;numero&gt;/confirmar</code></td><td>Confirma una OMC de recepción: el stock pasa de Entrando a
                         Disponible. No aplica a las OMC de pedido.</td></tr>
                 </tbody>
@@ -90,13 +93,18 @@
       "cantidad": 100,
       "lote": "L2024-01",
       "fecha_vencimiento": "2026-12-31",
-      "tipo_stock": "Libre Venta"
+      "tipo_stock": "Libre Venta",
+      "contenedor": "PAL-001"
     }
   ]
 }</code></pre>
         <p>Genera el número <code>REC-AAAA-NNNNN</code> y un contenedor. Los ítems inválidos (material inexistente
         o inactivo, cantidad menor o igual a cero) se informan en <code>errores</code> y el resto se inserta. Si
         ninguno es válido, se revierte todo y responde 400.</p>
+        <p><code>contenedor</code> es opcional en cada ítem (y en <code>agregar-item</code>): sin él, el ítem va al
+        contenedor principal de la recepción. Un mismo material va una sola vez por contenedor, y un contenedor no
+        puede pertenecer a otra recepción ni tener stock; esos ítems se informan en <code>errores</code>
+        (en <code>agregar-item</code>, responde 409).</p>
 
         <h2>Ejemplo</h2>
 <pre><code>TOKEN="&lt;token-del-tenant&gt;"

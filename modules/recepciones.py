@@ -111,18 +111,133 @@ def destino_almacenamiento(cursor, valor, tenant_id, id_ubicacion_recep):
     return id_destino
 
 
+def contenedor_item(valor, recepcion=None):
+    """Contenedor elegido para un renglón; si no viene, el principal de la recepción.
+
+    Las recepciones anteriores al cambio no tenían contenedor por renglón: el de
+    la cabecera es el que siempre se usó y sirve de compatibilidad.
+    """
+    contenedor = str(valor or '').strip().upper()[:10]
+    if contenedor:
+        return contenedor
+    if recepcion and recepcion.get('id_contenedor'):
+        return str(recepcion['id_contenedor']).strip()[:10]
+    return ''
+
+
+def validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id):
+    """Un contenedor de renglón no puede pertenecer a otra recepción ni tener stock.
+
+    El stock y la confirmación de entrada se identifican por contenedor: si se
+    reusara uno existente, al cerrar se mezclarían stocks y al confirmar se
+    pasaría a Disponible stock que no es de esta recepción.
+    """
+    if not contenedor:
+        raise DatoInvalido('Debe indicar el contenedor del renglón.')
+    cursor.execute("""
+        SELECT numero FROM recepciones_cabecera r
+        WHERE r.id_recepcion <> %s AND (%s IS NULL OR r.tenant_id = %s)
+          AND (r.id_contenedor = %s OR EXISTS (
+                SELECT 1 FROM recepciones_detalle d
+                WHERE d.id_recepcion = r.id_recepcion AND d.id_contenedor = %s))
+    """, (id_recepcion, tenant_id, tenant_id, contenedor, contenedor))
+    otra = cursor.fetchone()
+    if otra:
+        raise DatoInvalido(f'El contenedor {contenedor} ya se usa en la recepción {otra["numero"]}.')
+    cursor.execute("""
+        SELECT u.codigo FROM stockcontable sc
+        JOIN ubicaciones u ON u.id = sc.Ubicacion
+        WHERE sc.IDContenedor = %s
+          AND (sc.StockTotal <> 0 OR sc.StockEntrando <> 0 OR sc.StockSaliendo <> 0)
+          AND (%s IS NULL OR sc.tenant_id = %s)
+    """, (contenedor, tenant_id, tenant_id))
+    con_stock = cursor.fetchone()
+    if con_stock:
+        raise DatoInvalido(f'El contenedor {contenedor} ya tiene stock en la ubicación {con_stock["codigo"]}.')
+
+
+def material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor, id_detalle=0):
+    """El stock admite una fila por material dentro de un contenedor.
+
+    Dos lotes del mismo material en el mismo contenedor se fundirían al cerrar;
+    en contenedores distintos son filas distintas.
+    """
+    cursor.execute("""SELECT m.codigo FROM recepciones_detalle d
+                      JOIN materiales m ON m.id = d.id_material
+                      WHERE d.id_recepcion = %s AND d.id_material = %s AND d.id_contenedor = %s
+                        AND d.id_detalle <> %s""",
+                   (id_recepcion, id_material, contenedor, _id(id_detalle)))
+    repetido = cursor.fetchone()
+    if repetido:
+        raise DatoInvalido(f'El material "{repetido["codigo"]}" ya está cargado en el contenedor {contenedor}. '
+                           'Para recibirlo de nuevo, elegí otro contenedor.')
+
+
+def contenedores_items(items, recepcion):
+    """Contenedores distintos del detalle, en orden de aparición (sin renglones, el principal)."""
+    contenedores = list(dict.fromkeys(contenedor_item(i.get('id_contenedor'), recepcion) for i in items))
+    return contenedores or [contenedor_item(None, recepcion)]
+
+
+def destinos_almacenamiento(datos, items, recepcion, cursor, tenant_id):
+    """Destino por contenedor al cerrar con traslado.
+
+    Acepta los campos `destino[<contenedor>]` del formulario web/móvil, un dict
+    `destino` (API) y `id_ubicacion_destino` como valor común para todos los
+    contenedores (clientes viejos). Todo se valida con `destino_almacenamiento`.
+    """
+    contenedores = contenedores_items(items, recepcion)
+    elegidos = {}
+    for clave, valor in datos.items():
+        if clave.startswith('destino[') and clave.endswith(']'):
+            elegidos[clave[8:-1]] = valor
+    if isinstance(datos.get('destino'), dict):
+        elegidos.update({str(k): v for k, v in datos['destino'].items()})
+    comun = datos.get('id_ubicacion_destino')
+    destinos = {}
+    for contenedor in contenedores:
+        valor = elegidos.get(contenedor) or comun
+        if not valor:
+            raise DatoInvalido(
+                f'Debe seleccionar la ubicación de almacenamiento destino para el contenedor {contenedor}.')
+        destinos[contenedor] = destino_almacenamiento(
+            cursor, valor, tenant_id, recepcion['id_ubicacion_recep'])
+    return destinos
+
+
+def contenedores_de_recepcion(cursor, recepcion, tenant_id):
+    """Contenedores del detalle (o el principal si no hay renglones)."""
+    cursor.execute("""SELECT DISTINCT id_contenedor FROM recepciones_detalle
+                      WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
+                      ORDER BY id_contenedor""", (recepcion['id_recepcion'], tenant_id, tenant_id))
+    return [r['id_contenedor'] for r in cursor.fetchall() if r['id_contenedor']] or [recepcion['id_contenedor']]
+
+
+def _numero_omc(cursor, tenant_id, anio, offset=0):
+    """Siguiente número de OMC del año; `offset` reserva números para una misma operación."""
+    expr = cast_as_int(substring_index('numero', '-', -1))
+    cursor.execute(
+        f"SELECT MAX({expr}) AS max_seq "
+        f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
+        (anio, tenant_id, tenant_id)
+    )
+    return f"OMC-{anio}-{(cursor.fetchone()['max_seq'] or 0) + 1 + offset:05d}"
+
+
+_COLS_STOCK = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
+               'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
+               'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
+
+
 def cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario, modulo='recepciones'):
-    """Cierra dejando el stock disponible en la ubicación de recepción, sin OMC."""
-    contenedor = recepcion['id_contenedor']
-    cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
-                  'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
-                  'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
+    """Cierra dejando el stock disponible en recepción, con el contenedor de cada ítem."""
     sql = upsert_incremental_sql(
-        'stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
+        'stockcontable', _COLS_STOCK, ['Ubicacion', 'Material', 'IDContenedor'],
         ['StockTotal', 'StockDisponible'],
         ['UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov']
     )
     for item in items:
+        contenedor = contenedor_item(item.get('id_contenedor'), recepcion)
         cursor.execute(sql, (
             recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
             item['tipo_stock'], contenedor,
@@ -143,6 +258,92 @@ def cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuari
         WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
     """, (ahora, usuario, recepcion['id_ubicacion_recep'],
           recepcion['id_recepcion'], tenant_id, tenant_id))
+
+
+_ORIGEN_OMC = {'movil': ' (móvil)', 'api': ' (API)'}
+
+
+def cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id, ahora, usuario,
+                             modulo='recepciones', accion='RECEPCION'):
+    """Cierra con traslado y devuelve las OMC generadas (`[{'numero', 'id_omc'}]`).
+
+    Cada destino tiene su propia OMC: `omc_contenedores` junta los contenedores
+    que van a esa ubicación. Cada contenedor viaja entero (`id_contenedor_destino`
+    NULL = el mismo), de modo que la confirmación no mezcla stocks.
+    """
+    sql_saliendo = upsert_incremental_sql('stockcontable', _COLS_STOCK,
+                                          ['Ubicacion', 'Material', 'IDContenedor'],
+                                          ['StockSaliendo'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
+    sql_entrando = upsert_incremental_sql('stockcontable', _COLS_STOCK,
+                                          ['Ubicacion', 'Material', 'IDContenedor'],
+                                          ['StockEntrando'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
+    grupos = OrderedDict()  # id_ubicacion_destino -> [contenedores]
+    for item in items:
+        contenedor = contenedor_item(item.get('id_contenedor'), recepcion)
+        id_destino = destinos[contenedor]
+        grupos.setdefault(id_destino, [])
+        if contenedor not in grupos[id_destino]:
+            grupos[id_destino].append(contenedor)
+
+        cursor.execute(sql_saliendo, (
+            recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
+            item['tipo_stock'], contenedor,
+            0, 0, 0, item['cantidad_recibida'],
+            None, ahora, item['fecha_vencimiento'], usuario, tenant_id
+        ))
+        registrar_movimiento(
+            conn, tenant_id=tenant_id, accion=accion, usuario=usuario,
+            modulo=modulo, id_ubicacion=recepcion['id_ubicacion_recep'],
+            id_material=item['id_material'], id_contenedor=contenedor,
+            lote=item['lote'], tipo_stock=item['tipo_stock'],
+            cantidad=-item['cantidad_recibida'],
+            detalle=f"Stock saliendo al cerrar recepción {recepcion['numero']}")
+
+        cursor.execute(sql_entrando, (
+            id_destino, item['id_material'], item['lote'],
+            item['tipo_stock'], contenedor,
+            0, 0, item['cantidad_recibida'], 0,
+            None, ahora, item['fecha_vencimiento'], usuario, tenant_id
+        ))
+        registrar_movimiento(
+            conn, tenant_id=tenant_id, accion=accion, usuario=usuario,
+            modulo=modulo, id_ubicacion=id_destino,
+            id_material=item['id_material'], id_contenedor=contenedor,
+            lote=item['lote'], tipo_stock=item['tipo_stock'],
+            cantidad=item['cantidad_recibida'],
+            detalle=f"Stock entrando al cerrar recepción {recepcion['numero']}")
+
+    omcs = []
+    for offset, (id_destino, contenedores) in enumerate(grupos.items()):
+        numero_omc = _numero_omc(cursor, tenant_id, ahora.year, offset)
+        id_omc = execute_insert(cursor, """
+            INSERT INTO omc
+                (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
+                 id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
+            VALUES (%s, %s, %s, %s, %s, 'Pendiente', %s, %s, %s, %s)
+        """, (
+            numero_omc, contenedores[0],
+            recepcion['id_ubicacion_recep'], id_destino,
+            recepcion['id_recepcion'],
+            f"Generada al cerrar recepción {recepcion['numero']}{_ORIGEN_OMC.get(modulo, '')}",
+            usuario, ahora, tenant_id
+        ))
+        for contenedor in contenedores:
+            cursor.execute("""
+                INSERT INTO omc_contenedores
+                    (id_omc, id_contenedor, id_contenedor_destino, id_ubicacion_origen, tenant_id)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (id_omc, contenedor, None, recepcion['id_ubicacion_recep'], tenant_id))
+        omcs.append({'numero': numero_omc, 'id_omc': id_omc})
+
+    cursor.execute("""
+        UPDATE recepciones_cabecera
+        SET estado = 'Cerrada', fecha_cierre = %s,
+            usuario_cierre = %s, id_ubicacion_destino = %s
+        WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
+    """, (ahora, usuario, next(iter(grupos)) if len(grupos) == 1 else None,
+          recepcion['id_recepcion'], tenant_id, tenant_id))
+    return omcs
 
 
 def _cantidad(valor, rotulo):
@@ -438,6 +639,7 @@ def ver(id_recepcion):
                                recepcion=recepcion,
                                detalle=detalle,
                                materiales=materiales,
+                               contenedores=contenedores_items(detalle, recepcion),
                                ubicaciones_destino=ubicaciones_destino,
                                omc_relacionada=omc_relacionada)
     finally:
@@ -558,12 +760,15 @@ def guardar_item():
         renglon = _renglon(d)
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT estado, id_proveedor FROM recepciones_cabecera WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
+                "SELECT estado, id_proveedor, id_contenedor FROM recepciones_cabecera "
+                "WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
                 (id_recepcion, tenant_id, tenant_id)
             )
             rec = cursor.fetchone()
             if not rec or rec['estado'].upper() != 'ABIERTA':
                 return jsonify({"ok": False, "msg": "La recepción no está Abierta."})
+            contenedor = contenedor_item(d.get('id_contenedor'), rec)
+            validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id)
 
             if id_detalle:
                 cursor.execute("SELECT id_material FROM recepciones_detalle WHERE id_detalle = %s AND id_recepcion = %s",
@@ -572,30 +777,26 @@ def guardar_item():
                 if not actual:
                     raise DatoInvalido('El renglón que se intenta modificar no existe.')
                 _material_del_proveedor(cursor, actual['id_material'], rec['id_proveedor'], tenant_id, renglon['lote'])
+                material_unico_en_contenedor(cursor, id_recepcion, actual['id_material'], contenedor, id_detalle)
                 cursor.execute("""
                     UPDATE recepciones_detalle
                     SET cantidad_esperada=%s, cantidad_recibida=%s, lote=%s,
-                        fecha_vencimiento=%s, tipo_stock=%s, observaciones=%s
+                        fecha_vencimiento=%s, tipo_stock=%s, observaciones=%s, id_contenedor=%s
                     WHERE id_detalle=%s AND id_recepcion=%s
                 """, (renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['lote'],
-                      renglon['fecha_vencimiento'], renglon['tipo_stock'], observaciones, id_detalle, id_recepcion))
+                      renglon['fecha_vencimiento'], renglon['tipo_stock'], observaciones,
+                      contenedor, id_detalle, id_recepcion))
             else:
                 if not id_material:
                     return jsonify({"ok": False, "msg": "Debe seleccionar un material."})
-                material = _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
-                # La recepción usa un solo contenedor, y el stock admite una fila por material dentro de un
-                # contenedor: con dos renglones del mismo material, el segundo lote se fundía con el primero.
-                cursor.execute("SELECT COUNT(*) AS n FROM recepciones_detalle WHERE id_recepcion = %s AND id_material = %s",
-                               (id_recepcion, id_material))
-                if cursor.fetchone()['n']:
-                    raise DatoInvalido(f'El material "{material["codigo"]}" ya está cargado en esta recepción. '
-                                       'Para recibir otro lote o tipo de stock del mismo material, hacer otra recepción.')
+                _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
+                material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor)
                 id_detalle = execute_insert(cursor, """
                     INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, lote, fecha_vencimiento,
+                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                          cantidad_esperada, cantidad_recibida, tipo_stock, observaciones, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (id_recepcion, id_material, renglon['lote'], renglon['fecha_vencimiento'],
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, (id_recepcion, id_material, contenedor, renglon['lote'], renglon['fecha_vencimiento'],
                       renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['tipo_stock'],
                       observaciones, tenant_id))
 
@@ -607,7 +808,7 @@ def guardar_item():
     except Exception as e:
         conn.rollback()
         if is_duplicate_key_error(e):
-            return jsonify({"ok": False, "msg": "Ese material ya está cargado en la recepción."})
+            return jsonify({"ok": False, "msg": "Ese material ya está cargado en ese contenedor de la recepción."})
         return jsonify({"ok": False, "msg": f"No se pudo guardar el renglón: {e!s}"})
     finally:
         conn.close()
@@ -655,12 +856,8 @@ def cerrar(id_recepcion):
         el traslado (mismo circuito que la confirmación de entrada).
     """
     modo = (request.form.get('modo') or '').strip().lower()
-    id_ubicacion_destino = request.form.get('id_ubicacion_destino')
     if modo not in MODOS_CIERRE:
         flash("Debe elegir si el material queda en la ubicación de recepción o se mueve a una de almacenamiento.", "warning")
-        return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
-    if modo == 'almacenamiento' and not id_ubicacion_destino:
-        flash("Debe seleccionar la ubicación de almacenamiento destino.", "warning")
         return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
     tenant_id = get_tenant_filter()
@@ -675,29 +872,27 @@ def cerrar(id_recepcion):
             if not recepcion:
                 flash("La recepción no existe o ya no está Abierta.", "danger")
                 return redirect(url_for('recepciones.listar'))
-            if modo == 'almacenamiento':
-                try:
-                    id_ubicacion_destino = destino_almacenamiento(
-                        cursor, id_ubicacion_destino, tenant_id, recepcion['id_ubicacion_recep'])
-                except DatoInvalido as e:
-                    flash(str(e), "danger")
-                    return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
             cursor.execute("""
                 SELECT * FROM recepciones_detalle
                 WHERE id_recepcion = %s AND cantidad_recibida > 0
                   AND (%s IS NULL OR tenant_id = %s)
+                ORDER BY id_detalle
             """, (id_recepcion, tenant_id, tenant_id))
             items = cursor.fetchall()
-
             if not items:
                 flash("No hay ítems con cantidad recibida para cerrar la recepción.", "warning")
                 return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
-            contenedor = recepcion['id_contenedor']
+            try:
+                destinos = (destinos_almacenamiento(request.form, items, recepcion, cursor, tenant_id)
+                            if modo == 'almacenamiento' else {})
+            except DatoInvalido as e:
+                flash(str(e), "danger")
+                return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')
-
             if modo == 'recepcion':
                 cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario)
                 conn.commit()
@@ -708,86 +903,14 @@ def cerrar(id_recepcion):
                 )
                 return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
-            for item in items:
-                # El stock queda en la ubicación de recepción como StockSaliendo
-                cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
-                              'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
-                              'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
-                sql_saliendo = upsert_incremental_sql('stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockSaliendo'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_saliendo, (
-                    recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor,
-                    0, 0, 0, item['cantidad_recibida'],
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='RECEPCION', usuario=usuario,
-                    modulo='recepciones', id_ubicacion=recepcion['id_ubicacion_recep'],
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=-item['cantidad_recibida'],
-                    detalle=f"Stock saliendo al cerrar recepción {recepcion['numero']}")
-
-                # Crear StockEntrando en la ubicación destino
-                sql_entrando = upsert_incremental_sql('stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockEntrando'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_entrando, (
-                    id_ubicacion_destino, item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor,
-                    0, 0, item['cantidad_recibida'], 0,
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='RECEPCION', usuario=usuario,
-                    modulo='recepciones', id_ubicacion=id_ubicacion_destino,
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=item['cantidad_recibida'],
-                    detalle=f"Stock entrando al cerrar recepción {recepcion['numero']}")
-
-            # Generar número de OMC
-            anio_omc = ahora.year
-            expr_omc = cast_as_int(substring_index("numero", "-", -1))
-            cursor.execute(
-                f"SELECT MAX({expr_omc}) AS max_seq "
-                f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-                (anio_omc, tenant_id, tenant_id)
-            )
-            seq_omc = (cursor.fetchone()['max_seq'] or 0) + 1
-            numero_omc = f"OMC-{anio_omc}-{seq_omc:05d}"
-
-            id_omc_rec = execute_insert(cursor, """
-                INSERT INTO omc
-                    (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
-                     id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, 'Pendiente', %s, %s, %s, %s)
-            """, (
-                numero_omc, contenedor,
-                recepcion['id_ubicacion_recep'], id_ubicacion_destino,
-                id_recepcion,
-                f"Generada al cerrar recepción {recepcion['numero']}",
-                usuario, ahora, tenant_id
-            ))
-            cursor.execute("""
-                INSERT INTO omc_contenedores
-                    (id_omc, id_contenedor, id_contenedor_destino, id_ubicacion_origen, tenant_id)
-                VALUES (%s, %s, NULL, %s, %s)
-            """, (id_omc_rec, contenedor, recepcion['id_ubicacion_recep'], tenant_id))
-
-            # Cerrar cabecera
-            cursor.execute("""
-                UPDATE recepciones_cabecera
-                SET estado = 'Cerrada', fecha_cierre = %s,
-                    usuario_cierre = %s, id_ubicacion_destino = %s
-                WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_ubicacion_destino, id_recepcion, tenant_id, tenant_id))
-
+            numeros = [o['numero'] for o in cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos,
+                                                                     tenant_id, ahora, usuario)]
             conn.commit()
+            omcs = (f"OMC {numeros[0]} generada para confirmar el traslado." if len(numeros) == 1 else
+                    f"{len(numeros)} OMCs generadas ({', '.join(numeros)}) para confirmar los traslados.")
             flash(
                 f"Recepción {recepcion['numero']} cerrada. "
-                f"{len(items)} ítem(s) registrado(s). "
-                f"OMC {numero_omc} generada para confirmar el traslado.",
+                f"{len(items)} ítem(s) registrado(s). {omcs}",
                 "success"
             )
             return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
@@ -871,19 +994,21 @@ def confirmar_stock(id_recepcion):
 
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')
-            contenedor = recepcion['id_contenedor']
+            contenedores = contenedores_de_recepcion(cursor, recepcion, tenant_id)
+            marcadores = ', '.join(['%s'] * len(contenedores))
+            params = (*contenedores, tenant_id, tenant_id)
 
-            cursor.execute("""
-                SELECT Material, Lote, TipoStock, Ubicacion,
+            cursor.execute(f"""
+                SELECT IDContenedor, Material, Lote, TipoStock, Ubicacion,
                        SUM(StockEntrando) AS cantidad
                 FROM stockcontable
-                WHERE IDContenedor = %s AND StockEntrando > 0
+                WHERE IDContenedor IN ({marcadores}) AND StockEntrando > 0
                   AND (%s IS NULL OR tenant_id = %s)
-                GROUP BY Ubicacion, Material, Lote, TipoStock
-            """, (contenedor, tenant_id, tenant_id))
+                GROUP BY IDContenedor, Ubicacion, Material, Lote, TipoStock
+            """, params)
             movimientos = cursor.fetchall()
 
-            cursor.execute("""
+            cursor.execute(f"""
                 UPDATE stockcontable
                 SET StockTotal       = StockTotal + StockEntrando,
                     StockDisponible  = StockDisponible + StockEntrando,
@@ -891,20 +1016,23 @@ def confirmar_stock(id_recepcion):
                     UltimaEntrada    = %s,
                     UltimoMovimiento = %s,
                     UsuarioUltimoMov = %s
-                WHERE IDContenedor = %s AND StockEntrando > 0 AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, ahora, usuario, contenedor, tenant_id, tenant_id))
+                WHERE IDContenedor IN ({marcadores}) AND StockEntrando > 0
+                  AND (%s IS NULL OR tenant_id = %s)
+            """, (ahora, ahora, usuario, *contenedores, tenant_id, tenant_id))
             filas = cursor.rowcount
 
             if movimientos:
                 # El stock ya entró al destino: se quita el "saliendo" que quedaba en la ubicación de recepción
-                cursor.execute("""DELETE FROM stockcontable
-                                  WHERE IDContenedor = %s AND Ubicacion = %s AND StockTotal = 0 AND StockEntrando = 0
+                cursor.execute(f"""DELETE FROM stockcontable
+                                  WHERE IDContenedor IN ({marcadores}) AND Ubicacion = %s
+                                    AND StockTotal = 0 AND StockEntrando = 0
                                     AND (%s IS NULL OR tenant_id = %s)""",
-                               (contenedor, recepcion['id_ubicacion_recep'], tenant_id, tenant_id))
-                cursor.execute("""UPDATE stockcontable SET StockSaliendo = 0
-                                  WHERE IDContenedor = %s AND Ubicacion = %s AND (%s IS NULL OR tenant_id = %s)""",
-                               (contenedor, recepcion['id_ubicacion_recep'], tenant_id, tenant_id))
-                destino = recepcion['id_ubicacion_destino']
+                               (*contenedores, recepcion['id_ubicacion_recep'], tenant_id, tenant_id))
+                cursor.execute(f"""UPDATE stockcontable SET StockSaliendo = 0
+                                  WHERE IDContenedor IN ({marcadores}) AND Ubicacion = %s
+                                    AND (%s IS NULL OR tenant_id = %s)""",
+                               (*contenedores, recepcion['id_ubicacion_recep'], tenant_id, tenant_id))
+                destino = movimientos[0]['Ubicacion']
             else:
                 # Sin stock por entrar (su OMC se anuló): la mercadería quedó en la ubicación de recepción
                 destino = recepcion['id_ubicacion_recep']
@@ -913,7 +1041,7 @@ def confirmar_stock(id_recepcion):
                 registrar_movimiento(
                     conn, tenant_id=tenant_id, accion='CONFIRMAR_RECEPCION', usuario=usuario,
                     modulo='recepciones', id_ubicacion=mov['Ubicacion'],
-                    id_material=mov['Material'], id_contenedor=contenedor,
+                    id_material=mov['Material'], id_contenedor=mov['IDContenedor'],
                     lote=mov['Lote'], tipo_stock=mov['TipoStock'], cantidad=mov['cantidad'],
                     detalle=f"Stock pasó a Disponible (recepción {recepcion['numero']})")
 
@@ -976,11 +1104,11 @@ def anular(id_recepcion):
 # ============================================================================
 _CAMPOS_IMPORT_REC = [
     'agrupador', 'proveedor_codigo', 'ubicacion_recep', 'ubicacion_destino',
-    'observaciones', 'material_codigo', 'lote', 'fecha_vencimiento', 'cantidad', 'tipo_stock'
+    'observaciones', 'material_codigo', 'contenedor', 'lote', 'fecha_vencimiento', 'cantidad', 'tipo_stock'
 ]
 _EJEMPLO_IMPORT_REC = [
     'LOTE-2024-001', 'PROV001', 'UB-RECEP', 'UB-DEPOSITO',
-    'Importación masiva', 'MAT001', 'UNICO', '', '100', 'Libre Venta'
+    'Importación masiva', 'MAT001', '', 'UNICO', '', '100', 'Libre Venta'
 ]
 
 
@@ -1015,14 +1143,21 @@ def importar():
                 with conn.cursor() as cursor:
                     cabecera = _cabecera_importada(cursor, primera, tenant_id)
                     lineas = []
+                    vistos = set()
                     for fila_num, row in filas:
                         try:
                             linea = _linea_importada(cursor, row, cabecera['id_proveedor'], tenant_id)
                             if linea is None:
                                 continue
-                            if any(x['id_material'] == linea['id_material'] for x in lineas):
-                                raise DatoInvalido(f'El material "{row.get("material_codigo")}" está repetido en la recepción. '
-                                                   'Otro lote del mismo material va en otra recepción (otro agrupador).')
+                            if linea['contenedor']:
+                                validar_contenedor_item(cursor, linea['contenedor'], 0, tenant_id)
+                            # Las líneas sin contenedor van al principal, así que entre sí sí se repiten.
+                            clave = (linea['contenedor'] or '__principal__', linea['id_material'])
+                            if clave in vistos:
+                                raise DatoInvalido(f'El material "{row.get("material_codigo")}" está repetido '
+                                                   'en ese contenedor de la recepción. '
+                                                   'Para recibirlo de nuevo, indique otro contenedor.')
+                            vistos.add(clave)
                             lineas.append(linea)
                         except DatoInvalido as e:
                             errores_grupo.append({'fila': fila_num, 'codigo': agrupador, 'razon': str(e)})
@@ -1043,13 +1178,16 @@ def importar():
                           cabecera['observaciones'], usuario, tenant_id))
                     cursor.execute("UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s",
                                    (f"RC{id_recepcion:05d}", id_recepcion))
+                    contenedor_principal = f'RC{id_recepcion:05d}'
                     for linea in lineas:
                         cursor.execute("""
                             INSERT INTO recepciones_detalle
-                                (id_recepcion, id_material, lote, fecha_vencimiento,
+                                (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                                  cantidad_esperada, cantidad_recibida, tipo_stock, tenant_id)
-                            VALUES (%s, %s, %s, %s, %s, 0, %s, %s)
-                        """, (id_recepcion, linea['id_material'], linea['lote'], linea['fecha_vencimiento'],
+                            VALUES (%s, %s, %s, %s, %s, %s, 0, %s, %s)
+                        """, (id_recepcion, linea['id_material'],
+                              contenedor_item(linea['contenedor'], {'id_contenedor': contenedor_principal}),
+                              linea['lote'], linea['fecha_vencimiento'],
                               linea['cantidad_esperada'], linea['tipo_stock'], tenant_id))
                     insertados += 1
             except DatoInvalido as e:
@@ -1119,7 +1257,8 @@ def _linea_importada(cursor, row, id_proveedor, tenant_id):
     # En el archivo la cantidad es la esperada; la recibida se carga al recibir
     linea = _renglon({**row, 'cantidad_esperada': row.get('cantidad')}, cantidad_recibida=None)
     _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, linea['lote'])
-    return {**linea, 'id_material': id_material}
+    return {**linea, 'id_material': id_material,
+            'contenedor': contenedor_item(row.get('contenedor'))}
 
 
 @recepciones_bp.route('/recepciones/plantilla/<formato>')

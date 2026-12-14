@@ -366,6 +366,7 @@ CREATE TABLE "recepciones_detalle" (
     "id_detalle" SERIAL,
     "id_recepcion" INTEGER NOT NULL,
     "id_material" INTEGER NOT NULL,
+    "id_contenedor" VARCHAR(10) NOT NULL DEFAULT '',
     "lote" VARCHAR(100) NOT NULL DEFAULT 'UNICO',
     "fecha_vencimiento" date,
     "cantidad_esperada" decimal(15,4) NOT NULL DEFAULT 0,
@@ -378,8 +379,9 @@ CREATE TABLE "recepciones_detalle" (
     CONSTRAINT "fk_recepciones_detalle_id_recepcion" FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "fk_recepciones_detalle_id_material" FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE UNIQUE INDEX "uq_det_recep_mat_lote" ON "recepciones_detalle" ("id_recepcion", "id_material", "lote", "tipo_stock");
+CREATE UNIQUE INDEX "uq_det_recep_mat_lote" ON "recepciones_detalle" ("id_recepcion", "id_contenedor", "id_material", "lote", "tipo_stock");
 CREATE INDEX "idx_det_recepcion" ON "recepciones_detalle" ("id_recepcion");
+CREATE INDEX "idx_det_contenedor" ON "recepciones_detalle" ("id_contenedor");
 CREATE INDEX "idx_det_material" ON "recepciones_detalle" ("id_material");
 CREATE INDEX "idx_det_lote" ON "recepciones_detalle" ("lote");
 CREATE INDEX "idx_recepciones_det_tenant" ON "recepciones_detalle" ("tenant_id");

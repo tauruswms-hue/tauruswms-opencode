@@ -9,6 +9,7 @@
     </div>
     <div class="movil-sub">{{ recepcion.proveedor_nombre }}</div>
     <div class="movil-sub">Ubicación: {{ recepcion.ubicacion_recep_codigo }} ({{ recepcion.ubicacion_recep_nombre }})</div>
+    <div class="movil-sub">Contenedores: {{ contenedores|join(', ') }}</div>
 </div>
 
 {% if recepcion.estado|lower == 'abierta' %}
@@ -33,7 +34,7 @@
                 </form>
             </div>
             <div class="movil-sub">{{ i.material_nombre }}</div>
-            <div class="movil-sub">Lote {{ i.lote }} · {{ i.tipo_stock }}</div>
+            <div class="movil-sub">Contenedor {{ i.id_contenedor or recepcion.id_contenedor }} · Lote {{ i.lote }} · {{ i.tipo_stock }}</div>
         </li>
         {% endfor %}
     </ul>
@@ -70,13 +71,19 @@
         {% endif %}
 
         <div id="bloque_destino_movil" style="display:none;">
-            <label class="movil-label" for="id_ubicacion_destino">Ubicación de almacenamiento</label>
-            <select id="id_ubicacion_destino" name="id_ubicacion_destino" class="movil-select">
+            <div class="movil-sub" style="margin-bottom:8px;">
+                Elegí la ubicación de cada contenedor. Los que vayan al mismo destino se agrupan en una OMC.
+            </div>
+            {% for c in contenedores %}
+            <label class="movil-label" for="destino_movil_{{ loop.index0 }}">Contenedor {{ c }}</label>
+            <select id="destino_movil_{{ loop.index0 }}" name="destino[{{ c }}]"
+                    class="movil-select select-destino-movil" onchange="actualizarModoMovil()">
                 <option value="">Seleccione...</option>
                 {% for u in ubicaciones_destino %}
                 <option value="{{ u.id }}">{{ u.codigo }} - {{ u.nombre }}</option>
                 {% endfor %}
             </select>
+            {% endfor %}
         </div>
 
         <button type="submit" class="movil-btn movil-btn-success">
@@ -121,7 +128,9 @@ function buscarBarcode() {
                         '<input id="cantidad" type="number" step="0.01" min="0" value="1" class="movil-input">' +
                         '<input id="lote" type="text" class="movil-input" placeholder="Lote (UNICO)" value="UNICO" autocomplete="off">' +
                     '</div>' +
-                    '<button type="button" class="movil-btn movil-btn-primary" onclick="agregarItem(' + mat.id + ', document.getElementById(\'cantidad\').value, document.getElementById(\'lote\').value)">Guardar ítem</button>' +
+                    '<label class="movil-label" for="contenedor">Contenedor (editable)</label>' +
+                    '<input id="contenedor" type="text" maxlength="10" class="movil-input" value="' + {{ recepcion.id_contenedor|tojson }} + '">' +
+                    '<button type="button" class="movil-btn movil-btn-primary" onclick="agregarItem(' + mat.id + ', document.getElementById(\'cantidad\').value, document.getElementById(\'lote\').value, document.getElementById(\'contenedor\').value)">Guardar ítem</button>' +
                 '</div>';
         })
         .catch(function() {
@@ -130,11 +139,12 @@ function buscarBarcode() {
         });
 }
 
-function agregarItem(idMaterial, cantidad, lote) {
+function agregarItem(idMaterial, cantidad, lote, contenedor) {
     fetch('{{ url_for('movil.recepcion_agregar', id_recepcion=recepcion.id_recepcion) }}', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_material: idMaterial, cantidad: cantidad, lote: lote, tipo_stock: 'Libre Venta' })
+        body: JSON.stringify({ id_material: idMaterial, cantidad: cantidad, lote: lote,
+                               contenedor: contenedor, tipo_stock: 'Libre Venta' })
     })
     .then(function(resp) { return resp.json(); })
     .then(function(data) {
@@ -150,10 +160,12 @@ function agregarItem(idMaterial, cantidad, lote) {
 function actualizarModoMovil() {
     var mover = document.getElementById('modo_almacenamiento');
     var bloque = document.getElementById('bloque_destino_movil');
-    var select = document.getElementById('id_ubicacion_destino');
-    if (!mover || !bloque || !select) return;
+    if (!mover || !bloque) return;
     bloque.style.display = mover.checked ? 'block' : 'none';
-    select.required = mover.checked;
+    // required sólo mientras se ve: un campo oculto requerido bloquea el envío
+    document.querySelectorAll('.select-destino-movil').forEach(function (sel) {
+        sel.required = mover.checked;
+    });
     document.querySelectorAll('.movil-opcion').forEach(function (label) {
         var radio = label.querySelector('input[type="radio"]');
         label.classList.toggle('seleccionada', !!(radio && radio.checked));
@@ -163,12 +175,16 @@ function actualizarModoMovil() {
 function confirmarCierreMovil(form) {
     var mover = document.getElementById('modo_almacenamiento');
     var moverMaterial = !!(mover && mover.checked);
-    if (moverMaterial && !form.id_ubicacion_destino.value) {
-        form.id_ubicacion_destino.focus();
-        return false;
+    if (moverMaterial) {
+        var faltante = Array.prototype.find.call(
+            form.querySelectorAll('.select-destino-movil'), function (sel) { return !sel.value; });
+        if (faltante) {
+            faltante.focus();
+            return false;
+        }
     }
     return confirm(moverMaterial
-        ? '¿Cerrar la recepción y mover el material a la ubicación elegida? Se generará una OMC de traslado.'
+        ? '¿Cerrar la recepción y mover el material a las ubicaciones elegidas? Se generará una OMC por destino.'
         : '¿Cerrar la recepción y dejar el material disponible en la ubicación de recepción?');
 }
 

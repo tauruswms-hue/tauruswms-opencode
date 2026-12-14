@@ -4,6 +4,9 @@
 {% block content %}
 {% set total_recibido = detalle | sum(attribute='cantidad_recibida') %}
 <style>
+/* Las grillas de la ficha colapsan en tablet (2 columnas) y móvil (1) */
+@media screen and (max-width: 1024px) { .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media screen and (max-width: 768px) { .rec-grid { grid-template-columns: 1fr !important; } }
     /* Resultados del buscador de materiales: se arman con nodos del DOM, sin
        HTML interpolado, para que los nombres con comillas no rompan el clic. */
     .item-material {
@@ -128,15 +131,23 @@
     </div>
 
     <!-- PANEL DE INFORMACIÓN -->
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px;">
+    <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px;">
         <div style="background:white; border-radius:8px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">
             <h5 style="margin:0 0 14px; color:#1a365d; border-bottom:2px solid #f6ad55; padding-bottom:8px;">
                 <i class="fas fa-info-circle"></i> Datos Generales
             </h5>
             <table style="width:100%; font-size:0.9rem; border-collapse:collapse;">
                 <tr>
-                    <td style="color:#666; padding:5px 0; width:40%;">Contenedor</td>
+                    <td style="color:#666; padding:5px 0; width:40%;">Contenedor principal</td>
                     <td><code style="background:#f0f0f0; padding:3px 8px; border-radius:4px; font-size:1rem; font-weight:bold;">{{ recepcion.id_contenedor }}</code></td>
+                </tr>
+                <tr>
+                    <td style="color:#666; padding:5px 0;">Contenedores cargados</td>
+                    <td>
+                        {% for c in (contenedores if detalle else []) %}
+                        <code style="background:#eaf4fb; padding:2px 6px; border-radius:4px; margin-right:4px;">{{ c }}</code>
+                        {% else %}<em style="color:#aaa;">Sin materiales</em>{% endfor %}
+                    </td>
                 </tr>
                 <tr>
                     <td style="color:#666; padding:5px 0;">Ubic. Recepción</td>
@@ -259,7 +270,17 @@
         </div>
 
         <!-- Resto de campos -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:14px;">
+        <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:14px;">
+            <div>
+                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Contenedor</label>
+                <input type="text" id="inp_contenedor" list="listadoContenedores" maxlength="10"
+                       value="{{ recepcion.id_contenedor }}" autocomplete="off"
+                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                <datalist id="listadoContenedores">
+                    {% for c in contenedores %}<option value="{{ c }}">{% endfor %}
+                </datalist>
+                <small style="color:#666;">Editable: podés cargar el mismo material en contenedores distintos.</small>
+            </div>
             <div>
                 <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Lote</label>
                 <input type="text" id="inp_lote" placeholder="UNICO" maxlength="100"
@@ -272,7 +293,7 @@
             </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 2fr; gap:16px; align-items:end;">
+        <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr 1fr 2fr; gap:16px; align-items:end;">
             <div>
                 <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Cant. Esperada</label>
                 <input type="number" id="inp_cant_esp" placeholder="0" min="0" step="0.0001"
@@ -336,6 +357,7 @@
                 <thead>
                     <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
                         <th scope="col" style="padding:10px; text-align:left;">Material</th>
+                        <th scope="col" style="padding:10px; text-align:left;">Contenedor</th>
                         <th scope="col" style="padding:10px; text-align:left;">Lote</th>
                         <th scope="col" style="padding:10px; text-align:left;">Tipo Stock</th>
                         <th scope="col" style="padding:10px; text-align:right;">Esperada</th>
@@ -355,6 +377,9 @@
                             {% if d.codigo_referencia_prov %}
                             <small style="color:#888;">Ref. proveedor: {{ d.codigo_referencia_prov }}</small>
                             {% endif %}
+                        </td>
+                        <td style="padding:10px;">
+                            <code style="font-size:0.85rem;">{{ d.id_contenedor or recepcion.id_contenedor }}</code>
                         </td>
                         <td style="padding:10px;">
                             <code style="font-size:0.85rem;">{{ d.lote }}</code>
@@ -385,6 +410,7 @@
                             {% set item = {
                                 'id_detalle': d.id_detalle,
                                 'id_material': d.id_material,
+                                'id_contenedor': d.id_contenedor or recepcion.id_contenedor,
                                 'lote': d.lote or '',
                                 'fecha_vencimiento': d.fecha_vencimiento.strftime('%Y-%m-%d') if d.fecha_vencimiento else '',
                                 'cantidad_esperada': d.cantidad_esperada | float,
@@ -410,7 +436,7 @@
                 </tbody>
                 <tfoot>
                     <tr style="background:#f8f9fa; font-weight:bold; border-top:2px solid #dee2e6;">
-                        <td colspan="3" style="padding:10px; color:#1a365d;">TOTAL</td>
+                        <td colspan="4" style="padding:10px; color:#1a365d;">TOTAL</td>
                         <td style="padding:10px; text-align:right; color:#888;" id="footEsperada">
                             {{ '{:,.4f}'.format(detalle|sum(attribute='cantidad_esperada')).rstrip('0').rstrip('.').replace(',','.') }}
                         </td>
@@ -440,7 +466,8 @@
     <div style="background:white; border-radius:10px; padding:30px; max-width:600px; width:90%; max-height:92vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.2);">
         <h3 style="margin:0 0 6px; color:#1a365d;"><i class="fas fa-lock"></i> Cerrar Recepción</h3>
         <p style="color:#666; margin-bottom:20px; font-size:0.9rem;">
-            Al cerrar, el material del contenedor <strong>{{ recepcion.id_contenedor }}</strong>
+            Al cerrar, el material de los contenedores
+            {% for c in contenedores %}<strong>{{ c }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}
             deja de estar en recepción. Elegí qué hacer con él.
         </p>
 
@@ -492,12 +519,16 @@
             </fieldset>
 
             <div id="bloqueDestino" style="display:none; margin-bottom:18px;">
-                <label style="display:block; font-weight:bold; margin-bottom:8px;" for="sel_ubicacion_destino">
-                    Ubicación de almacenamiento destino <span style="color:red;">*</span>
+                <label style="display:block; font-weight:bold; margin-bottom:8px;">
+                    Ubicación de almacenamiento por contenedor <span style="color:red;">*</span>
                 </label>
+                <p style="color:#666; font-size:0.84rem; margin:0 0 10px;">
+                    Cada contenedor puede ir a una ubicación distinta. Los que tengan el mismo destino
+                    se agruparán en una sola OMC.
+                </p>
 
-                <!-- Buscador de ubicación destino -->
-                <div style="position:relative; margin-bottom:8px;">
+                <!-- Buscador común para todas las listas -->
+                <div style="position:relative; margin-bottom:12px;">
                     <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa;">
                         <i class="fas fa-search"></i>
                     </span>
@@ -505,21 +536,27 @@
                            placeholder="Filtrar por código o nombre..."
                            autocomplete="off"
                            style="width:100%; padding:8px 8px 8px 32px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;"
-                           oninput="filtrarUbicaciones('sel_ubicacion_destino', this.value)">
+                           oninput="filtrarTodasLasUbicaciones(this.value)">
                 </div>
 
-                <select name="id_ubicacion_destino" id="sel_ubicacion_destino"
-                        onchange="actualizarModoCierre()"
-                        style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
-                    <option value="">Seleccione ubicación destino...</option>
-                    {% for u in ubicaciones_destino %}
-                    <option value="{{ u.id }}"
-                            data-texto="{{ u.codigo }} {{ u.nombre }} {{ u.tipo }}"
-                            {% if recepcion.ubicacion_dest_id == u.id %}selected{% endif %}>
-                        {{ u.codigo }} — {{ u.nombre }} ({{ u.tipo }})
-                    </option>
-                    {% endfor %}
-                </select>
+                {% for c in contenedores %}
+                <div style="margin-bottom:12px;">
+                    <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;"
+                           for="sel_destino_{{ loop.index0 }}">Contenedor {{ c }}</label>
+                    <select name="destino[{{ c }}]" id="sel_destino_{{ loop.index0 }}"
+                            class="select-destino-contenedor" onchange="actualizarModoCierre()"
+                            style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
+                        <option value="">Seleccione ubicación destino...</option>
+                        {% for u in ubicaciones_destino %}
+                        <option value="{{ u.id }}"
+                                data-texto="{{ u.codigo }} {{ u.nombre }} {{ u.tipo }}"
+                                {% if recepcion.ubicacion_dest_id == u.id %}selected{% endif %}>
+                            {{ u.codigo }} — {{ u.nombre }} ({{ u.tipo }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
             </div>
 
             <div id="avisoEntrando" style="display:none; background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
@@ -577,14 +614,14 @@ function actualizarModoCierre() {
     const mover = !!(radioMover && radioMover.checked);
     const bloque = document.getElementById('bloqueDestino');
     const aviso = document.getElementById('avisoEntrando');
-    const select = document.getElementById('sel_ubicacion_destino');
+    const selects = Array.from(document.querySelectorAll('.select-destino-contenedor'));
     const resumen = document.getElementById('resumenDestino');
-    if (!bloque || !aviso || !select || !resumen) return;
+    if (!bloque || !aviso || !resumen) return;
 
     bloque.style.display = mover ? 'block' : 'none';
     aviso.style.display = mover ? 'block' : 'none';
     // required sólo mientras se ve: un campo oculto requerido bloquea el envío
-    select.required = mover;
+    selects.forEach(function (sel) { sel.required = mover; });
 
     document.querySelectorAll('.cierre-opcion').forEach(function (label) {
         const radio = label.querySelector('input[type="radio"]');
@@ -592,11 +629,27 @@ function actualizarModoCierre() {
     });
 
     if (mover) {
-        const elegida = select.options[select.selectedIndex];
-        resumen.textContent = (elegida && elegida.value ? elegida.text.trim() : 'la ubicación elegida') + ' (Entrando)';
+        const elegidas = selects.map(function (sel) {
+            const opcion = sel.options[sel.selectedIndex];
+            return opcion && opcion.value ? opcion.text.trim() : '';
+        }).filter(Boolean);
+        const unicas = Array.from(new Set(elegidas));
+        if (unicas.length === 1) {
+            resumen.textContent = unicas[0] + ' (Entrando)';
+        } else if (unicas.length > 1) {
+            resumen.textContent = selects.length + ' contenedor(es) con destino propio (Entrando)';
+        } else {
+            resumen.textContent = 'las ubicaciones elegidas (Entrando)';
+        }
     } else {
         resumen.textContent = CODIGO_UBICACION_RECEPCION + ' (Disponible)';
     }
+}
+
+function filtrarTodasLasUbicaciones(texto) {
+    document.querySelectorAll('.select-destino-contenedor').forEach(function (sel) {
+        filtrarUbicaciones(sel.id, texto);
+    });
 }
 
 // ── Confirmar entrada al stock ────────────────────────────
@@ -811,6 +864,7 @@ document.getElementById('inp_scanner')?.addEventListener('keydown', function(e) 
 // ── Limpiar panel ────────────────────────────────────────
 function limpiarPanel() {
     document.getElementById('edit_id_detalle').value = '';
+    document.getElementById('inp_contenedor').value = '{{ recepcion.id_contenedor }}';
     limpiarMaterial();
     document.getElementById('inp_lote').value = '';
     document.getElementById('inp_fecha_venc').value = '';
@@ -833,13 +887,14 @@ document.addEventListener('click', function(e) {
     const boton = e.target.closest('.btn-editar-item');
     if (!boton) return;
     const d = JSON.parse(boton.dataset.item || '{}');
-    editarItem(d.id_detalle, d.id_material, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
+    editarItem(d.id_detalle, d.id_material, d.id_contenedor, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
                d.cantidad_recibida, d.tipo_stock, d.observaciones, d.material_codigo,
                d.material_nombre, d.unidad_nombre);
 });
 
-function editarItem(id_det, id_mat, lote, fvenc, cant_esp, cant_rec, tipo, obs, mat_codigo, mat_nombre, mat_unidad) {
+function editarItem(id_det, id_mat, contenedor, lote, fvenc, cant_esp, cant_rec, tipo, obs, mat_codigo, mat_nombre, mat_unidad) {
     document.getElementById('edit_id_detalle').value = id_det;
+    document.getElementById('inp_contenedor').value = contenedor || '{{ recepcion.id_contenedor }}';
     // Mostrar material como seleccionado (no se puede cambiar en edición)
     document.getElementById('sel_material').value = id_mat;
     document.getElementById('mat_sel_texto').textContent = `${mat_codigo} — ${mat_nombre}`;
@@ -884,6 +939,7 @@ function guardarItem() {
         id_recepcion:       ID_RECEPCION,
         id_material:        id_mat || null,
         id_detalle:         id_det || null,
+        id_contenedor:      document.getElementById('inp_contenedor').value.trim(),
         lote:               document.getElementById('inp_lote').value.trim() || 'UNICO',
         fecha_vencimiento:  document.getElementById('inp_fecha_venc').value || null,
         cantidad_esperada:  document.getElementById('inp_cant_esp').value || 0,

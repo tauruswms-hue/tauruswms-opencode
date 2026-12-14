@@ -13,7 +13,11 @@ Endpoints:
   GET  /api/v1/omcs                          órdenes de movimiento (OMC)
   POST /api/v1/recepciones                   alta de recepción (+ items)
   POST /api/v1/recepciones/<numero>/agregar-item
-  POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock+OMC)
+  POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock + una OMC por destino)
+
+Recepciones: cada ítem acepta `contenedor` (si falta, va al principal de la
+recepción). Al cerrar, `ubicacion_destino_codigo` es el destino común y
+`destinos: {"<contenedor>": "<codigo ubicación>"}` lo pisa por contenedor.
   POST /api/v1/omcs/<numero>/confirmar       pasa StockEntrando a Disponible
 """
 
@@ -26,14 +30,21 @@ from functools import wraps
 from flask import Blueprint, g, jsonify, request
 
 from modules.auditoria import registrar_movimiento
+from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.recepciones import (
+    cerrar_en_almacenamiento,
+    contenedor_item,
+    contenedores_items,
+    material_unico_en_contenedor,
+    validar_contenedor_item,
+)
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
     limit_sql,
     quote,
     substring_index,
-    upsert_incremental_sql,
 )
 from modules.sql_dialect import year as year_func
 
@@ -330,7 +341,7 @@ def recepciones_detalle(numero):
             if not recepcion:
                 return _error(f'Recepción "{numero}" no encontrada', 404)
             cursor.execute("""
-                SELECT d.id_detalle, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
+                SELECT d.id_detalle, d.id_contenedor AS contenedor, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
                        d.cantidad_recibida, d.tipo_stock, d.observaciones,
                        m.codigo AS material_codigo, m.nombre AS material_nombre,
                        mp.codigo_referencia_prov
@@ -525,13 +536,20 @@ def recepciones_crear():
                     errores.append({'item': i, 'material': material_cod,
                                     'error': 'material inactivo'})
                     continue
+                cont_item = contenedor_item(item.get('contenedor'), {'id_contenedor': contenedor})
+                try:
+                    validar_contenedor_item(cursor, cont_item, id_recepcion, tenant_id)
+                    material_unico_en_contenedor(cursor, id_recepcion, mat['id'], cont_item)
+                except DatoInvalido as e:
+                    errores.append({'item': i, 'material': material_cod, 'error': str(e)})
+                    continue
                 cursor.execute("""
                     INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, lote, fecha_vencimiento,
+                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                          cantidad_esperada, cantidad_recibida, tipo_stock, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """, (
-                    id_recepcion, mat['id'],
+                    id_recepcion, mat['id'], cont_item,
                     str(item.get('lote', '') or '').strip() or 'UNICO',
                     str(item.get('fecha_vencimiento', '') or '').strip() or None,
                     cantidad, cantidad,
@@ -577,7 +595,7 @@ def recepciones_agregar_item(numero):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT id_recepcion, estado FROM recepciones_cabecera "
+                "SELECT id_recepcion, estado, id_contenedor FROM recepciones_cabecera "
                 "WHERE numero = %s AND (%s IS NULL OR tenant_id = %s)",
                 (numero, tenant_id, tenant_id)
             )
@@ -587,32 +605,50 @@ def recepciones_agregar_item(numero):
             if rec['estado'].upper() != 'ABIERTA':
                 return _error('La recepción no está en estado Abierta', 409)
 
+            # Sin `contenedor` el ítem va al principal de la recepción (o conserva el suyo al actualizar)
+            actual = None
             if id_detalle:
-                cursor.execute("""
-                    UPDATE recepciones_detalle
-                    SET cantidad_esperada = %s, cantidad_recibida = %s, lote = %s,
-                        fecha_vencimiento = %s, tipo_stock = %s
-                    WHERE id_detalle = %s AND id_recepcion = %s
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cantidad, cantidad, lote, fecha_venc, tipo_stock,
-                      id_detalle, rec['id_recepcion'], tenant_id, tenant_id))
-                if cursor.rowcount == 0:
+                cursor.execute(
+                    "SELECT id_material, id_contenedor FROM recepciones_detalle "
+                    "WHERE id_detalle = %s AND id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
+                    (id_detalle, rec['id_recepcion'], tenant_id, tenant_id))
+                actual = cursor.fetchone()
+                if not actual:
                     return _error('Ítem no encontrado en la recepción', 404)
+                id_material = actual['id_material']
             else:
                 mat = _buscar_material(cursor, material_cod, tenant_id)
                 if not mat:
                     return _error(f'Material "{material_cod}" no encontrado', 404)
                 if not mat['activo']:
                     return _error(f'Material "{material_cod}" inactivo', 409)
+                id_material = mat['id']
+            contenedor = contenedor_item(d.get('contenedor'), actual if actual and actual['id_contenedor'] else rec)
+            try:
+                validar_contenedor_item(cursor, contenedor, rec['id_recepcion'], tenant_id)
+                material_unico_en_contenedor(cursor, rec['id_recepcion'], id_material, contenedor, id_detalle or 0)
+            except DatoInvalido as e:
+                return _error(str(e), 409)
+
+            if id_detalle:
+                cursor.execute("""
+                    UPDATE recepciones_detalle
+                    SET cantidad_esperada = %s, cantidad_recibida = %s, lote = %s,
+                        fecha_vencimiento = %s, tipo_stock = %s, id_contenedor = %s
+                    WHERE id_detalle = %s AND id_recepcion = %s
+                      AND (%s IS NULL OR tenant_id = %s)
+                """, (cantidad, cantidad, lote, fecha_venc, tipo_stock, contenedor,
+                      id_detalle, rec['id_recepcion'], tenant_id, tenant_id))
+            else:
                 id_detalle = execute_insert(cursor, """
                     INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, lote, fecha_vencimiento,
+                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                          cantidad_esperada, cantidad_recibida, tipo_stock, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """, (rec['id_recepcion'], mat['id'], lote, fecha_venc,
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, (rec['id_recepcion'], id_material, contenedor, lote, fecha_venc,
                       cantidad, cantidad, tipo_stock, tenant_id))
             conn.commit()
-        return jsonify({'ok': True, 'id_detalle': id_detalle, 'numero': numero})
+        return jsonify({'ok': True, 'id_detalle': id_detalle, 'numero': numero, 'contenedor': contenedor})
     finally:
         conn.close()
 
@@ -634,105 +670,49 @@ def recepciones_cerrar(numero):
             if not recepcion:
                 return _error(f'Recepción "{numero}" no existe o no está Abierta', 404)
 
-            id_ubicacion_destino = None
-            dest_cod = str(d.get('ubicacion_destino_codigo', '') or '').strip()
-            if dest_cod:
-                dest = _buscar_ubicacion(cursor, dest_cod, tenant_id)
-                if not dest:
-                    return _error(f'Ubicación destino "{dest_cod}" no encontrada', 404)
-                id_ubicacion_destino = dest['id']
-            if not id_ubicacion_destino:
-                id_ubicacion_destino = recepcion.get('id_ubicacion_destino')
-            if not id_ubicacion_destino:
-                return _error('Debe indicar ubicacion_destino_codigo (o fijarla al crear la recepción)', 400)
-
             cursor.execute("""
                 SELECT * FROM recepciones_detalle
                 WHERE id_recepcion = %s AND cantidad_recibida > 0
                   AND (%s IS NULL OR tenant_id = %s)
+                ORDER BY id_detalle
             """, (recepcion['id_recepcion'], tenant_id, tenant_id))
             items = cursor.fetchall()
             if not items:
                 return _error('No hay ítems con cantidad recibida para cerrar', 409)
 
-            contenedor = recepcion['id_contenedor']
-            ahora = datetime.datetime.now()
-            usuario = 'API'
-            cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
-                          'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
-                          'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento',
-                          'UsuarioUltimoMov', 'tenant_id']
+            # Destino común (`ubicacion_destino_codigo` o el de la cabecera) y, opcional,
+            # uno por contenedor: `destinos: {"<contenedor>": "<codigo ubicación>"}`.
+            id_comun = recepcion.get('id_ubicacion_destino')
+            dest_cod = str(d.get('ubicacion_destino_codigo', '') or '').strip()
+            if dest_cod:
+                dest = _buscar_ubicacion(cursor, dest_cod, tenant_id)
+                if not dest:
+                    return _error(f'Ubicación destino "{dest_cod}" no encontrada', 404)
+                id_comun = dest['id']
+            por_contenedor = d.get('destinos') or {}
+            if not isinstance(por_contenedor, dict):
+                return _error('destinos debe ser un objeto {contenedor: ubicacion_codigo}')
+            destinos = {}
+            for cont in contenedores_items(items, recepcion):
+                cod = str(por_contenedor.get(cont, '') or '').strip()
+                if cod:
+                    dest = _buscar_ubicacion(cursor, cod, tenant_id)
+                    if not dest:
+                        return _error(f'Ubicación destino "{cod}" no encontrada', 404)
+                    destinos[cont] = dest['id']
+                elif id_comun:
+                    destinos[cont] = id_comun
+                else:
+                    return _error(f'Debe indicar ubicacion_destino_codigo o el destino del contenedor {cont}', 400)
+                if destinos[cont] == recepcion['id_ubicacion_recep']:
+                    return _error('La ubicación destino tiene que ser distinta de la de recepción', 400)
 
-            for item in items:
-                sql_saliendo = upsert_incremental_sql('stockcontable', cols_stock,
-                                                      ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockSaliendo'],
-                                                      ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_saliendo, (
-                    recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor, 0, 0, 0, item['cantidad_recibida'],
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='API_RECEPCION', usuario=usuario,
-                    modulo='api', id_ubicacion=recepcion['id_ubicacion_recep'],
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=-item['cantidad_recibida'],
-                    detalle=f"Stock saliendo al cerrar recepción {recepcion['numero']}")
-                sql_entrando = upsert_incremental_sql('stockcontable', cols_stock,
-                                                      ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockEntrando'],
-                                                      ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_entrando, (
-                    id_ubicacion_destino, item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor, 0, 0, item['cantidad_recibida'], 0,
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='API_RECEPCION', usuario=usuario,
-                    modulo='api', id_ubicacion=id_ubicacion_destino,
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=item['cantidad_recibida'],
-                    detalle=f"Stock entrando al cerrar recepción {recepcion['numero']}")
-
-            anio_omc = ahora.year
-            expr_omc = cast_as_int(substring_index('numero', '-', -1))
-            cursor.execute(
-                f"SELECT MAX({expr_omc}) AS max_seq "
-                f"FROM omc WHERE {year_func('fecha_creacion')} = %s "
-                f"AND (%s IS NULL OR tenant_id = %s)",
-                (anio_omc, tenant_id, tenant_id)
-            )
-            seq_omc = (cursor.fetchone()['max_seq'] or 0) + 1
-            numero_omc = f'OMC-{anio_omc}-{seq_omc:05d}'
-
-            id_omc = execute_insert(cursor, """
-                INSERT INTO omc
-                    (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
-                     id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, 'Pendiente', %s, %s, %s, %s)
-            """, (numero_omc, contenedor, recepcion['id_ubicacion_recep'],
-                  id_ubicacion_destino, recepcion['id_recepcion'],
-                  f'Generada al cerrar recepción {recepcion["numero"]} (API)', usuario,
-                  ahora, tenant_id))
-            cursor.execute("""
-                INSERT INTO omc_contenedores
-                    (id_omc, id_contenedor, id_contenedor_destino, id_ubicacion_origen)
-                VALUES (%s, %s, NULL, %s)
-            """, (id_omc, contenedor, recepcion['id_ubicacion_recep']))
-
-            cursor.execute("""
-                UPDATE recepciones_cabecera
-                SET estado = 'Cerrada', fecha_cierre = %s,
-                    usuario_cierre = %s, id_ubicacion_destino = %s
-                WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_ubicacion_destino,
-                  recepcion['id_recepcion'], tenant_id, tenant_id))
+            omcs = cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id,
+                                            datetime.datetime.now(), 'API', modulo='api',
+                                            accion='API_RECEPCION')
             conn.commit()
-        return jsonify({'ok': True, 'numero': numero, 'numero_omc': numero_omc,
-                        'id_omc': id_omc, 'items': len(items)})
+        return jsonify({'ok': True, 'numero': numero, 'numero_omc': omcs[0]['numero'],
+                        'id_omc': omcs[0]['id_omc'], 'omcs': omcs, 'items': len(items)})
     finally:
         conn.close()
 
@@ -757,36 +737,54 @@ def omcs_confirmar(numero):
 
             ahora = datetime.datetime.now()
             usuario = 'API'
+            # Una OMC de recepción puede llevar varios contenedores (uno por renglón elegido)
             cursor.execute("""
-                SELECT Ubicacion, Material, Lote, TipoStock,
-                       SUM(StockEntrando) AS cantidad
-                FROM stockcontable
-                WHERE IDContenedor = %s AND StockEntrando > 0
-                  AND (%s IS NULL OR tenant_id = %s)
-                GROUP BY Ubicacion, Material, Lote, TipoStock
-            """, (omc['id_contenedor'], tenant_id, tenant_id))
-            movimientos = cursor.fetchall()
+                SELECT id_contenedor, id_contenedor_destino, id_ubicacion_origen
+                FROM omc_contenedores WHERE id_omc = %s
+            """, (omc['id_omc'],))
+            contenedores = cursor.fetchall() or [{'id_contenedor': omc['id_contenedor'],
+                                                  'id_contenedor_destino': None,
+                                                  'id_ubicacion_origen': omc['id_ubicacion_origen']}]
+            filas = 0
+            for cont in contenedores:
+                cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
+                cursor.execute("""
+                    SELECT Ubicacion, Material, Lote, TipoStock,
+                           SUM(StockEntrando) AS cantidad
+                    FROM stockcontable
+                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
+                      AND (%s IS NULL OR tenant_id = %s)
+                    GROUP BY Ubicacion, Material, Lote, TipoStock
+                """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
+                movimientos = cursor.fetchall()
 
-            cursor.execute("""
-                UPDATE stockcontable
-                SET StockTotal       = StockTotal + StockEntrando,
-                    StockDisponible  = StockDisponible + StockEntrando,
-                    StockEntrando    = 0,
-                    UltimaEntrada    = %s,
-                    UltimoMovimiento = %s,
-                    UsuarioUltimoMov = %s
-                WHERE IDContenedor = %s AND StockEntrando > 0
-                  AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, ahora, usuario, omc['id_contenedor'], tenant_id, tenant_id))
-            filas = cursor.rowcount
+                # El contenedor deja la ubicación de origen (quedaba como StockSaliendo)
+                cursor.execute("""
+                    DELETE FROM stockcontable
+                    WHERE IDContenedor = %s AND Ubicacion = %s
+                      AND (%s IS NULL OR tenant_id = %s)
+                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
 
-            for mov in movimientos:
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='API_CONFIRMAR_OMC', usuario=usuario,
-                    modulo='api', id_ubicacion=mov['Ubicacion'], id_material=mov['Material'],
-                    id_contenedor=omc['id_contenedor'], lote=mov['Lote'],
-                    tipo_stock=mov['TipoStock'], cantidad=mov['cantidad'],
-                    detalle=f"Stock pasó a Disponible (OMC {numero})")
+                cursor.execute("""
+                    UPDATE stockcontable
+                    SET StockTotal       = StockTotal + StockEntrando,
+                        StockDisponible  = StockDisponible + StockEntrando,
+                        StockEntrando    = 0,
+                        UltimaEntrada    = %s,
+                        UltimoMovimiento = %s,
+                        UsuarioUltimoMov = %s
+                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
+                      AND (%s IS NULL OR tenant_id = %s)
+                """, (ahora, ahora, usuario, cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
+                filas += cursor.rowcount
+
+                for mov in movimientos:
+                    registrar_movimiento(
+                        conn, tenant_id=tenant_id, accion='API_CONFIRMAR_OMC', usuario=usuario,
+                        modulo='api', id_ubicacion=mov['Ubicacion'], id_material=mov['Material'],
+                        id_contenedor=cont_dest, lote=mov['Lote'],
+                        tipo_stock=mov['TipoStock'], cantidad=mov['cantidad'],
+                        detalle=f"Stock pasó a Disponible (OMC {numero})")
 
             cursor.execute("""
                 UPDATE omc SET estado = 'Confirmada',
@@ -797,7 +795,10 @@ def omcs_confirmar(numero):
                 UPDATE recepciones_cabecera SET estado = 'Confirmada'
                 WHERE id_recepcion = %s AND estado = 'Cerrada'
                   AND (%s IS NULL OR tenant_id = %s)
-            """, (omc['id_recepcion'], tenant_id, tenant_id))
+                  AND NOT EXISTS (SELECT 1 FROM omc o2
+                                  WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
+                                    AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
+            """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
             conn.commit()
         return jsonify({'ok': True, 'numero': numero, 'filas_stock': filas})
     finally:

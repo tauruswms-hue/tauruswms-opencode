@@ -105,6 +105,7 @@ def datos(wms, usuario_wms):
 
     tipo_r, tipo_a = tipo('R'), tipo(None)
     d['recep'], d['destino'] = ubicacion(tipo_r), ubicacion(tipo_a)
+    d['destino2'] = ubicacion(tipo_a)            # segundo destino de almacenamiento (un contenedor a cada uno)
     d['otra_recep'] = ubicacion(tipo_r)          # activa y del tenant, pero de recepción: no sirve de destino
     d['recep_inactiva'], d['recep_ajena'] = ubicacion(tipo_r, activo=0), ubicacion(tipo_r, de=tenant + 100000)
     d['proveedor'], d['proveedor_inactivo'] = proveedor(), proveedor(activo=0)
@@ -279,8 +280,26 @@ def test_el_mismo_material_no_se_carga_dos_veces(logged_client, wms, datos):
     id_recepcion, _ = _nueva(logged_client, datos)
     assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-A')['ok'] is True
     segundo = _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-B')
-    assert segundo['ok'] is False and 'ya está cargado en esta recepción' in segundo['msg'] and 'otra recepción' in segundo['msg']
+    assert segundo['ok'] is False and 'ya está cargado en el contenedor' in segundo['msg']
     assert _item(logged_client, id_recepcion, datos['material'])['ok'] is True      # otro material sí
+    # En otro contenedor sí: es otra fila de stock
+    otro = 'C' + uuid.uuid4().hex[:8].upper()
+    assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-B', id_contenedor=otro)['ok'] is True
+    wms.commit()
+    cur = wms.cursor()
+    cur.execute("SELECT id_contenedor FROM recepciones_detalle WHERE id_recepcion = %s AND id_material = %s ORDER BY id_detalle",
+                (id_recepcion, datos['material_lote']))
+    assert [r['id_contenedor'] for r in cur.fetchall()][1] == otro
+
+
+@requires_db
+def test_el_contenedor_de_un_renglon_no_puede_ser_de_otra_recepcion(logged_client, wms, datos):
+    """Reusar un contenedor ajeno mezclaba stocks al cerrar y confirmaba stock que no era de la recepción."""
+    primera, _ = _nueva(logged_client, datos)
+    segunda, _ = _nueva(logged_client, datos)
+    contenedor_primera = _recepcion(wms, primera)['id_contenedor']
+    rechazado = _item(logged_client, segunda, datos['material'], id_contenedor=contenedor_primera)
+    assert rechazado['ok'] is False and 'ya se usa en la recepción' in rechazado['msg']
 
 
 # --- Cierre, OMC y stock ---
@@ -315,6 +334,48 @@ def test_ciclo_completo_cerrar_y_confirmar_la_omc(logged_client, wms, datos, usu
     assert 'confirmada' in ' '.join(_flashes(logged_client)).lower()
     assert _stock(wms, datos, datos['material_lote']) == {'DEST': ('LOTE-A', 17, 17, 0, 0)}     # una sola vez, en el destino
     assert _recepcion(wms, id_recepcion)['estado'].capitalize() == 'Confirmada'
+
+
+@requires_db
+def test_cada_contenedor_va_a_su_destino_con_su_omc(logged_client, wms, datos, usuario_wms):
+    """Dos contenedores con destinos distintos: una OMC por destino, y la recepción se confirma con la última."""
+    id_recepcion, _ = _nueva(logged_client, datos)
+    principal = _recepcion(wms, id_recepcion)['id_contenedor']
+    otro = 'C' + uuid.uuid4().hex[:8].upper()
+    assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-A', cantidad_recibida=5)['ok']
+    assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-B', cantidad_recibida=7,
+                 id_contenedor=otro)['ok']
+
+    # Falta el destino de un contenedor: no se cierra
+    logged_client.post(f'/recepciones/cerrar/{id_recepcion}',
+                       data={'modo': 'almacenamiento', f'destino[{principal}]': datos['destino']})
+    (aviso,) = _flashes(logged_client)
+    assert f'contenedor {otro}' in aviso and _recepcion(wms, id_recepcion)['estado'] == 'Abierta'
+
+    logged_client.post(f'/recepciones/cerrar/{id_recepcion}',
+                       data={'modo': 'almacenamiento', f'destino[{principal}]': datos['destino'],
+                             f'destino[{otro}]': datos['destino2']})
+    (aviso,) = _flashes(logged_client)
+    assert '2 OMCs generadas' in aviso
+    wms.commit()
+    cur = wms.cursor()
+    cur.execute("""SELECT o.id_omc, o.id_ubicacion_destino, oc.id_contenedor, oc.id_contenedor_destino
+                   FROM omc o JOIN omc_contenedores oc ON oc.id_omc = o.id_omc
+                   WHERE o.id_recepcion = %s ORDER BY o.id_omc""", (id_recepcion,))
+    omcs = cur.fetchall()
+    assert [(o['id_ubicacion_destino'], o['id_contenedor'], o['id_contenedor_destino']) for o in omcs] == [
+        (datos['destino'], principal, None), (datos['destino2'], otro, None)]
+    cur.execute("SELECT Ubicacion, IDContenedor, StockEntrando FROM stockcontable WHERE Material = %s AND StockEntrando > 0",
+                (datos['material_lote'],))
+    assert {(r['Ubicacion'], r['IDContenedor'], float(r['StockEntrando'])) for r in cur.fetchall()} == {
+        (datos['destino'], principal, 5.0), (datos['destino2'], otro, 7.0)}
+
+    logged_client.post(f'/omc/confirmar/{omcs[0]["id_omc"]}', data={'password_admin': usuario_wms['password']})
+    _flashes(logged_client)
+    assert _recepcion(wms, id_recepcion)['estado'] == 'Cerrada'          # queda la otra OMC pendiente
+    logged_client.post(f'/omc/confirmar/{omcs[1]["id_omc"]}', data={'password_admin': usuario_wms['password']})
+    _flashes(logged_client)
+    assert _recepcion(wms, id_recepcion)['estado'] == 'Confirmada'
 
 
 @requires_db
@@ -434,7 +495,7 @@ def test_importar(logged_client, wms, datos):
     assert any(c == 'MALA' and f == 5 and 'no está asignado al proveedor' in r for c, f, r in razones)
     assert any(c == 'MALA' and f == 6 and 'hay que indicar el lote' in r for c, f, r in razones)
     assert ('MALA', 7, 'Cantidad esperada: no puede ser negativa.') in razones
-    assert any(c == 'REPETIDO' and f == 9 and 'está repetido en la recepción' in r for c, f, r in razones)
+    assert any(c == 'REPETIDO' and f == 9 and 'está repetido en ese contenedor' in r for c, f, r in razones)
     assert ('DESTINO', 10, 'Ubicación destino "NOEXISTE" no encontrada') in razones
     assert any(c == 'UBICACION' and 'no es de recepción' in r for c, f, r in razones)
     assert ('PROVEEDOR', 12, 'Proveedor "NOEXISTE" no encontrado') in razones

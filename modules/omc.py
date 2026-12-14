@@ -585,7 +585,10 @@ def confirmar(id_omc):
                     SET estado = 'Confirmada'
                     WHERE id_recepcion = %s AND estado = 'Cerrada'
                       AND (%s IS NULL OR tenant_id = %s)
-                """, (omc['id_recepcion'], tenant_id, tenant_id))
+                      AND NOT EXISTS (SELECT 1 FROM omc o2
+                                      WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
+                                        AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
+                """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
 
             # Si vino de un pedido: actualizar Cantidad_preparada y verificar si está completo
             if omc.get('id_pedido'):
@@ -808,7 +811,10 @@ def anular(id_omc):
                     SET estado = 'Confirmada', id_ubicacion_destino = id_ubicacion_recep
                     WHERE id_recepcion = %s AND estado = 'Cerrada'
                       AND (%s IS NULL OR tenant_id = %s)
-                """, (omc['id_recepcion'], tenant_id, tenant_id))
+                      AND NOT EXISTS (SELECT 1 FROM omc o2
+                                      WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
+                                        AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
+                """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
 
             cursor.execute("""
                 UPDATE omc

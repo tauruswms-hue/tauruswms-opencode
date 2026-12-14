@@ -182,8 +182,9 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         'items': [
             {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-1',
              'cantidad': 50, 'tipo_stock': 'Libre Venta'},
+            # Mismo material en otro contenedor: en el mismo se fundiría con el lote anterior
             {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-2',
-             'cantidad': 25},
+             'cantidad': 25, 'contenedor': 'TA' + suf[:8]},
         ],
     })
     assert resp.status_code == 200, resp.get_data(as_text=True)
@@ -201,12 +202,20 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         assert rec['numero'] == numero
         assert len(rec['items']) == 2
         assert rec['proveedor_codigo'] == 'TEST-API-PROV-' + suf
+        assert len({i['contenedor'] for i in rec['items']}) == 2
 
-        # Agregar otro ítem
+        # El mismo material otra vez en el contenedor principal se rechaza
+        resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
+            'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-3', 'cantidad': 10,
+        })
+        assert resp.status_code == 409
+
+        # Agregar otro ítem en un tercer contenedor
         resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
             'material_codigo': 'TEST-API-MAT-' + suf,
             'lote': 'LOTE-API-3',
             'cantidad': 10,
+            'contenedor': 'TB' + suf[:8],
         })
         assert resp.status_code == 200
         assert resp.get_json()['ok'] is True
@@ -219,21 +228,23 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         numero_omc = data['numero_omc']
         assert numero_omc.startswith('OMC-')
         assert data['items'] == 3
+        assert len(data['omcs']) == 1          # un único destino: una OMC con los tres contenedores
 
         conn = get_db_connection()
         cur = conn.cursor()
         try:
             cur.execute("""
-                SELECT StockSaliendo FROM stockcontable
+                SELECT SUM(StockSaliendo) AS StockSaliendo FROM stockcontable
                 WHERE Ubicacion = %s AND Material = %s AND tenant_id = %s
             """, (datos_api['id_ubic_recep'], datos_api['id_material'], tid))
             assert cur.fetchone()['StockSaliendo'] == 85
 
             cur.execute("""
-                SELECT StockEntrando FROM stockcontable
+                SELECT SUM(StockEntrando) AS StockEntrando, COUNT(*) AS filas FROM stockcontable
                 WHERE Ubicacion = %s AND Material = %s AND tenant_id = %s
             """, (datos_api['id_ubic_dest'], datos_api['id_material'], tid))
-            assert cur.fetchone()['StockEntrando'] == 85
+            entrando = cur.fetchone()
+            assert entrando['StockEntrando'] == 85 and entrando['filas'] == 3
 
             # OMC listada como Pendiente
             resp = client.get('/api/v1/omcs?estado=Pendiente', headers=headers)
@@ -248,12 +259,19 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
 
             conn.commit()
             cur.execute("""
-                SELECT StockDisponible, StockEntrando FROM stockcontable
+                SELECT SUM(StockDisponible) AS StockDisponible, SUM(StockEntrando) AS StockEntrando
+                FROM stockcontable
                 WHERE Ubicacion = %s AND Material = %s AND tenant_id = %s
             """, (datos_api['id_ubic_dest'], datos_api['id_material'], tid))
             fila = cur.fetchone()
             assert fila['StockDisponible'] == 85
             assert fila['StockEntrando'] == 0
+            # Todos los contenedores dejaron la ubicación de recepción
+            cur.execute("SELECT COUNT(*) AS n FROM stockcontable WHERE Ubicacion = %s AND Material = %s AND tenant_id = %s",
+                        (datos_api['id_ubic_recep'], datos_api['id_material'], tid))
+            assert cur.fetchone()['n'] == 0
+            cur.execute("SELECT estado FROM recepciones_cabecera WHERE id_recepcion = %s", (id_recepcion,))
+            assert cur.fetchone()['estado'] == 'Confirmada'
 
             cur.execute("SELECT estado FROM omc WHERE numero = %s", (numero_omc,))
             assert cur.fetchone()['estado'].upper() == 'CONFIRMADA'

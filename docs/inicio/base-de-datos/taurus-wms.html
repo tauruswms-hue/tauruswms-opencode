@@ -38,7 +38,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_wms_mysql.sql"><code>docs/migrations/create_wms_mysql.sql</code></a>
-        (525 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (527 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -409,6 +409,7 @@ CREATE TABLE `recepciones_detalle` (
     `id_detalle` int AUTO_INCREMENT PRIMARY KEY,
     `id_recepcion` int NOT NULL,
     `id_material` int NOT NULL,
+    `id_contenedor` varchar(10) NOT NULL DEFAULT '',
     `lote` varchar(100) NOT NULL DEFAULT 'UNICO',
     `fecha_vencimiento` date,
     `cantidad_esperada` decimal(15,4) NOT NULL DEFAULT 0,
@@ -418,11 +419,12 @@ CREATE TABLE `recepciones_detalle` (
     `tenant_id` int,
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY `uq_det_recep_mat_lote` (`id_recepcion`, `id_material`, `lote`, `tipo_stock`),
+    UNIQUE KEY `uq_det_recep_mat_lote` (`id_recepcion`, `id_contenedor`, `id_material`, `lote`, `tipo_stock`),
     CONSTRAINT `fk_recepciones_detalle_id_recepcion` FOREIGN KEY (`id_recepcion`) REFERENCES `recepciones_cabecera` (`id_recepcion`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_recepciones_detalle_id_material` FOREIGN KEY (`id_material`) REFERENCES `materiales` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_det_recepcion` ON `recepciones_detalle` (`id_recepcion`);
+CREATE INDEX `idx_det_contenedor` ON `recepciones_detalle` (`id_contenedor`);
 CREATE INDEX `idx_det_material` ON `recepciones_detalle` (`id_material`);
 CREATE INDEX `idx_det_lote` ON `recepciones_detalle` (`lote`);
 CREATE INDEX `idx_recepciones_det_tenant` ON `recepciones_detalle` (`tenant_id`);

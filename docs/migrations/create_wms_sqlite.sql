@@ -365,6 +365,7 @@ CREATE TABLE IF NOT EXISTS "recepciones_detalle" (
     "id_detalle" INTEGER PRIMARY KEY AUTOINCREMENT,
     "id_recepcion" INTEGER NOT NULL,
     "id_material" INTEGER NOT NULL,
+    "id_contenedor" TEXT NOT NULL DEFAULT '',
     "lote" TEXT NOT NULL DEFAULT 'UNICO',
     "fecha_vencimiento" TEXT,
     "cantidad_esperada" REAL NOT NULL DEFAULT 0,
@@ -374,11 +375,12 @@ CREATE TABLE IF NOT EXISTS "recepciones_detalle" (
     "tenant_id" INTEGER,
     "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
     "updated_at" TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE ("id_recepcion", "id_material", "lote", "tipo_stock"),
+    UNIQUE ("id_recepcion", "id_contenedor", "id_material", "lote", "tipo_stock"),
     FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_det_recepcion" ON "recepciones_detalle" ("id_recepcion");
+CREATE INDEX IF NOT EXISTS "idx_det_contenedor" ON "recepciones_detalle" ("id_contenedor");
 CREATE INDEX IF NOT EXISTS "idx_det_material" ON "recepciones_detalle" ("id_material");
 CREATE INDEX IF NOT EXISTS "idx_det_lote" ON "recepciones_detalle" ("lote");
 CREATE INDEX IF NOT EXISTS "idx_recepciones_det_tenant" ON "recepciones_detalle" ("tenant_id");

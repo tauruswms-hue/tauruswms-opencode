@@ -629,6 +629,10 @@ WMS_TABLES = [
             {"name": "id_detalle",        "type": "int",           "pk": True, "autoincrement": True},
             {"name": "id_recepcion",      "type": "int",           "not_null": True},
             {"name": "id_material",       "type": "int",           "not_null": True},
+            # Contenedor elegido por el usuario para este renglón. La cabecera
+            # conserva su contenedor principal (legacy) pero cada ítem puede ir
+            # a uno distinto, incluso el mismo material en dos contenedores.
+            {"name": "id_contenedor",     "type": "varchar(10)",   "not_null": True, "default": "''"},
             {"name": "lote",              "type": "varchar(100)",  "not_null": True, "default": "'UNICO'"},
             {"name": "fecha_vencimiento", "type": "date"},
             {"name": "cantidad_esperada", "type": "decimal(15,4)", "not_null": True, "default": 0},
@@ -641,8 +645,10 @@ WMS_TABLES = [
             {"name": "updated_at",        "type": "datetime", "not_null": True, "default": "CURRENT_TIMESTAMP_ON_UPDATE"},
         ],
         "indexes": [
-            {"columns": ["id_recepcion", "id_material", "lote", "tipo_stock"], "name": "uq_det_recep_mat_lote", "unique": True},
+            {"columns": ["id_recepcion", "id_contenedor", "id_material", "lote", "tipo_stock"],
+             "name": "uq_det_recep_mat_lote", "unique": True},
             {"columns": ["id_recepcion"], "name": "idx_det_recepcion"},
+            {"columns": ["id_contenedor"], "name": "idx_det_contenedor"},
             {"columns": ["id_material"],  "name": "idx_det_material"},
             {"columns": ["lote"],         "name": "idx_det_lote"},
             {"columns": ["tenant_id"],    "name": "idx_recepciones_det_tenant"},

@@ -23,7 +23,7 @@
             <li>Elegí el <strong>proveedor</strong> entre los activos.</li>
             <li>Elegí la <strong>ubicación de recepción</strong>: el lugar donde se descarga la mercadería. El sistema recuerda la última usada.</li>
             <li>Podés agregar observaciones. El destino del material se elige al cerrar.</li>
-            <li>Apretá <strong>Guardar</strong>. El sistema asigna el número de recepción y el contenedor.</li>
+            <li>Apretá <strong>Guardar</strong>. El sistema asigna el número de recepción y el contenedor principal.</li>
         </ol>
         <p>La recepción queda <strong>Abierta</strong>: todavía no afecta al stock. Mientras esté Abierta podés agregar, corregir o quitar ítems.</p>
 
@@ -31,6 +31,7 @@
         <ul>
             <li>En el detalle de la recepción, buscá el material por nombre, código, código de barras o referencia del proveedor. Con lector, la búsqueda debe coincidir exactamente.</li>
             <li>Sólo se ofrecen materiales activos vinculados al proveedor elegido. Si no aparece uno que esperás, revisá el proveedor o avisá al administrador.</li>
+            <li>Elegí el <strong>contenedor</strong>: viene sugerido el principal, pero podés escribir otro (por ejemplo, el número del pallet). Un mismo material puede ir en contenedores distintos, pero una sola vez en cada uno. No se puede usar un contenedor de otra recepción ni uno que ya tenga mercadería.</li>
             <li>Completá <strong>lote</strong> (si lo dejás vacío se usa <em>UNICO</em>), <strong>vencimiento</strong>, <strong>cantidad esperada</strong>, <strong>cantidad recibida</strong> y <strong>tipo de stock</strong>.</li>
             <li>Apretá <strong>Agregar</strong> para cada material. Podés corregir o eliminar ítems mientras la recepción siga Abierta.</li>
         </ul>
@@ -47,13 +48,13 @@
         <p>Las opciones son:</p>
         <ol>
             <li><strong>Mantener en la ubicación de recepción</strong>: la mercadería queda disponible en el acto en el lugar donde se descargó. No se genera ningún movimiento pendiente y la recepción queda <strong>Confirmada</strong>.</li>
-            <li><strong>Mover a una ubicación de almacenamiento</strong>: elegí la ubicación destino. La mercadería queda en tránsito y se genera un <a href="movimientos.html">movimiento pendiente</a>; la recepción queda <strong>Cerrada</strong> hasta que lo confirmes.</li>
+            <li><strong>Mover a una ubicación de almacenamiento</strong>: elegí la ubicación destino de cada contenedor. La mercadería queda en tránsito y se genera un <a href="movimientos.html">movimiento pendiente</a> por cada destino distinto; la recepción queda <strong>Cerrada</strong> hasta que los confirmes todos.</li>
         </ol>
-        <p>En los dos casos, la elección vale para todos los materiales de la recepción.</p>
+        <p>La opción elegida (mantener o mover) vale para todos los materiales de la recepción.</p>
 
         <h2>Dejar el stock disponible</h2>
         <p>Si elegiste <strong>mantener el material en recepción</strong>, ya está disponible: no hay nada más que hacer.</p>
-        <p>Si elegiste <strong>moverlo a almacenamiento</strong>, lo habitual es ir al movimiento generado y <strong>confirmarlo</strong> desde su detalle. La recepción pasa entonces a <strong>Confirmada</strong> y la mercadería queda disponible en el destino.</p>
+        <p>Si elegiste <strong>moverlo a almacenamiento</strong>, lo habitual es ir a cada movimiento generado y <strong>confirmarlo</strong> desde su detalle. Con el último, la recepción pasa a <strong>Confirmada</strong> y la mercadería queda disponible en el destino.</p>
         <p>En algunas recepciones aparece además el botón <strong>Confirmar Entrada al Stock</strong>. Ese botón deja el stock disponible directamente desde la recepción, sin pasar por el movimiento. Usá uno de los dos caminos, no ambos.</p>
 
         <h2>Anular</h2>
@@ -61,6 +62,7 @@
 
         <h2>Importar recepciones</h2>
         <p>Desde el listado podés descargar una plantilla en Excel o CSV e importarla. Las filas con el mismo valor en la columna agrupador forman una sola recepción; sin ese valor, cada fila es una recepción distinta.</p>
+        <p>La columna <strong>contenedor</strong> es opcional: si la dejás vacía, la línea va al contenedor principal.</p>
         <p>La cabecera —proveedor y ubicaciones— se toma de la primera fila de cada grupo. Las recepciones importadas quedan Abiertas y con la cantidad recibida en cero: cargá lo recibido antes de cerrarlas.</p>
 
         <div id="pager"></div>

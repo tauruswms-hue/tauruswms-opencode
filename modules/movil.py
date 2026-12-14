@@ -16,14 +16,22 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
-from modules.recepciones import MODOS_CIERRE, cerrar_en_recepcion, destino_almacenamiento
+from modules.recepciones import (
+    MODOS_CIERRE,
+    cerrar_en_almacenamiento,
+    cerrar_en_recepcion,
+    contenedor_item,
+    contenedores_items,
+    destinos_almacenamiento,
+    material_unico_en_contenedor,
+    validar_contenedor_item,
+)
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
     group_concat,
     limit_sql,
     substring_index,
-    upsert_incremental_sql,
 )
 from modules.sql_dialect import year as year_func
 
@@ -202,6 +210,7 @@ def recepcion_detalle(id_recepcion):
     return render_template('movil_recepcion_detalle.html',
                            recepcion=recepcion,
                            items=items,
+                           contenedores=contenedores_items(items, recepcion),
                            ubicaciones_destino=ubicaciones_destino)
 
 
@@ -260,32 +269,47 @@ def recepcion_agregar(id_recepcion):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT estado FROM recepciones_cabecera WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
+                "SELECT estado, id_contenedor FROM recepciones_cabecera "
+                "WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
                 (id_recepcion, tenant_id, tenant_id)
             )
             rec = cursor.fetchone()
             if not rec or rec['estado'].upper() != 'ABIERTA':
                 return jsonify({"ok": False, "msg": "La recepción no está Abierta."})
+            # El móvil manda `contenedor`; `id_contenedor` queda por compatibilidad con la web
+            contenedor = contenedor_item(d.get('contenedor') or d.get('id_contenedor'), rec)
+            validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id)
+            if id_detalle:
+                cursor.execute("SELECT id_material FROM recepciones_detalle WHERE id_detalle = %s AND id_recepcion = %s",
+                               (id_detalle, id_recepcion))
+                actual = cursor.fetchone()
+                if not actual:
+                    return jsonify({"ok": False, "msg": "El renglón que se intenta modificar no existe."})
+                id_material = actual['id_material']
+            material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor, id_detalle or 0)
 
             if id_detalle:
                 cursor.execute("""
                     UPDATE recepciones_detalle
                     SET cantidad_esperada=%s, cantidad_recibida=%s, lote=%s,
-                        fecha_vencimiento=%s, tipo_stock=%s
+                        fecha_vencimiento=%s, tipo_stock=%s, id_contenedor=%s
                     WHERE id_detalle=%s AND id_recepcion=%s
                       AND (%s IS NULL OR tenant_id = %s)
-                """, (cantidad, cantidad, lote, fecha_venc, tipo_stock,
+                """, (cantidad, cantidad, lote, fecha_venc, tipo_stock, contenedor,
                       id_detalle, id_recepcion, tenant_id, tenant_id))
             else:
                 id_detalle = execute_insert(cursor, """
                     INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, lote, fecha_vencimiento,
+                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                          cantidad_esperada, cantidad_recibida, tipo_stock, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """, (id_recepcion, id_material, lote, fecha_venc,
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, (id_recepcion, id_material, contenedor, lote, fecha_venc,
                       cantidad, cantidad, tipo_stock, tenant_id))
             conn.commit()
             return jsonify({"ok": True, "id_detalle": id_detalle})
+    except DatoInvalido as e:
+        conn.rollback()
+        return jsonify({"ok": False, "msg": str(e)})
     except Exception as e:
         conn.rollback()
         return jsonify({"ok": False, "msg": str(e)})
@@ -324,12 +348,8 @@ def recepcion_eliminar_item(id_recepcion, id_detalle):
 def recepcion_cerrar(id_recepcion):
     # Sin `modo` (clientes viejos) se mantiene el circuito anterior: mover a almacenamiento
     modo = (request.form.get('modo') or 'almacenamiento').strip().lower()
-    id_ubicacion_destino = request.form.get('id_ubicacion_destino')
     if modo not in MODOS_CIERRE:
         flash("Debe elegir si el material queda en la ubicación de recepción o se mueve a una de almacenamiento.", "warning")
-        return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
-    if modo == 'almacenamiento' and not id_ubicacion_destino:
-        flash("Debe seleccionar la ubicación de almacenamiento destino.", "warning")
         return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
 
     tenant_id = get_tenant_filter()
@@ -345,25 +365,24 @@ def recepcion_cerrar(id_recepcion):
                 flash("La recepción no existe o ya no está Abierta.", "danger")
                 return redirect(url_for('movil.recepcion_listar'))
 
-            if modo == 'almacenamiento':
-                try:
-                    id_ubicacion_destino = destino_almacenamiento(
-                        cursor, id_ubicacion_destino, tenant_id, recepcion['id_ubicacion_recep'])
-                except DatoInvalido as e:
-                    flash(str(e), "danger")
-                    return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
-
             cursor.execute("""
                 SELECT * FROM recepciones_detalle
                 WHERE id_recepcion = %s AND cantidad_recibida > 0
                   AND (%s IS NULL OR tenant_id = %s)
+                ORDER BY id_detalle
             """, (id_recepcion, tenant_id, tenant_id))
             items = cursor.fetchall()
             if not items:
                 flash("No hay ítems con cantidad recibida para cerrar la recepción.", "warning")
                 return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
 
-            contenedor = recepcion['id_contenedor']
+            try:
+                destinos = (destinos_almacenamiento(request.form, items, recepcion, cursor, tenant_id)
+                            if modo == 'almacenamiento' else {})
+            except DatoInvalido as e:
+                flash(str(e), "danger")
+                return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
+
             ahora = datetime.datetime.now()
             usuario = session.get('nombre', 'sistema')
 
@@ -377,79 +396,12 @@ def recepcion_cerrar(id_recepcion):
                 )
                 return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
 
-            for item in items:
-                cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
-                              'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
-                              'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
-                sql_saliendo = upsert_incremental_sql('stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockSaliendo'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_saliendo, (
-                    recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor,
-                    0, 0, 0, item['cantidad_recibida'],
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='RECEPCION', usuario=usuario,
-                    modulo='movil', id_ubicacion=recepcion['id_ubicacion_recep'],
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=-item['cantidad_recibida'],
-                    detalle=f"Stock saliendo al cerrar recepción {recepcion['numero']}")
-
-                sql_entrando = upsert_incremental_sql('stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
-                                                      ['StockEntrando'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
-                cursor.execute(sql_entrando, (
-                    id_ubicacion_destino, item['id_material'], item['lote'],
-                    item['tipo_stock'], contenedor,
-                    0, 0, item['cantidad_recibida'], 0,
-                    None, ahora, item['fecha_vencimiento'], usuario, tenant_id
-                ))
-                registrar_movimiento(
-                    conn, tenant_id=tenant_id, accion='RECEPCION', usuario=usuario,
-                    modulo='movil', id_ubicacion=id_ubicacion_destino,
-                    id_material=item['id_material'], id_contenedor=contenedor,
-                    lote=item['lote'], tipo_stock=item['tipo_stock'],
-                    cantidad=item['cantidad_recibida'],
-                    detalle=f"Stock entrando al cerrar recepción {recepcion['numero']}")
-
-            anio_omc = ahora.year
-            expr_omc = cast_as_int(substring_index("numero", "-", -1))
-            cursor.execute(
-                f"SELECT MAX({expr_omc}) AS max_seq "
-                f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-                (anio_omc, tenant_id, tenant_id)
-            )
-            seq_omc = (cursor.fetchone()['max_seq'] or 0) + 1
-            numero_omc = f"OMC-{anio_omc}-{seq_omc:05d}"
-
-            id_omc_rec = execute_insert(cursor, """
-                INSERT INTO omc
-                    (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
-                     id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, 'Pendiente', %s, %s, %s, %s)
-            """, (
-                numero_omc, contenedor,
-                recepcion['id_ubicacion_recep'], id_ubicacion_destino,
-                id_recepcion,
-                f"Generada al cerrar recepción {recepcion['numero']} (móvil)",
-                usuario, ahora, tenant_id
-            ))
-            cursor.execute("""
-                INSERT INTO omc_contenedores
-                    (id_omc, id_contenedor, id_contenedor_destino, id_ubicacion_origen)
-                VALUES (%s, %s, NULL, %s)
-            """, (id_omc_rec, contenedor, recepcion['id_ubicacion_recep']))
-
-            cursor.execute("""
-                UPDATE recepciones_cabecera
-                SET estado = 'Cerrada', fecha_cierre = %s,
-                    usuario_cierre = %s, id_ubicacion_destino = %s
-                WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_ubicacion_destino, id_recepcion, tenant_id, tenant_id))
-
+            numeros = [o['numero'] for o in cerrar_en_almacenamiento(
+                cursor, conn, recepcion, items, destinos, tenant_id, ahora, usuario, modulo='movil')]
             conn.commit()
-            flash(f"Recepción {recepcion['numero']} cerrada. OMC {numero_omc} generada.", "success")
+            omcs = (f"OMC {numeros[0]} generada." if len(numeros) == 1 else
+                    f"{len(numeros)} OMCs generadas ({', '.join(numeros)}).")
+            flash(f"Recepción {recepcion['numero']} cerrada. {omcs}", "success")
             return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
     except Exception as e:
         conn.rollback()
@@ -675,7 +627,10 @@ def picking_confirmar(id_omc):
                     SET estado = 'Confirmada'
                     WHERE id_recepcion = %s AND estado = 'Cerrada'
                       AND (%s IS NULL OR tenant_id = %s)
-                """, (omc['id_recepcion'], tenant_id, tenant_id))
+                      AND NOT EXISTS (SELECT 1 FROM omc o2
+                                      WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
+                                        AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
+                """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
 
             if omc.get('id_pedido'):
                 for mat in materiales_confirmados:
