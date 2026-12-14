@@ -66,8 +66,8 @@
 <div style="padding:20px; max-width:1200px; margin:auto;">
 
     <!-- ENCABEZADO -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <div>
+    <div class="header-actions" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <div style="display:block;">
             <h2 style="margin:0;">
                 <i class="fas fa-warehouse"></i> {{ recepcion.numero }}
                 {% if recepcion.estado == 'Abierta' %}
@@ -103,17 +103,25 @@
             </button>
             {% endif %}
             {% elif recepcion.estado == 'Cerrada' %}
-            {% if omc_relacionada %}
-            <a href="{{ url_for('omc.ver', id_omc=omc_relacionada.id_omc) }}"
-               style="background:#1a365d; color:white; padding:10px 18px; border-radius:4px; text-decoration:none; font-weight:bold; display:inline-flex; align-items:center; gap:6px;">
+            {% if omcs_relacionadas %}
+            {% for omc in omcs_relacionadas %}
+            <a href="{{ url_for('omc.ver', id_omc=omc.id_omc) }}"
+               {% if omcs_relacionadas|length > 1 and omc.destino_codigo %}title="Destino {{ omc.destino_codigo }}"{% endif %}
+               style="background:#1a365d; color:white; padding:10px 18px; border-radius:4px; text-decoration:none; font-weight:bold; display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
                 <i class="fas fa-exchange-alt"></i>
-                Ver OMC {{ omc_relacionada.numero }}
-                {% if omc_relacionada.estado == 'Pendiente' %}
+                Ver OMC {{ omc.numero }}
+                {% if omcs_relacionadas|length > 1 and omc.destino_codigo %}
+                <span style="font-weight:normal; font-size:0.8rem;">→ {{ omc.destino_codigo }}</span>
+                {% endif %}
+                {% if omc.estado == 'Pendiente' %}
                 <span style="background:#f39c12; padding:1px 7px; border-radius:10px; font-size:0.72rem;">Pendiente</span>
-                {% elif omc_relacionada.estado == 'Confirmada' %}
+                {% elif omc.estado == 'Confirmada' %}
                 <span style="background:#27ae60; padding:1px 7px; border-radius:10px; font-size:0.72rem;">Confirmada</span>
+                {% elif omc.estado == 'Anulada' %}
+                <span style="background:#e74c3c; padding:1px 7px; border-radius:10px; font-size:0.72rem;">Anulada</span>
                 {% endif %}
             </a>
+            {% endfor %}
             {% else %}
             <button onclick="confirmarEntrada()"
                     title="Mueve el Stock Saliendo de la ubicación de recepción al Stock Disponible en la ubicación destino"
@@ -356,7 +364,7 @@
             <table id="tablaDetalle" style="width:100%; border-collapse:collapse; font-size:0.9rem;">
                 <thead>
                     <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
-                        <th scope="col" style="padding:10px; text-align:left;">Material</th>
+                        <th scope="col" style="padding:10px; text-align:left; min-width:180px;">Material</th>
                         <th scope="col" style="padding:10px; text-align:left;">Contenedor</th>
                         <th scope="col" style="padding:10px; text-align:left;">Lote</th>
                         <th scope="col" style="padding:10px; text-align:left;">Tipo Stock</th>

@@ -626,14 +626,15 @@ def ver(id_recepcion):
             """, (tenant_id, tenant_id))
             ubicaciones_destino = cursor.fetchall()
 
-            # OMC relacionada (si existe)
-            cursor.execute(f"""
-                SELECT id_omc, numero, estado
-                FROM omc
-                WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-                ORDER BY id_omc DESC {limit_sql(1)}
+            # OMC de la recepción: una por cada destino elegido al cerrar
+            cursor.execute("""
+                SELECT o.id_omc, o.numero, o.estado, u.codigo AS destino_codigo
+                FROM omc o
+                LEFT JOIN ubicaciones u ON u.id = o.id_ubicacion_destino
+                WHERE o.id_recepcion = %s AND (%s IS NULL OR o.tenant_id = %s)
+                ORDER BY o.id_omc
             """, (id_recepcion, tenant_id, tenant_id))
-            omc_relacionada = cursor.fetchone()
+            omcs_relacionadas = cursor.fetchall()
 
         return render_template('recepciones_ver.html',
                                recepcion=recepcion,
@@ -641,7 +642,7 @@ def ver(id_recepcion):
                                materiales=materiales,
                                contenedores=contenedores_items(detalle, recepcion),
                                ubicaciones_destino=ubicaciones_destino,
-                               omc_relacionada=omc_relacionada)
+                               omcs_relacionadas=omcs_relacionadas)
     finally:
         conn.close()
 

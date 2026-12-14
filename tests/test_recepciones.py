@@ -365,6 +365,11 @@ def test_cada_contenedor_va_a_su_destino_con_su_omc(logged_client, wms, datos, u
     omcs = cur.fetchall()
     assert [(o['id_ubicacion_destino'], o['id_contenedor'], o['id_contenedor_destino']) for o in omcs] == [
         (datos['destino'], principal, None), (datos['destino2'], otro, None)]
+    # La ficha enlaza las dos OMC (antes sólo la última), cada una con su destino
+    html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
+    for o, destino in zip(omcs, (datos['destino'], datos['destino2']), strict=True):
+        assert f'/omc/ver/{o["id_omc"]}' in html
+        assert f'→ {datos["codigos"][destino]}' in html
     cur.execute("SELECT Ubicacion, IDContenedor, StockEntrando FROM stockcontable WHERE Material = %s AND StockEntrando > 0",
                 (datos['material_lote'],))
     assert {(r['Ubicacion'], r['IDContenedor'], float(r['StockEntrando'])) for r in cur.fetchall()} == {
