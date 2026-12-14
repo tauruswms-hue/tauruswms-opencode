@@ -1,9 +1,9 @@
 """Reportes por tenant (Fase 5.3) y auditoria de stock (Fase 5.4).
 
-Pagina /reportes con secciones: stock actual, stock valorizado, movimientos
-(auditoria sobre stock_movimientos), recepciones y pedidos. Todas las tablas
-llevan filtro de tenancy (%s IS NULL OR tenant_id = %s). Exportaciones CSV,
-XLSX (y JSON para stock) reutilizando modules/batch_utils.
+Pagina /reportes con secciones: stock actual, movimientos (auditoria sobre
+stock_movimientos), recepciones y pedidos. Todas las tablas llevan filtro de
+tenancy (%s IS NULL OR tenant_id = %s). Exportaciones CSV, XLSX (y JSON para
+stock) reutilizando modules/batch_utils.
 """
 
 import datetime
@@ -35,9 +35,7 @@ def _stock_posiciones(conn, tenant_id):
                    sc.StockDisponible, sc.StockEntrando, sc.StockSaliendo,
                    sc.UltimaEntrada, sc.UltimoMovimiento, sc.UsuarioUltimoMov,
                    u.codigo AS ubicacion_codigo,
-                   m.codigo AS material_codigo, m.nombre AS material_nombre,
-                   m.costo_promedio,
-                   ROUND(sc.StockDisponible * COALESCE(m.costo_promedio, 0), 2) AS valor_posicion
+                   m.codigo AS material_codigo, m.nombre AS material_nombre
             FROM stockcontable sc
             LEFT JOIN ubicaciones u ON sc.Ubicacion = u.id
             LEFT JOIN materiales m ON sc.Material = m.id
@@ -49,22 +47,7 @@ def _stock_posiciones(conn, tenant_id):
         return cursor.fetchall()
 
 
-def _stock_valorizado(conn, tenant_id):
-    with conn.cursor() as cursor:
-        cursor.execute("""
-            SELECT m.codigo AS material_codigo, m.nombre AS material_nombre,
-                   m.costo_promedio,
-                   SUM(sc.StockDisponible) AS cantidad_disponible,
-                   SUM(sc.StockTotal)     AS cantidad_total,
-                   ROUND(SUM(sc.StockDisponible * COALESCE(m.costo_promedio, 0)), 2) AS valor_total
-            FROM stockcontable sc
-            JOIN materiales m ON sc.Material = m.id
-            WHERE (%s IS NULL OR sc.tenant_id = %s)
-            GROUP BY m.id, m.codigo, m.nombre, m.costo_promedio
-            HAVING SUM(sc.StockDisponible) <> 0
-            ORDER BY valor_total DESC
-        """, (tenant_id, tenant_id))
-        return cursor.fetchall()
+
 
 
 def _movimientos(conn, tenant_id, accion=None, id_ubicacion=None, id_material=None,
@@ -183,14 +166,6 @@ def _kpis(conn, tenant_id):
         kpis['omc_pendientes'] = cursor.fetchone()['total']
 
         cursor.execute("""
-            SELECT ROUND(COALESCE(SUM(StockDisponible * COALESCE(m.costo_promedio, 0)), 0), 2) AS total
-            FROM stockcontable sc
-            JOIN materiales m ON sc.Material = m.id
-            WHERE (%s IS NULL OR sc.tenant_id = %s)
-        """, (tenant_id, tenant_id))
-        kpis['stock_valorizado_total'] = cursor.fetchone()['total']
-
-        cursor.execute("""
             SELECT accion, COUNT(*) AS total
             FROM stock_movimientos
             WHERE (%s IS NULL OR tenant_id = %s)
@@ -252,7 +227,6 @@ def listar():
             'reportes.html',
             kpis=_kpis(conn, tenant_id),
             stock=_stock_posiciones(conn, tenant_id),
-            valorizado=_stock_valorizado(conn, tenant_id),
             movimientos=movimientos,
             recepciones=_recepciones(conn, tenant_id),
             pedidos=_pedidos(conn, tenant_id),
@@ -284,14 +258,9 @@ def exportar(tipo, formato):
         if tipo == 'stock':
             columnas = ['IDContenedor', 'Ubicacion', 'Material', 'Lote', 'TipoStock',
                         'FechaVencimiento', 'StockTotal', 'StockDisponible', 'StockEntrando',
-                        'StockSaliendo', 'UltimoMovimiento', 'valor_posicion']
+                        'StockSaliendo', 'UltimoMovimiento']
             filas = _stock_posiciones(conn, tenant_id)
             nombre_archivo = 'stock_actual'
-        elif tipo == 'valorizado':
-            columnas = ['material_codigo', 'material_nombre', 'costo_promedio',
-                        'cantidad_total', 'cantidad_disponible', 'valor_total']
-            filas = _stock_valorizado(conn, tenant_id)
-            nombre_archivo = 'stock_valorizado'
         elif tipo == 'movimientos':
             columnas = ['fecha', 'accion', 'usuario', 'modulo', 'ubicacion_codigo',
                         'material_codigo', 'id_contenedor', 'lote', 'tipo_stock', 'cantidad', 'detalle']

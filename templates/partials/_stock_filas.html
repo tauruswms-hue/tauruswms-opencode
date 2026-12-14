@@ -1,0 +1,47 @@
+{% for s in stocks %}
+{% set hay_entrando   = s.hay_entrando %}
+{% set hay_saliendo   = s.hay_saliendo %}
+{% set hay_disponible = s.hay_disponible %}
+<tr data-material-id="{{ s.material_id }}" data-ubicacion-id="{{ s.ubicacion_id or '' }}"
+    data-entrando="{{ 1 if hay_entrando else 0 }}" data-saliendo="{{ 1 if hay_saliendo else 0 }}"
+    data-disponible="{{ 1 if hay_disponible else 0 }}"
+    {% if hay_entrando %}style="background:#fffde7;"{% elif hay_saliendo %}style="background:#fdf2f2;"{% elif hay_disponible %}style="background:#f0fdf4;"{% endif %}>
+    <td style="text-align:center;">
+        <button type="button" class="btn-edit-row" title="Ver posiciones"
+            data-material="{{ s.material_id }}" data-ubicacion="{{ s.ubicacion_id or '' }}"
+            onclick="abrirPosiciones(this)">
+            <i class="fas fa-list"></i>
+        </button>
+    </td>
+    <td data-filter="{{ s.material_codigo or '' }}">
+        <strong>{{ s.material_codigo or '-' }}</strong><br>
+        <small>{{ s.material_nombre or '' }}</small>
+    </td>
+    <td data-filter="{{ s.ubicacion_codigo or '' }}">
+        <strong>{{ s.ubicacion_codigo or 'Sin ubicación' }}</strong><br>
+        <small>{{ s.ubicacion_descripcion or '' }}</small>
+    </td>
+    <td class="text-right">{{ s.posiciones }}</td>
+    <td class="text-right">{{ '%g' % (s.total | float) }}</td>
+    <td class="text-right">{{ '%g' % (s.disponible | float) }}</td>
+    <td class="text-right">
+        {% if hay_entrando %}
+        <strong style="color:#e67e22;"><i class="fas fa-arrow-down" style="font-size:0.75rem;"></i>
+            {{ '%g' % (s.entrando | float) }}</strong>
+        {% else %}
+        {{ '%g' % (s.entrando | float) }}
+        {% endif %}
+    </td>
+    <td class="text-right">
+        {% if hay_saliendo %}
+        <strong style="color:#c0392b;"><i class="fas fa-arrow-up" style="font-size:0.75rem;"></i>
+            {{ '%g' % (s.saliendo | float) }}</strong>
+        {% else %}
+        {{ '%g' % (s.saliendo | float) }}
+        {% endif %}
+    </td>
+    <td>{{ s.vencimiento.strftime('%d/%m/%Y') if s.vencimiento else '-' }}</td>
+</tr>
+{% else %}
+<tr><td colspan="9" style="text-align:center; padding:24px;">No hay stock para los filtros elegidos.</td></tr>
+{% endfor %}

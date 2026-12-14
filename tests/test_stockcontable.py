@@ -174,3 +174,63 @@ def test_no_se_edita_con_una_omc_en_curso(logged_client, wms, datos):  # noqa: F
 
     html = logged_client.get('/stockcontable').get_data(as_text=True)          # el saliente se ve y se puede filtrar
     assert 'data-saliendo="1"' in html and 'value="saliendo"' in html
+
+
+@requires_db
+def test_stock_muestra_saldos_y_no_movimientos_en_la_tabla(logged_client, datos):  # noqa: F811
+    html = logged_client.get('/stockcontable').get_data(as_text=True)
+
+    assert '<title>Taurus WMS - Stock</title>' in html
+    assert 'Stock Contable' not in html
+    assert 'Stock por material y ubicación' in html
+    assert 'Movimientos de los materiales seleccionados' in html
+    assert 'Últ. Movimiento' not in html
+    assert 'tablaMovimientos' in html
+
+
+@requires_db
+def test_stock_agrupa_por_material_y_ubicacion(logged_client, wms, datos):  # noqa: F811
+    _poner(wms, datos, 'A', 10)
+    _poner(wms, datos, 'A', 5)
+    _poner(wms, datos, 'B', 7)
+    material = datos['material']
+
+    todo = logged_client.get(f'/stockcontable?ajax=1&materiales={material}').get_json()
+    filas = todo['stock']
+    assert filas.count('data-material-id="' + str(material) + '"') == 2      # A y B, una fila por par
+    assert datos['codigo_A'] in filas and datos['codigo_B'] in filas
+    assert todo['resumen'] == {'grupos': 2, 'posiciones': 3, 'movimientos': 0}
+
+    solo_a = logged_client.get(
+        f'/stockcontable?ajax=1&materiales={material}&ubicaciones={datos["A"]}'
+    ).get_json()
+    assert datos['codigo_A'] in solo_a['stock']
+    assert datos['codigo_B'] not in solo_a['stock']
+    assert '>15<' in solo_a['stock']                                          # 10 + 5 del mismo par
+
+
+@requires_db
+def test_stock_movimientos_respetan_material_y_rango_de_fechas(logged_client, wms, datos):  # noqa: F811
+    cur = wms.cursor()
+    for fecha, cantidad in (('2024-01-05 10:00:00', 10), ('2024-02-05 11:30:00', -3)):
+        cur.execute("""INSERT INTO stock_movimientos
+                       (tenant_id, fecha, accion, id_material, id_contenedor, cantidad)
+                       VALUES (%s, %s, 'RECEPCION', %s, %s, %s)""",
+                    (datos['tenant'], fecha, datos['material'], PREFIJO + 'MOV', cantidad))
+    wms.commit()
+
+    sin_materiales = logged_client.get('/stockcontable?ajax=1').get_json()
+    assert 'Seleccioná uno o más materiales' in sin_materiales['movimientos']
+
+    enero = logged_client.get(
+        f'/stockcontable?ajax=1&materiales={datos["material"]}&desde=2024-01-01&hasta=2024-01-31'
+    ).get_json()
+    assert '1 movimientos en el período elegido.' in enero['movimientos']
+    assert '05/01/2024 10:00' in enero['movimientos']
+    assert '05/02/2024 11:30' not in enero['movimientos']
+
+    febrero = logged_client.get(
+        f'/stockcontable?ajax=1&materiales={datos["material"]}&desde=2024-02-01&hasta=2024-02-28'
+    ).get_json()
+    assert '05/02/2024 11:30' in febrero['movimientos']
+    assert '05/01/2024 10:00' not in febrero['movimientos']

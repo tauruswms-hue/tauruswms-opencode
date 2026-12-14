@@ -130,7 +130,7 @@
 <div class="reportes-header">
     <div>
         <h1><i class="fas fa-chart-bar"></i> Reportes</h1>
-        <p>Consultas de stock, valorización y auditoría de movimientos.</p>
+        <p>Consultas de stock y auditoría de movimientos.</p>
     </div>
 </div>
 
@@ -138,10 +138,6 @@
     <div class="stat-mini">
         <h4>Stock disponible</h4>
         <div class="stat-num">{{ '{:,.2f}'.format(kpis.stock_total).replace(',', '.') }}</div>
-    </div>
-    <div class="stat-mini" style="border-left-color: #38a169;">
-        <h4>Valor stock disponible</h4>
-        <div class="stat-num">$ {{ '{:,.2f}'.format(kpis.stock_valorizado_total).replace(',', '.') }}</div>
     </div>
     <div class="stat-mini" style="border-left-color: #d69e2e;">
         <h4>Pedidos despachados</h4>
@@ -163,7 +159,6 @@
 
 <div class="tabs-reportes">
     <button type="button" class="tab-btn active" data-tab="tab-stock">Stock actual</button>
-    <button type="button" class="tab-btn" data-tab="tab-valorizado">Stock valorizado</button>
     <button type="button" class="tab-btn" data-tab="tab-movimientos">Auditoría de movimientos</button>
     <button type="button" class="tab-btn" data-tab="tab-recepciones">Recepciones</button>
     <button type="button" class="tab-btn" data-tab="tab-pedidos">Pedidos</button>
@@ -194,7 +189,6 @@
                     <th scope="col" class="text-right">Disponible</th>
                     <th scope="col" class="text-right">Entrando</th>
                     <th scope="col" class="text-right">Saliendo</th>
-                    <th scope="col" class="text-right">Valor</th>
                     <th scope="col">Último movimiento</th>
                 </tr>
             </thead>
@@ -212,46 +206,7 @@
                     <td class="text-right mono">{{ '{:,.4f}'.format(pos.StockDisponible).rstrip('0').rstrip('.') }}</td>
                     <td class="text-right mono">{{ '{:,.4f}'.format(pos.StockEntrando).rstrip('0').rstrip('.') }}</td>
                     <td class="text-right mono">{{ '{:,.4f}'.format(pos.StockSaliendo).rstrip('0').rstrip('.') }}</td>
-                    <td class="text-right mono">$ {{ '{:,.2f}'.format(pos.valor_posicion or 0).replace(',', '.') }}</td>
                     <td>{{ pos.UltimoMovimiento.strftime('%d/%m/%Y %H:%M') if pos.UltimoMovimiento else '' }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-{# Stock valorizado #}
-<div class="tab-panel" id="tab-valorizado">
-    <div class="card tabla-card">
-        <div class="card-toolbar">
-            <h2><i class="fas fa-dollar-sign"></i> Stock valorizado por material</h2>
-            <div class="export-btns">
-                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='valorizado', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
-                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='valorizado', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
-                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='valorizado', formato='json') }}"><i class="fas fa-code"></i> JSON</a>
-            </div>
-        </div>
-        <table id="tabla-valorizado" class="display" style="width:100%">
-            <thead>
-                <tr>
-                    <th scope="col">Material</th>
-                    <th scope="col">Descripción</th>
-                    <th scope="col" class="text-right">Costo promedio</th>
-                    <th scope="col" class="text-right">Cant. total</th>
-                    <th scope="col" class="text-right">Cant. disponible</th>
-                    <th scope="col" class="text-right">Valor</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in valorizado %}
-                <tr>
-                    <td>{{ m.material_codigo }}</td>
-                    <td>{{ m.material_nombre }}</td>
-                    <td class="text-right mono">$ {{ '{:,.2f}'.format(m.costo_promedio or 0).replace(',', '.') }}</td>
-                    <td class="text-right mono">{{ '{:,.4f}'.format(m.cantidad_total).rstrip('0').rstrip('.') }}</td>
-                    <td class="text-right mono">{{ '{:,.4f}'.format(m.cantidad_disponible).rstrip('0').rstrip('.') }}</td>
-                    <td class="text-right mono">$ {{ '{:,.2f}'.format(m.valor_total).replace(',', '.') }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -462,7 +417,6 @@ $(document).ready(function() {
 
     var order_map = {
         '#tabla-stock': [[0, 'asc']],
-        '#tabla-valorizado': [[5, 'desc']],
         '#tabla-movimientos': [[0, 'desc']],
         '#tabla-recepciones': [[2, 'desc']],
         '#tabla-pedidos': [[2, 'desc']]

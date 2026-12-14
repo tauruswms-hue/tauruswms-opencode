@@ -16,55 +16,211 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
-from modules.sql_dialect import is_duplicate_key_error, upsert_coalesce_sql
+from modules.sql_dialect import in_clause_sql, is_duplicate_key_error, limit_sql, upsert_coalesce_sql
 
 stockcontable_bp = Blueprint('stockcontable', __name__)
+
+MOVIMIENTOS_LIMITE = 500  # tope del historial cuando no se pide un rango de fechas
+
+
+def _ids_request(nombre):
+    """Ids de materiales/ubicaciones enviados por el formulario (separados por coma o repetidos)."""
+    ids = []
+    for valor in request.args.getlist(nombre):
+        ids.extend(parte.strip() for parte in valor.split(',') if parte.strip())
+    return [int(v) for v in ids if v.isdigit()]
+
+
+def _texto_request(nombre):
+    return (request.args.get(nombre) or '').strip()
+
+
+def _fecha_request(nombre):
+    texto = _texto_request(nombre)
+    try:
+        datetime.datetime.strptime(texto, '%Y-%m-%d')
+    except ValueError:
+        return None
+    return texto
+
+
+def _condiciones_posiciones():
+    """Filtros de la grilla de stock, sobre `stockcontable sc` y sus joins."""
+    condiciones, params = [], []
+
+    materiales = _ids_request('materiales')
+    if materiales:
+        condiciones.append(f'sc.Material IN ({in_clause_sql(materiales)})')
+        params.extend(materiales)
+
+    ubicaciones = _ids_request('ubicaciones')
+    if ubicaciones:
+        condiciones.append(f'sc.Ubicacion IN ({in_clause_sql(ubicaciones)})')
+        params.extend(ubicaciones)
+
+    tipos = [v for v in request.args.getlist('tipos') if v.strip()]
+    if tipos:
+        condiciones.append(f'sc.TipoStock IN ({in_clause_sql(tipos)})')
+        params.extend(tipos)
+
+    for nombre, columna in (('lote', 'sc.Lote'), ('contenedor', 'sc.IDContenedor')):
+        texto = _texto_request(nombre)
+        if texto:
+            condiciones.append(f'LOWER({columna}) LIKE %s')
+            params.append(f'%{texto.lower()}%')
+
+    buscar = _texto_request('buscar')
+    if buscar:
+        condiciones.append('(' + ' OR '.join(
+            f'LOWER({c}) LIKE %s' for c in ('m.codigo', 'm.nombre', 'u.codigo', 'sc.IDContenedor', 'sc.Lote')
+        ) + ')')
+        params.extend([f'%{buscar.lower()}%'] * 5)
+
+    estados = [v for v in request.args.getlist('estados')
+               if v in ('entrando', 'saliendo', 'disponible')]
+    if estados:
+        por_estado = {
+            'entrando': 'COALESCE(sc.StockEntrando, 0) > 0',
+            'saliendo': 'COALESCE(sc.StockSaliendo, 0) > 0',
+            'disponible': 'COALESCE(sc.StockDisponible, 0) > 0',
+        }
+        condiciones.append('(' + ' OR '.join(por_estado[v] for v in estados) + ')')
+
+    return condiciones, params
+
+
+def _stocks_agrupados(cursor, tenant_id):
+    """Saldo por material y ubicación: una fila por par, con el detalle de posiciones aparte."""
+    condiciones, params = _condiciones_posiciones()
+    where = ' AND ' + ' AND '.join(condiciones) if condiciones else ''
+    sql = f"""
+        SELECT
+            m.id   AS material_id,   m.codigo AS material_codigo,    m.nombre  AS material_nombre,
+            u.id   AS ubicacion_id,  u.codigo AS ubicacion_codigo,  u.descipcion AS ubicacion_descripcion,
+            ROUND(COALESCE(SUM(sc.StockTotal), 0), 4)      AS total,
+            ROUND(COALESCE(SUM(sc.StockDisponible), 0), 4) AS disponible,
+            ROUND(COALESCE(SUM(sc.StockEntrando), 0), 4)   AS entrando,
+            ROUND(COALESCE(SUM(sc.StockSaliendo), 0), 4)   AS saliendo,
+            COUNT(*) AS posiciones,
+            MIN(sc.FechaVencimiento) AS vencimiento,
+            MAX(CASE WHEN COALESCE(sc.StockEntrando, 0) > 0 THEN 1 ELSE 0 END) AS hay_entrando,
+            MAX(CASE WHEN COALESCE(sc.StockSaliendo, 0) > 0 THEN 1 ELSE 0 END) AS hay_saliendo,
+            MAX(CASE WHEN COALESCE(sc.StockDisponible, 0) > 0 THEN 1 ELSE 0 END) AS hay_disponible
+        FROM stockcontable sc
+        LEFT JOIN ubicaciones u ON sc.Ubicacion = u.id
+        LEFT JOIN materiales  m ON sc.Material  = m.id
+        WHERE (%s IS NULL OR sc.tenant_id = %s){where}
+        GROUP BY m.id, m.codigo, m.nombre, u.id, u.codigo, u.descipcion
+        ORDER BY m.codigo, u.codigo
+    """
+    cursor.execute(sql, [tenant_id, tenant_id, *params])
+    return cursor.fetchall()
+
+
+def _posiciones_para_modal(cursor, tenant_id):
+    """Posiciones individuales que alimentan el detalle de cada fila de stock."""
+    condiciones, params = _condiciones_posiciones()
+    where = ' AND ' + ' AND '.join(condiciones) if condiciones else ''
+    sql = f"""
+        SELECT sc.ID AS id, sc.Ubicacion AS ubicacion_id, sc.Material AS material_id,
+               sc.IDContenedor AS contenedor, sc.Lote AS lote, sc.TipoStock AS tipo_stock,
+               sc.FechaVencimiento AS vencimiento, sc.StockTotal AS total,
+               sc.StockDisponible AS disponible, sc.StockEntrando AS entrando,
+               sc.StockSaliendo AS saliendo
+        FROM stockcontable sc
+        LEFT JOIN ubicaciones u ON sc.Ubicacion = u.id
+        LEFT JOIN materiales  m ON sc.Material  = m.id
+        WHERE (%s IS NULL OR sc.tenant_id = %s){where}
+        ORDER BY m.codigo, u.codigo, sc.IDContenedor, sc.TipoStock, sc.Lote
+    """
+    cursor.execute(sql, [tenant_id, tenant_id, *params])
+    return [{
+        'id': f['id'], 'material_id': f['material_id'], 'ubicacion_id': f['ubicacion_id'],
+        'contenedor': f['contenedor'], 'lote': f['lote'], 'tipo_stock': f['tipo_stock'],
+        'vencimiento': f['vencimiento'].strftime('%Y-%m-%d') if f['vencimiento'] else '',
+        'total': float(f['total'] or 0), 'disponible': float(f['disponible'] or 0),
+        'entrando': float(f['entrando'] or 0), 'saliendo': float(f['saliendo'] or 0),
+    } for f in cursor.fetchall()]
+
+
+def _movimientos_materiales(cursor, tenant_id, materiales, desde, hasta):
+    """Historial de los materiales seleccionados, opcionalmente dentro de un rango de fechas."""
+    if not materiales:
+        return []
+    condiciones = [f'sm.id_material IN ({in_clause_sql(materiales)})']
+    params = list(materiales)
+    if desde:
+        condiciones.append('sm.fecha >= %s')
+        params.append(desde + ' 00:00:00')
+    if hasta:
+        condiciones.append('sm.fecha <= %s')
+        params.append(hasta + ' 23:59:59')
+    sql = f"""
+        SELECT sm.fecha, sm.usuario, sm.accion, sm.modulo, sm.id_contenedor,
+               sm.lote, sm.tipo_stock, sm.cantidad, sm.detalle,
+               u.codigo AS ubicacion_codigo,
+               m.codigo AS material_codigo, m.nombre AS material_nombre
+        FROM stock_movimientos sm
+        LEFT JOIN ubicaciones u ON sm.id_ubicacion = u.id
+        LEFT JOIN materiales  m ON sm.id_material  = m.id
+        WHERE (%s IS NULL OR sm.tenant_id = %s) AND {' AND '.join(condiciones)}
+        ORDER BY sm.fecha DESC, sm.id DESC
+        {limit_sql(MOVIMIENTOS_LIMITE)}
+    """
+    cursor.execute(sql, [tenant_id, tenant_id, *params])
+    return cursor.fetchall()
 
 
 @stockcontable_bp.route('/stockcontable')
 def listar():
+    """Stock por material y ubicación; con materiales seleccionados, también su historial."""
     tenant_id = get_tenant_filter()
+    materiales = _ids_request('materiales')
+    desde = _fecha_request('desde')
+    hasta = _fecha_request('hasta')
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            sql = """
-                SELECT
-                    sc.*,
-                    u.codigo      AS ubicacion_codigo,
-                    u.descipcion  AS ubicacion_descripcion,
-                    m.codigo      AS material_codigo,
-                    m.nombre      AS material_nombre
-                FROM stockcontable sc
-                LEFT JOIN ubicaciones u ON sc.Ubicacion = u.id
-                LEFT JOIN materiales  m ON sc.Material  = m.id
-                WHERE (%s IS NULL OR sc.tenant_id = %s)
-                ORDER BY u.codigo, sc.IDContenedor, sc.TipoStock, sc.Lote
-            """
-            cursor.execute(sql, (tenant_id, tenant_id))
-            stocks = cursor.fetchall()
+            stocks = _stocks_agrupados(cursor, tenant_id)
+            posiciones = _posiciones_para_modal(cursor, tenant_id)
+            movimientos = _movimientos_materiales(cursor, tenant_id, materiales, desde, hasta)
 
             cursor.execute("""
-                SELECT id, codigo, descipcion FROM ubicaciones 
-                WHERE (%s IS NULL OR tenant_id = %s) 
+                SELECT id, codigo, descipcion FROM ubicaciones
+                WHERE (%s IS NULL OR tenant_id = %s)
                 ORDER BY codigo
             """, (tenant_id, tenant_id))
             ubicaciones = cursor.fetchall()
 
             cursor.execute("""
-                SELECT id, codigo, nombre FROM materiales 
-                WHERE (%s IS NULL OR tenant_id = %s) 
+                SELECT id, codigo, nombre FROM materiales
+                WHERE (%s IS NULL OR tenant_id = %s)
                 ORDER BY codigo
             """, (tenant_id, tenant_id))
-            materiales = cursor.fetchall()
-
-        return render_template(
-            'stockcontable.html',
-            stocks=stocks,
-            ubicaciones=ubicaciones,
-            materiales=materiales
-        )
+            catalogo_materiales = cursor.fetchall()
     finally:
         conn.close()
+
+    contexto = {
+        'stocks': stocks,
+        'posiciones': posiciones,
+        'movimientos': movimientos,
+        'ubicaciones': ubicaciones,
+        'materiales': catalogo_materiales,
+        'materiales_elegidos': materiales,
+        'desde': desde or '',
+        'hasta': hasta or '',
+        'hay_rango': bool(desde or hasta),
+        'limite': MOVIMIENTOS_LIMITE,
+    }
+    if request.args.get('ajax') == '1':
+        return jsonify({
+            'stock': render_template('partials/_stock_filas.html', **contexto),
+            'movimientos': render_template('partials/_stock_movimientos.html', **contexto),
+            'resumen': {'grupos': len(stocks), 'posiciones': len(posiciones),
+                        'movimientos': len(movimientos)},
+        })
+    return render_template('stockcontable.html', **contexto)
 
 
 # -------------------------------------------------------------------

@@ -1,0 +1,51 @@
+{% if not materiales_elegidos %}
+<p class="stock-aviso"><i class="fas fa-info-circle"></i>
+    Seleccioná uno o más materiales en los filtros para ver sus movimientos.</p>
+{% else %}
+<p class="stock-aviso">
+    {% if hay_rango %}
+    {{ movimientos | length }} movimientos en el período elegido.
+    {% else %}
+    Últimos {{ movimientos | length }} movimientos (máximo {{ limite }}). Para acotar la búsqueda, usá el rango de fechas.
+    {% endif %}
+</p>
+<div class="table-card stock-mov-table">
+    <table id="tablaMovimientos" class="display cell-border hover stripe" style="width:100%">
+        <thead>
+            <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Material</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col">Contenedor</th>
+                <th scope="col">Lote</th>
+                <th scope="col">Tipo Stock</th>
+                <th scope="col">Operación</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Usuario</th>
+                <th scope="col">Detalle</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in movimientos %}
+            {% set cantidad = m.cantidad | float %}
+            <tr>
+                <td>{{ m.fecha.strftime('%d/%m/%Y %H:%M') if m.fecha else '-' }}</td>
+                <td><strong>{{ m.material_codigo or '-' }}</strong><br><small>{{ m.material_nombre or '' }}</small></td>
+                <td>{{ m.ubicacion_codigo or '-' }}</td>
+                <td>{{ m.id_contenedor or '-' }}</td>
+                <td>{{ m.lote or '-' }}</td>
+                <td>{{ m.tipo_stock or '-' }}</td>
+                <td>{{ m.accion }}</td>
+                <td class="text-right">
+                    {% if cantidad > 0 %}<span style="color:#1e7e34;"><i class="fas fa-arrow-down" style="font-size:.7rem;"></i> +{{ '%g' % cantidad }}</span>
+                    {% elif cantidad < 0 %}<span style="color:#c0392b;"><i class="fas fa-arrow-up" style="font-size:.7rem;"></i> {{ '%g' % cantidad }}</span>
+                    {% else %}-{% endif %}
+                </td>
+                <td>{{ m.usuario or '-' }}</td>
+                <td>{{ m.detalle or m.accion }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}

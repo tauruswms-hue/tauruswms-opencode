@@ -76,6 +76,8 @@
                   desc: 'Listado de módulos y estado de su documentación.' },
                 { href: 'modulos/flujo-stock.html', titulo: 'Flujo operativo y stock', estado: 'completa',
                   desc: 'El circuito de la mercadería y las reglas de stock.' },
+                { href: 'modulos/stock.html', titulo: 'Stock', estado: 'completa',
+                  desc: 'Saldos por material y ubicación e historial de movimientos.' },
                 { href: 'modulos/recepciones.html', titulo: 'Recepciones', estado: 'completa',
                   desc: 'Ingreso de mercadería de proveedores.' },
                 { href: 'modulos/omc.html', titulo: 'OMC', estado: 'completa',

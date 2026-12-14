@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock — Manual de usuario Taurus WMS</title>
+    <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body data-root="" data-page="stock.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Control y consultas</p>
+        <h1>Stock</h1>
+        <p class="bajada">Ver cuánto hay de cada material en cada ubicación y, si hace falta, revisar cómo llegó a ese saldo.</p>
+
+        <h2>Consultar el stock</h2>
+        <p>Al abrir <strong>Stock</strong> se muestra una lista con un renglón por material y ubicación. Cada renglón indica:</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Dato</th><th>Qué significa</th></tr></thead>
+                <tbody>
+                    <tr><td>Posiciones</td><td>Cuántos contenedores, lotes o tipos de stock se suman en ese renglón.</td></tr>
+                    <tr><td>Total</td><td>Lo que está físicamente ahí.</td></tr>
+                    <tr><td>Disponible</td><td>Lo que se puede usar para preparar pedidos o mover.</td></tr>
+                    <tr><td>Entrando</td><td>Lo que está en camino y todavía no se confirmó.</td></tr>
+                    <tr><td>Saliendo</td><td>Lo que está reservado para salir y todavía no se confirmó.</td></tr>
+                    <tr><td>Vencimiento</td><td>La fecha de vencimiento más cercana de ese grupo.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Filtrar la consulta</h2>
+        <ol>
+            <li>Apretá <strong>Filtros</strong> para abrir el panel.</li>
+            <li>Elegí uno o varios materiales, una o varias ubicaciones, tipos de stock y estados; también podés buscar por lote o contenedor.</li>
+            <li>La lista se actualiza sola al cambiar los filtros.</li>
+            <li>Apretá <strong>Limpiar</strong> para volver a ver todo.</li>
+        </ol>
+        <p>En la lista de materiales podés escribir en el cuadro <em>Buscar material</em> para encontrar uno sin recorrer toda la lista.</p>
+
+        <h2>Ver el detalle</h2>
+        <p>El botón de la primera columna de cada renglón abre las posiciones que lo componen: contenedor, lote, tipo de stock, vencimiento y cantidades. Desde ese detalle se puede corregir el tipo de stock, el lote o el vencimiento. Si el contenedor tiene un movimiento pendiente, primero hay que confirmarlo o anularlo.</p>
+
+        <h2>Ver los movimientos</h2>
+        <p>Cuando seleccionás uno o más materiales, abajo aparece la sección <strong>Movimientos de los materiales seleccionados</strong>. Ahí se ve cada entrada y salida, con fecha, ubicación, contenedor, operación, cantidad (en verde las entradas y en rojo las salidas) y quién lo hizo.</p>
+        <p>Para mirar un período determinado, completá <strong>Desde</strong> y <strong>Hasta</strong> y apretá <strong>Buscar movimientos</strong>. <strong>Sin rango</strong> quita las fechas y muestra el historial más reciente.</p>
+
+        <h2>Descargar y cargar stock</h2>
+        <p>El botón <strong>Exportar</strong> baja el detalle de posiciones en Excel, CSV o JSON. <strong>Importar</strong> permite cargar la posición inicial de contenedores nuevos con una plantilla que se descarga desde el mismo cuadro.</p>
+        <p>La consulta muestra cantidades; los importes no se manejan en esta pantalla.</p>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="assets/docs.js"></script>
+</body>
+</html>

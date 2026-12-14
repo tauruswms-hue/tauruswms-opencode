@@ -40,8 +40,10 @@
             paginas: [
                 { href: 'inventarios.html', titulo: 'Inventarios', estado: 'completa',
                   desc: 'Contar el stock y revisar diferencias.' },
+                { href: 'stock.html', titulo: 'Stock', estado: 'completa',
+                  desc: 'Consultar existencias por material y ubicación y sus movimientos.' },
                 { href: 'reportes.html', titulo: 'Reportes', estado: 'completa',
-                  desc: 'Consultar stock, valorización, movimientos, recepciones y pedidos.' },
+                  desc: 'Consultar stock, movimientos, recepciones y pedidos.' },
                 { href: 'intercambio.html', titulo: 'Datos de otros sistemas', estado: 'completa',
                   desc: 'Procesar los datos recibidos y reintentar los que dieron error.' }
             ]

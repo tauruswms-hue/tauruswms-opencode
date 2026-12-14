@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock — Taurus WMS</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="modulos/stock.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Módulos del WMS</p>
+        <h1>Stock</h1>
+        <p class="bajada">Consulta de saldos por material y ubicación, con el historial de movimientos de los materiales
+        seleccionados. Está en <code>/stockcontable</code> y lo implementa <code>modules/stockcontable.py</code>.</p>
+
+        <h2>Qué se ve al abrir la pantalla</h2>
+        <p>La grilla principal muestra el <strong>stock agrupado por material y ubicación</strong>: una fila por cada par,
+        con las cantidades total, disponible, entrando y saliendo sumadas de todas sus posiciones. También indica cuántas
+        posiciones (contenedor/lote/tipo de stock) componen ese saldo y el vencimiento más próximo.</p>
+        <p>Los movimientos <strong>no</strong> aparecen en esa grilla. Se consultan en la sección inferior, sólo cuando se
+        seleccionan materiales.</p>
+
+        <h2>Filtros</h2>
+        <p>Los filtros se aplican en el servidor al cargar la grilla: búsqueda global (código o nombre de material,
+        ubicación, contenedor o lote), ubicación, material, tipo de stock, lote, contenedor y estado (con stock entrando,
+        saliendo o disponible). Varios valores del mismo filtro se combinan con OR; filtros distintos, con AND.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Parámetro</th><th>Uso</th></tr></thead>
+                <tbody>
+                    <tr><td><code>materiales</code></td><td>Ids de materiales; habilita además la consulta de movimientos.</td></tr>
+                    <tr><td><code>ubicaciones</code></td><td>Ids de ubicaciones.</td></tr>
+                    <tr><td><code>tipos</code>, <code>lote</code>, <code>contenedor</code>, <code>estados</code></td><td>Se aplican sobre las posiciones antes de agrupar.</td></tr>
+                    <tr><td><code>desde</code>, <code>hasta</code></td><td>Rango de fechas (AAAA-MM-DD) para los movimientos.</td></tr>
+                    <tr><td><code>ajax=1</code></td><td>Devuelve los fragmentos HTML de ambas grillas y el resumen, sin la página completa.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Todos los filtros mantienen el patrón de tenancy <code>(%s IS NULL OR tenant_id = %s)</code>.</p>
+
+        <h2>Detalle de posiciones</h2>
+        <p>El botón de la primera columna abre el detalle de las posiciones que suman esa fila. Desde ahí se puede editar
+        el tipo de stock, el lote y el vencimiento (<code>POST /stockcontable/editar/&lt;id&gt;</code>). La edición está
+        bloqueada si el contenedor tiene una OMC pendiente, y se registra en el historial como <code>AJUSTE</code>.</p>
+
+        <h2>Movimientos</h2>
+        <p>Al elegir uno o varios materiales se muestra el historial de <code>stock_movimientos</code> de esos materiales.
+        Se puede acotar con <strong>Desde</strong> y <strong>Hasta</strong>; sin rango se muestran los últimos 500
+        registros. Cada fila indica fecha, material, ubicación, contenedor, lote, tipo de stock, operación, cantidad con
+        signo (positivo = ingreso, negativo = egreso), usuario y detalle.</p>
+
+        <h2>Importación y exportación</h2>
+        <p>La importación (<code>/stockcontable/importar</code>) carga la posición inicial de cada contenedor; omite las
+        que ya existen e informa las filas inválidas con su motivo. Las plantillas se descargan desde
+        <code>/stockcontable/plantilla/&lt;formato&gt;</code>. La exportación
+        (<code>/stockcontable/exportar/&lt;formato&gt;</code>) baja el detalle de posiciones en CSV, XLSX o JSON.</p>
+        <p>El sistema no valoriza materiales: la consulta muestra cantidades, no importes.</p>
+
+        <h2>Permisos y tablas</h2>
+        <p>Las rutas <code>/stockcontable*</code> están en <code>ROUTE_CATALOG</code> y se asignan por rol desde el panel
+        admin. Lee <code>stockcontable</code>, <code>ubicaciones</code>, <code>materiales</code> y
+        <code>stock_movimientos</code>, siempre filtradas por tenant.</p>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

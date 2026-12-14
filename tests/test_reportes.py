@@ -138,10 +138,10 @@ def test_reportes_pagina(client, user_consulta):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'Stock actual' in html
-    assert 'Stock valorizado' in html
     assert 'Auditoría de movimientos' in html
     assert 'Recepciones' in html
     assert 'Pedidos' in html
+    assert 'Stock valorizado' not in html
 
 
 @requires_db
@@ -149,7 +149,6 @@ def test_reportes_exportaciones(client, user_consulta):
     _login(client, user_consulta)
     casos = [
         ('stock', 'csv'), ('stock', 'xlsx'), ('stock', 'json'),
-        ('valorizado', 'csv'), ('valorizado', 'xlsx'), ('valorizado', 'json'),
         ('movimientos', 'csv'), ('movimientos', 'xlsx'), ('movimientos', 'json'),
         ('recepciones', 'csv'), ('recepciones', 'xlsx'),
         ('pedidos', 'csv'), ('pedidos', 'xlsx'),
