@@ -21,7 +21,7 @@
             <table>
                 <thead><tr><th>Origen</th><th>Cuándo</th><th>Movimiento</th></tr></thead>
                 <tbody>
-                    <tr><td>Recepción</td><td>Al cerrar una <a href="recepciones.html">recepción</a>.</td><td>De la ubicación de recepción al destino.</td></tr>
+                    <tr><td>Recepción</td><td>Al cerrar una <a href="recepciones.html">recepción</a> eligiendo mover el material a una ubicación de almacenamiento.</td><td>De la ubicación de recepción al destino.</td></tr>
                     <tr><td>Pedido</td><td>Al guardar un <a href="pedidos.html">pedido</a> nuevo con contenedores.</td><td>De la ubicación de picking al muelle de salida.</td></tr>
                     <tr><td>Manual</td><td>Desde <code>/omc/nueva</code>.</td><td>Entre las ubicaciones que se elijan.</td></tr>
                 </tbody>
@@ -93,8 +93,8 @@
             <li>En el origen, el stock saliente vuelve a total y disponible.</li>
             <li>La OMC queda Anulada, con fecha y usuario.</li>
             <li>Si viene de un pedido, el pedido pasa a <code>Anulado</code>, salvo que ya esté Despachado.</li>
-            <li>Si viene de una recepción, la recepción sigue Cerrada y la mercadería queda disponible en la
-                ubicación de recepción.</li>
+            <li>Si viene de una recepción, la recepción pasa a <code>Confirmada</code> con destino en la
+                ubicación de recepción, donde la mercadería queda disponible.</li>
         </ol>
 
         <h2>Rutas y permisos</h2>

@@ -105,6 +105,7 @@ def datos(wms, usuario_wms):
 
     tipo_r, tipo_a = tipo('R'), tipo(None)
     d['recep'], d['destino'] = ubicacion(tipo_r), ubicacion(tipo_a)
+    d['otra_recep'] = ubicacion(tipo_r)          # activa y del tenant, pero de recepción: no sirve de destino
     d['recep_inactiva'], d['recep_ajena'] = ubicacion(tipo_r, activo=0), ubicacion(tipo_r, de=tenant + 100000)
     d['proveedor'], d['proveedor_inactivo'] = proveedor(), proveedor(activo=0)
     d['material'], d['material_lote'] = material(), material('lote')
@@ -155,8 +156,9 @@ def _omc(conn, id_recepcion):
     return cur.fetchone()
 
 
-def _cerrar(client, id_recepcion, id_destino):
-    client.post(f'/recepciones/cerrar/{id_recepcion}', data={'id_ubicacion_destino': id_destino})
+def _cerrar(client, id_recepcion, id_destino, modo='almacenamiento'):
+    client.post(f'/recepciones/cerrar/{id_recepcion}',
+                data={'modo': modo, 'id_ubicacion_destino': id_destino})
     return _flashes(client)
 
 
@@ -316,6 +318,41 @@ def test_ciclo_completo_cerrar_y_confirmar_la_omc(logged_client, wms, datos, usu
 
 
 @requires_db
+def test_cerrar_dejando_el_material_en_la_ubicacion_de_recepcion(logged_client, wms, datos):
+    """Opción 'mantener en recepción': el stock queda Disponible ahí, sin OMC."""
+    id_recepcion, _ = _nueva(logged_client, datos)
+    _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-R', cantidad_recibida=9)
+
+    (aviso,) = _cerrar(logged_client, id_recepcion, '', modo='recepcion')
+    assert 'cerrada' in aviso.lower() and 'Disponible' in aviso
+    assert _stock(wms, datos, datos['material_lote']) == {'RECEP': ('LOTE-R', 9, 9, 0, 0)}
+    assert _omc(wms, id_recepcion) is None
+    r = _recepcion(wms, id_recepcion)
+    assert r['estado'].capitalize() == 'Confirmada' and r['id_ubicacion_destino'] == datos['recep']
+
+
+@requires_db
+def test_el_destino_del_traslado_tiene_que_ser_de_almacenamiento(logged_client, wms, datos):
+    id_recepcion, _ = _nueva(logged_client, datos)
+    _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=3)
+
+    (aviso,) = _cerrar(logged_client, id_recepcion, datos['otra_recep'])
+    assert 'debe ser de almacenamiento' in aviso
+    assert _recepcion(wms, id_recepcion)['estado'].capitalize() == 'Abierta'
+    assert _stock(wms, datos, datos['material']) == {}
+
+
+@requires_db
+def test_el_cierre_exige_elegir_que_hacer_con_el_material(logged_client, wms, datos):
+    id_recepcion, _ = _nueva(logged_client, datos)
+    _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=3)
+
+    (aviso,) = _cerrar(logged_client, id_recepcion, datos['destino'], modo='')
+    assert 'Debe elegir' in aviso
+    assert _recepcion(wms, id_recepcion)['estado'].capitalize() == 'Abierta'
+
+
+@requires_db
 def test_anular_la_omc_no_duplica_stock_y_confirma_la_recepcion(logged_client, wms, datos):
     """Se podía confirmar desde la recepción y después anular la OMC: el stock quedaba en las dos ubicaciones.
     Y al anular la OMC la recepción quedaba Cerrada para siempre."""
@@ -430,6 +467,12 @@ def test_la_ficha_de_una_recepcion_abierta_ofrece_cerrarla(logged_client, wms, d
     assert _recepcion(wms, id_recepcion)['estado'] == 'Abierta'          # tal cual, no 'ABIERTA'
     html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
     assert f'/recepciones/cerrar/{id_recepcion}' in html and '>Abierta</span>' in html
+    # Al cerrar se elige entre dejar el material en recepción o moverlo a almacenamiento
+    assert 'name="modo" value="recepcion"' in html
+    assert 'name="modo" value="almacenamiento"' in html
+    # El selector de destino sólo ofrece ubicaciones de almacenamiento (no la de recepción)
+    assert f'<option value="{datos["destino"]}"' in html
+    assert f'<option value="{datos["recep"]}"' not in html
 
 
 @requires_db

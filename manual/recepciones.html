@@ -12,7 +12,7 @@
     <main class="content">
         <p class="migas">Operación diaria</p>
         <h1>Recepciones</h1>
-        <p class="bajada">Registrar la mercadería que llega de un proveedor y dejarla disponible en su ubicación de destino.</p>
+        <p class="bajada">Registrar la mercadería que llega de un proveedor y dejarla disponible en la ubicación de recepción o en una de almacenamiento.</p>
 
         <h2>Cuándo se usa</h2>
         <p>Siempre que entre mercadería al depósito. La recepción agrupa los materiales de un proveedor en un contenedor y determina dónde se va a guardar.</p>
@@ -22,7 +22,7 @@
             <li>Entrá a <strong>Recepciones</strong> y apretá <strong>Nueva recepción</strong>.</li>
             <li>Elegí el <strong>proveedor</strong> entre los activos.</li>
             <li>Elegí la <strong>ubicación de recepción</strong>: el lugar donde se descarga la mercadería. El sistema recuerda la última usada.</li>
-            <li>Si ya sabés dónde va a quedar, indicá la <strong>ubicación de destino</strong>. También podés agregar observaciones.</li>
+            <li>Podés agregar observaciones. El destino del material se elige al cerrar.</li>
             <li>Apretá <strong>Guardar</strong>. El sistema asigna el número de recepción y el contenedor.</li>
         </ol>
         <p>La recepción queda <strong>Abierta</strong>: todavía no afecta al stock. Mientras esté Abierta podés agregar, corregir o quitar ítems.</p>
@@ -39,16 +39,21 @@
         </div>
 
         <h2>Cerrar la recepción</h2>
-        <p>Apretá <strong>Cerrar Recepción</strong> cuando terminaste de cargar. El cierre pide confirmación y requiere:</p>
+        <p>Apretá <strong>Cerrar Recepción</strong> cuando terminaste de cargar. El sistema te pide elegir qué hacer con el material y requiere:</p>
         <ul>
             <li>Que la recepción esté Abierta.</li>
-            <li>Que se haya indicado una ubicación de destino.</li>
             <li>Al menos un ítem con cantidad recibida mayor a cero.</li>
         </ul>
-        <p>Al cerrar, la mercadería queda en tránsito hacia el destino y se genera un <a href="movimientos.html">movimiento pendiente</a>. La recepción pasa a <strong>Cerrada</strong>.</p>
+        <p>Las opciones son:</p>
+        <ol>
+            <li><strong>Mantener en la ubicación de recepción</strong>: la mercadería queda disponible en el acto en el lugar donde se descargó. No se genera ningún movimiento pendiente y la recepción queda <strong>Confirmada</strong>.</li>
+            <li><strong>Mover a una ubicación de almacenamiento</strong>: elegí la ubicación destino. La mercadería queda en tránsito y se genera un <a href="movimientos.html">movimiento pendiente</a>; la recepción queda <strong>Cerrada</strong> hasta que lo confirmes.</li>
+        </ol>
+        <p>En los dos casos, la elección vale para todos los materiales de la recepción.</p>
 
         <h2>Dejar el stock disponible</h2>
-        <p>Lo habitual es ir al movimiento generado y <strong>confirmarlo</strong> desde su detalle. La recepción pasa entonces a <strong>Confirmada</strong> y la mercadería queda disponible en el destino.</p>
+        <p>Si elegiste <strong>mantener el material en recepción</strong>, ya está disponible: no hay nada más que hacer.</p>
+        <p>Si elegiste <strong>moverlo a almacenamiento</strong>, lo habitual es ir al movimiento generado y <strong>confirmarlo</strong> desde su detalle. La recepción pasa entonces a <strong>Confirmada</strong> y la mercadería queda disponible en el destino.</p>
         <p>En algunas recepciones aparece además el botón <strong>Confirmar Entrada al Stock</strong>. Ese botón deja el stock disponible directamente desde la recepción, sin pasar por el movimiento. Usá uno de los dos caminos, no ambos.</p>
 
         <h2>Anular</h2>

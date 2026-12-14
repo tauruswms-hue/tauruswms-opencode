@@ -39,24 +39,51 @@
     </ul>
 </div>
 
-{% if ubicaciones_destino %}
 <div class="movil-card">
     <div class="movil-titulo">Cerrar recepción</div>
     <form method="POST" action="{{ url_for('movil.recepcion_cerrar', id_recepcion=recepcion.id_recepcion) }}"
-          onsubmit="return confirm('¿Cerrar la recepción y generar la OMC de traslado?');">
-        <label class="movil-label" for="id_ubicacion_destino">Ubicación destino</label>
-        <select id="id_ubicacion_destino" name="id_ubicacion_destino" class="movil-select" required>
-            <option value="">Seleccione...</option>
-            {% for u in ubicaciones_destino %}
-            <option value="{{ u.id }}">{{ u.codigo }} - {{ u.nombre }}</option>
-            {% endfor %}
-        </select>
+          onsubmit="return confirmarCierreMovil(this);">
+        <div class="movil-label">¿Qué hacer con el material?</div>
+
+        <label class="movil-opcion seleccionada">
+            <input type="radio" name="modo" value="recepcion" id="modo_recepcion" checked
+                   onchange="actualizarModoMovil()">
+            <span>
+                <strong>Dejar en la ubicación de recepción</strong>
+                <small>Queda <strong>Disponible</strong> en {{ recepcion.ubicacion_recep_codigo }}.</small>
+            </span>
+        </label>
+
+        <label class="movil-opcion{% if not ubicaciones_destino %} movil-opcion-off{% endif %}">
+            <input type="radio" name="modo" value="almacenamiento" id="modo_almacenamiento"
+                   onchange="actualizarModoMovil()" {% if not ubicaciones_destino %}disabled{% endif %}>
+            <span>
+                <strong>Mover a una ubicación de almacenamiento</strong>
+                <small>Queda <strong>Entrando</strong> en el destino hasta confirmar la OMC.</small>
+            </span>
+        </label>
+
+        {% if not ubicaciones_destino %}
+        <div class="movil-flash movil-flash-warning">
+            No hay ubicaciones de almacenamiento: el material solo puede quedar en recepción.
+        </div>
+        {% endif %}
+
+        <div id="bloque_destino_movil" style="display:none;">
+            <label class="movil-label" for="id_ubicacion_destino">Ubicación de almacenamiento</label>
+            <select id="id_ubicacion_destino" name="id_ubicacion_destino" class="movil-select">
+                <option value="">Seleccione...</option>
+                {% for u in ubicaciones_destino %}
+                <option value="{{ u.id }}">{{ u.codigo }} - {{ u.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
         <button type="submit" class="movil-btn movil-btn-success">
             <i class="fas fa-check"></i> Cerrar recepción
         </button>
     </form>
 </div>
-{% endif %}
 {% else %}
 <a href="{{ url_for('movil.recepcion_listar') }}" class="movil-btn movil-btn-primary">
     <i class="fas fa-arrow-left"></i> Volver
@@ -119,6 +146,33 @@ function agregarItem(idMaterial, cantidad, lote) {
     })
     .catch(function() { alert('Error de conexión.'); });
 }
+
+function actualizarModoMovil() {
+    var mover = document.getElementById('modo_almacenamiento');
+    var bloque = document.getElementById('bloque_destino_movil');
+    var select = document.getElementById('id_ubicacion_destino');
+    if (!mover || !bloque || !select) return;
+    bloque.style.display = mover.checked ? 'block' : 'none';
+    select.required = mover.checked;
+    document.querySelectorAll('.movil-opcion').forEach(function (label) {
+        var radio = label.querySelector('input[type="radio"]');
+        label.classList.toggle('seleccionada', !!(radio && radio.checked));
+    });
+}
+
+function confirmarCierreMovil(form) {
+    var mover = document.getElementById('modo_almacenamiento');
+    var moverMaterial = !!(mover && mover.checked);
+    if (moverMaterial && !form.id_ubicacion_destino.value) {
+        form.id_ubicacion_destino.focus();
+        return false;
+    }
+    return confirm(moverMaterial
+        ? '¿Cerrar la recepción y mover el material a la ubicación elegida? Se generará una OMC de traslado.'
+        : '¿Cerrar la recepción y dejar el material disponible en la ubicación de recepción?');
+}
+
+actualizarModoMovil();
 
 document.getElementById('scan-barcode').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') { e.preventDefault(); buscarBarcode(); }

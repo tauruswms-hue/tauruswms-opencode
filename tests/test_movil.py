@@ -53,6 +53,11 @@ def datos_movil(usuario_admin_movil):
                     ('TEST-TIPO-MOVIL-' + sufijo, tid))
         datos['id_tipo'] = cur.lastrowid
 
+        # El destino del traslado tiene que ser una ubicación de almacenamiento
+        cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)",
+                    ('TEST-TIPO-MOVIL-ALM-' + sufijo, tid))
+        datos['id_tipo_alm'] = cur.lastrowid
+
         cur.execute("""
             INSERT INTO ubicaciones (codigo, nombre, tipoubicacion, activo, tenant_id)
             VALUES (%s, %s, %s, 1, %s)
@@ -62,7 +67,7 @@ def datos_movil(usuario_admin_movil):
         cur.execute("""
             INSERT INTO ubicaciones (codigo, nombre, tipoubicacion, activo, tenant_id)
             VALUES (%s, %s, %s, 1, %s)
-        """, ('TEST-MOVIL-DEST-' + sufijo, 'Destino movil', datos['id_tipo'], tid))
+        """, ('TEST-MOVIL-DEST-' + sufijo, 'Destino movil', datos['id_tipo_alm'], tid))
         datos['id_ubic_dest'] = cur.lastrowid
 
         cur.execute("""
@@ -102,6 +107,8 @@ def datos_movil(usuario_admin_movil):
                 cur.execute("DELETE FROM ubicaciones WHERE id = %s", (datos[k],))
         if datos.get('id_tipo'):
             cur.execute("DELETE FROM tipoubicacion WHERE id = %s", (datos['id_tipo'],))
+        if datos.get('id_tipo_alm'):
+            cur.execute("DELETE FROM tipoubicacion WHERE id = %s", (datos['id_tipo_alm'],))
         conn.commit()
         conn.close()
 
@@ -233,6 +240,60 @@ def test_movil_hub_y_recepcion(client, usuario_admin_movil, datos_movil):
             cur.execute("DELETE FROM omc_contenedores WHERE id_omc = %s", (omc['id_omc'],))
         cur.execute("DELETE FROM omc WHERE id_recepcion = %s AND tenant_id = %s",
                     (id_recepcion, tid))
+        cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s AND tenant_id = %s",
+                    (id_recepcion, tid))
+        cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s AND tenant_id = %s",
+                    (id_recepcion, tid))
+        conn.commit()
+        cur.close()
+        conn.close()
+
+
+@requires_db
+def test_movil_cerrar_dejando_el_material_en_recepcion(client, usuario_admin_movil, datos_movil):
+    """El cierre móvil también puede dejar el material disponible en la ubicación de recepción."""
+    client.post('/login', data={
+        'username': usuario_admin_movil['username'],
+        'password': usuario_admin_movil['password'],
+    })
+    id_recepcion = _crear_recepcion_movil(client, datos_movil)
+
+    resp = client.get(f'/movil/recepcion/{id_recepcion}')
+    html = resp.get_data(as_text=True)
+    assert 'name="modo" value="recepcion"' in html and 'name="modo" value="almacenamiento"' in html
+
+    client.post(f'/movil/recepcion/{id_recepcion}/agregar', json={
+        'id_material': datos_movil['id_material'], 'lote': 'LOTE-RECEP', 'cantidad': 7,
+        'tipo_stock': 'Libre Venta',
+    })
+    resp = client.post(f'/movil/recepcion/{id_recepcion}/cerrar',
+                       data={'modo': 'recepcion'}, follow_redirects=True)
+    assert resp.status_code == 200
+
+    tid = datos_movil['tenant_id']
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT StockTotal, StockDisponible, StockEntrando, StockSaliendo
+            FROM stockcontable WHERE Ubicacion = %s AND Material = %s AND tenant_id = %s
+        """, (datos_movil['id_ubic_recep'], datos_movil['id_material'], tid))
+        fila = cur.fetchone()
+        assert fila, 'No hay stock en la ubicación de recepción tras cerrar'
+        valores = (fila['StockTotal'], fila['StockDisponible'], fila['StockEntrando'], fila['StockSaliendo'])
+        assert valores == (7, 7, 0, 0)
+
+        cur.execute("SELECT estado, id_ubicacion_destino FROM recepciones_cabecera WHERE id_recepcion = %s",
+                    (id_recepcion,))
+        rec = cur.fetchone()
+        assert rec['estado'].upper() == 'CONFIRMADA'
+        assert rec['id_ubicacion_destino'] == datos_movil['id_ubic_recep']
+
+        cur.execute("SELECT COUNT(*) AS n FROM omc WHERE id_recepcion = %s", (id_recepcion,))
+        assert cur.fetchone()['n'] == 0, 'Dejar el material en recepción no genera OMC'
+    finally:
+        cur.execute("DELETE FROM stockcontable WHERE Material = %s AND tenant_id = %s",
+                    (datos_movil['id_material'], tid))
         cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s AND tenant_id = %s",
                     (id_recepcion, tid))
         cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s AND tenant_id = %s",

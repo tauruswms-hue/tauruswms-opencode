@@ -152,6 +152,23 @@
             color: #4a5568;
             margin: 12px 0 4px;
         }
+        .movil-opcion {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px;
+            border: 2px solid var(--color-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            background: white;
+            cursor: pointer;
+        }
+        .movil-opcion input { margin-top: 3px; flex: 0 0 auto; width: 20px; height: 20px; }
+        .movil-opcion span { display: block; min-width: 0; }
+        .movil-opcion strong { display: block; color: #2d3748; font-size: 0.95rem; }
+        .movil-opcion small { display: block; color: #718096; margin-top: 3px; line-height: 1.35; }
+        .movil-opcion.seleccionada { border-color: var(--color-success); background: #f0fff4; }
+        .movil-opcion-off { opacity: .55; cursor: not-allowed; }
         .movil-row { display: flex; gap: 10px; align-items: center; }
         .movil-row > * { flex: 1; }
         .movil-badge {

@@ -16,8 +16,9 @@
 
         <h2>Para qué sirve</h2>
         <p>Una recepción agrupa los materiales recibidos de un proveedor en una ubicación de recepción, dentro
-        de un contenedor. Al cerrarla, la mercadería queda en tránsito hacia su ubicación de destino; al
-        confirmar ese traslado, queda disponible.</p>
+        de un contenedor. Al cerrarla se elige qué pasa con la mercadería: dejarla en la ubicación de recepción
+        (queda disponible en el acto) o trasladarla a una ubicación de almacenamiento mediante una
+        <a href="omc.html">OMC</a>.</p>
 
         <h2>Estados</h2>
         <div class="tabla-scroll">
@@ -25,8 +26,8 @@
                 <thead><tr><th>Estado</th><th>Significado</th><th>Cómo se llega</th></tr></thead>
                 <tbody>
                     <tr><td><code>Abierta</code></td><td>Se están cargando ítems. Todavía no afecta el stock.</td><td>Al crearla.</td></tr>
-                    <tr><td><code>Cerrada</code></td><td>Stock en tránsito hacia el destino, con una OMC pendiente.</td><td>Al cerrarla.</td></tr>
-                    <tr><td><code>Confirmada</code></td><td>Stock disponible en el destino.</td><td>Al confirmar la OMC o la entrada.</td></tr>
+                    <tr><td><code>Cerrada</code></td><td>Stock en tránsito hacia el destino, con una OMC pendiente.</td><td>Al cerrarla eligiendo mover a almacenamiento.</td></tr>
+                    <tr><td><code>Confirmada</code></td><td>Stock disponible: en la ubicación de recepción o en el destino del traslado.</td><td>Al cerrarla eligiendo dejarla en recepción, al confirmar la OMC o la entrada.</td></tr>
                     <tr><td><code>Anulada</code></td><td>Descartada sin efecto sobre el stock.</td><td>Al anular una recepción Abierta.</td></tr>
                 </tbody>
             </table>
@@ -40,11 +41,12 @@
         <h3>Nueva recepción (<code>/recepciones/nueva</code>)</h3>
         <ul>
             <li><strong>Proveedor</strong>: entre los activos.</li>
-            <li><strong>Ubicación de recepción</strong>: obligatoria. Solo se ofrecen ubicaciones cuyo tipo contiene
-                "Recepci" en la descripción. Se recuerda la última usada.</li>
-            <li><strong>Ubicación de destino</strong> y <strong>observaciones</strong>: opcionales.</li>
+            <li><strong>Ubicación de recepción</strong>: obligatoria. Solo se ofrecen ubicaciones cuyo tipo tiene
+                operación <code>R</code> (recepción); no se mira la descripción. Se recuerda la última usada.</li>
+            <li><strong>Observaciones</strong>: opcionales.</li>
         </ul>
-        <p>Al guardar se asignan el número (<code>REC-AAAA-NNNNN</code>) y el contenedor (<code>RC</code> + ID).</p>
+        <p>Al guardar se asignan el número (<code>REC-AAAA-NNNNN</code>) y el contenedor (<code>RC</code> + ID).
+        El destino del material se elige al cerrar.</p>
 
         <h3>Detalle (<code>/recepciones/ver/&lt;id&gt;</code>)</h3>
         <p>Carga de ítems, cierre y acceso a la OMC relacionada.</p>
@@ -62,8 +64,10 @@
             <table>
                 <thead><tr><th>Acción</th><th>Condiciones</th></tr></thead>
                 <tbody>
-                    <tr><td>Cerrar</td><td>Recepción Abierta, ubicación de destino indicada y al menos un ítem con cantidad
-                        recibida mayor a cero. Los ítems con recibido en cero no ingresan.</td></tr>
+                    <tr><td>Cerrar</td><td>Recepción Abierta, elección de qué hacer con el material y al menos un ítem
+                        con cantidad recibida mayor a cero. Con "mover a almacenamiento" se exige además una ubicación
+                        de almacenamiento (tipo cuya operación no sea <code>R</code> ni <code>S</code>) distinta de la de
+                        recepción. Los ítems con recibido en cero no ingresan.</td></tr>
                     <tr><td>Eliminar</td><td>Recepción Abierta y sin ítems.</td></tr>
                     <tr><td>Anular</td><td>Recepción Abierta. Queda en estado Anulada.</td></tr>
                     <tr><td>Confirmar entrada</td><td>Recepción Cerrada.</td></tr>
@@ -73,14 +77,23 @@
 
         <h2>Efecto sobre el stock</h2>
         <h3>Al cerrar</h3>
+        <p>El modal de cierre ofrece dos opciones, aplicables a toda la recepción:</p>
         <ol>
-            <li>Por cada ítem recibido, se registra la cantidad como <em>Saliendo</em> en la ubicación de recepción
-                y como <em>Entrando</em> en la de destino.</li>
-            <li>Se genera una <a href="omc.html">OMC</a> Pendiente, de la ubicación de recepción al destino, con el
-                contenedor de la recepción.</li>
-            <li>La recepción pasa a Cerrada.</li>
+            <li><strong>Mantener en la ubicación de recepción</strong>: por cada ítem recibido se suma
+                <em>Total</em> y <em>Disponible</em> en la ubicación de recepción. No se genera OMC y la
+                recepción pasa directamente a Confirmada.</li>
+            <li><strong>Mover a una ubicación de almacenamiento</strong>:
+                <ol>
+                    <li>Por cada ítem recibido se registra la cantidad como <em>Saliendo</em> en la ubicación de
+                        recepción y como <em>Entrando</em> en la de destino.</li>
+                    <li>Se genera una <a href="omc.html">OMC</a> Pendiente, de la ubicación de recepción al destino,
+                        con el contenedor de la recepción.</li>
+                    <li>La recepción pasa a Cerrada.</li>
+                </ol>
+            </li>
         </ol>
-        <p>Si algo falla, no se guarda ningún cambio.</p>
+        <p>En los dos casos se registra el movimiento en <code>stock_movimientos</code>. Si algo falla, no se
+        guarda ningún cambio.</p>
 
         <h3>Al confirmar</h3>
         <p>Lo habitual es confirmar la OMC generada: el stock pasa a disponible en el destino y la recepción

@@ -17,6 +17,48 @@
     .item-material:hover, .item-material.activo { background: #f0f7ff; }
     .item-material .mat-unidad { color: #27ae60; font-size: 0.8rem; }
     .item-material .mat-meta { color: #888; font-size: 0.8rem; }
+
+    /* Elección del destino al cerrar: tarjetas con radio, una por opción */
+    .cierre-modo {
+        border: none;
+        padding: 0;
+        margin: 0 0 18px;
+        min-width: 0;
+    }
+    .cierre-modo legend {
+        font-weight: bold;
+        margin-bottom: 8px;
+        padding: 0;
+        font-size: 1rem;
+    }
+    .cierre-opcion {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-bottom: 8px;
+        cursor: pointer;
+        background: #fff;
+        transition: border-color .15s, background .15s;
+    }
+    .cierre-opcion:hover { border-color: #27ae60; background: #f6fbf8; }
+    .cierre-opcion.seleccionada { border-color: #27ae60; background: #f0f9f4; box-shadow: inset 0 0 0 1px #27ae60; }
+    .cierre-opcion input { margin-top: 4px; flex: 0 0 auto; }
+    .cierre-texto { display: block; min-width: 0; }
+    .cierre-texto strong { display: block; color: #1a365d; font-size: 0.95rem; }
+    .cierre-texto small { display: block; color: #666; margin-top: 3px; line-height: 1.4; }
+    .cierre-opcion-off { opacity: .55; cursor: not-allowed; }
+    .cierre-opcion-off:hover { border-color: #dee2e6; background: #fff; }
+    .cierre-aviso {
+        background: #fff3cd;
+        color: #856404;
+        border-radius: 6px;
+        padding: 10px 14px;
+        font-size: 0.85rem;
+        margin-top: 4px;
+    }
 </style>
 <div style="padding:20px; max-width:1200px; margin:auto;">
 
@@ -42,7 +84,7 @@
         <div style="display:flex; gap:10px; align-items:center;">
             {% if recepcion.estado == 'Abierta' %}
             <button onclick="abrirModalCerrar()"
-                    {% if total_recibido == 0 %}disabled title="Agregue ítems con cantidad recibida mayor a cero antes de cerrar"{% else %}title="Cerrar y registrar Stock Saliendo en la ubicación de recepción"{% endif %}
+                    {% if total_recibido == 0 %}disabled title="Agregue ítems con cantidad recibida mayor a cero antes de cerrar"{% else %}title="Cerrar la recepción y elegir si el material queda en recepción o se mueve a almacenamiento"{% endif %}
                     style="background:{% if total_recibido > 0 %}#27ae60{% else %}#95a5a6{% endif %}; color:white; border:none; padding:10px 18px; border-radius:4px; cursor:{% if total_recibido > 0 %}pointer{% else %}not-allowed{% endif %}; font-weight:bold; opacity:{% if total_recibido > 0 %}1{% else %}0.65{% endif %};">
                 <i class="fas fa-lock"></i> Cerrar Recepción
             </button>
@@ -395,11 +437,11 @@
 <!-- MODAL CERRAR RECEPCIÓN -->
 {% if recepcion.estado == 'Abierta' %}
 <div id="modalCerrar" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:10px; padding:30px; max-width:600px; width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.2);">
+    <div style="background:white; border-radius:10px; padding:30px; max-width:600px; width:90%; max-height:92vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.2);">
         <h3 style="margin:0 0 6px; color:#1a365d;"><i class="fas fa-lock"></i> Cerrar Recepción</h3>
         <p style="color:#666; margin-bottom:20px; font-size:0.9rem;">
-            Al cerrar, el stock del contenedor <strong>{{ recepcion.id_contenedor }}</strong>
-            quedará en <strong>Stock Entrando</strong> en la ubicación destino hasta ser confirmado.
+            Al cerrar, el material del contenedor <strong>{{ recepcion.id_contenedor }}</strong>
+            deja de estar en recepción. Elegí qué hacer con él.
         </p>
 
         <form action="{{ url_for('recepciones.cerrar', id_recepcion=recepcion.id_recepcion) }}" method="POST">
@@ -414,15 +456,44 @@
                     <span style="color:#555;"><i class="fas fa-cubes" style="margin-right:6px;"></i>Unidades recibidas</span>
                     <strong>{{ '{:,.4f}'.format(total_recibido | float).rstrip('0').rstrip('.').replace(',', '.') }}</strong>
                 </div>
-                <div style="display:flex; justify-content:space-between; margin-top:6px;">
-                    <span style="color:#555;"><i class="fas fa-map-marker-alt" style="margin-right:6px;"></i>Stock quedará en</span>
-                    <strong>{{ recepcion.ubicacion_recep_codigo }} (Stock Saliendo)</strong>
+                <div style="display:flex; justify-content:space-between; margin-top:6px; gap:12px;">
+                    <span style="color:#555;"><i class="fas fa-map-marker-alt" style="margin-right:6px;"></i>El stock quedará en</span>
+                    <strong id="resumenDestino" style="text-align:right;">{{ recepcion.ubicacion_recep_codigo }} (Disponible)</strong>
                 </div>
             </div>
 
-            <div style="margin-bottom:18px;">
-                <label style="display:block; font-weight:bold; margin-bottom:8px;">
-                    Ubicación Destino <span style="color:red;">*</span>
+            <fieldset class="cierre-modo">
+                <legend>¿Qué hacer con el material?</legend>
+
+                <label class="cierre-opcion">
+                    <input type="radio" name="modo" value="recepcion" id="modo_recepcion"
+                           checked onchange="actualizarModoCierre()">
+                    <span class="cierre-texto">
+                        <strong>Mantener en la ubicación de recepción</strong>
+                        <small>El stock queda <strong>Disponible</strong> en {{ recepcion.ubicacion_recep_codigo }} ({{ recepcion.ubicacion_recep_nombre }}). No se genera movimiento pendiente.</small>
+                    </span>
+                </label>
+
+                <label class="cierre-opcion{% if not ubicaciones_destino %} cierre-opcion-off{% endif %}">
+                    <input type="radio" name="modo" value="almacenamiento" id="modo_almacenamiento"
+                           onchange="actualizarModoCierre()" {% if not ubicaciones_destino %}disabled{% endif %}>
+                    <span class="cierre-texto">
+                        <strong>Mover a una ubicación de almacenamiento</strong>
+                        <small>El stock queda <strong>Entrando</strong> en el destino y se genera una OMC para confirmar el traslado.</small>
+                    </span>
+                </label>
+
+                {% if not ubicaciones_destino %}
+                <div class="cierre-aviso">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    No hay ubicaciones de almacenamiento disponibles. Creá una ubicación con un tipo cuya operación no sea Recepción ni Salida.
+                </div>
+                {% endif %}
+            </fieldset>
+
+            <div id="bloqueDestino" style="display:none; margin-bottom:18px;">
+                <label style="display:block; font-weight:bold; margin-bottom:8px;" for="sel_ubicacion_destino">
+                    Ubicación de almacenamiento destino <span style="color:red;">*</span>
                 </label>
 
                 <!-- Buscador de ubicación destino -->
@@ -437,7 +508,8 @@
                            oninput="filtrarUbicaciones('sel_ubicacion_destino', this.value)">
                 </div>
 
-                <select name="id_ubicacion_destino" id="sel_ubicacion_destino" required
+                <select name="id_ubicacion_destino" id="sel_ubicacion_destino"
+                        onchange="actualizarModoCierre()"
                         style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
                     <option value="">Seleccione ubicación destino...</option>
                     {% for u in ubicaciones_destino %}
@@ -450,9 +522,9 @@
                 </select>
             </div>
 
-            <div style="background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
+            <div id="avisoEntrando" style="display:none; background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
                 <i class="fas fa-info-circle"></i>
-                El stock quedará en estado <strong>Entrando</strong> y deberá confirmarse para estar disponible.
+                El stock quedará en estado <strong>Entrando</strong> en el destino y deberá confirmarse (confirmando la OMC) para estar disponible.
             </div>
 
             <div style="background:#fff3cd; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#856404;">
@@ -489,11 +561,42 @@ const ID_RECEPCION = {{ recepcion.id_recepcion }};
 const ID_PROVEEDOR = {{ recepcion.id_proveedor }};
 
 // ── Modal cerrar ──────────────────────────────────────────
+const CODIGO_UBICACION_RECEPCION = {{ recepcion.ubicacion_recep_codigo|tojson }};
+
 function abrirModalCerrar() {
     document.getElementById('modalCerrar').style.display = 'flex';
+    actualizarModoCierre();
 }
 function cerrarModal() {
     document.getElementById('modalCerrar').style.display = 'none';
+}
+
+// La opción elegida define el destino del material y si queda Disponible o Entrando
+function actualizarModoCierre() {
+    const radioMover = document.getElementById('modo_almacenamiento');
+    const mover = !!(radioMover && radioMover.checked);
+    const bloque = document.getElementById('bloqueDestino');
+    const aviso = document.getElementById('avisoEntrando');
+    const select = document.getElementById('sel_ubicacion_destino');
+    const resumen = document.getElementById('resumenDestino');
+    if (!bloque || !aviso || !select || !resumen) return;
+
+    bloque.style.display = mover ? 'block' : 'none';
+    aviso.style.display = mover ? 'block' : 'none';
+    // required sólo mientras se ve: un campo oculto requerido bloquea el envío
+    select.required = mover;
+
+    document.querySelectorAll('.cierre-opcion').forEach(function (label) {
+        const radio = label.querySelector('input[type="radio"]');
+        label.classList.toggle('seleccionada', !!(radio && radio.checked));
+    });
+
+    if (mover) {
+        const elegida = select.options[select.selectedIndex];
+        resumen.textContent = (elegida && elegida.value ? elegida.text.trim() : 'la ubicación elegida') + ' (Entrando)';
+    } else {
+        resumen.textContent = CODIGO_UBICACION_RECEPCION + ' (Disponible)';
+    }
 }
 
 // ── Confirmar entrada al stock ────────────────────────────

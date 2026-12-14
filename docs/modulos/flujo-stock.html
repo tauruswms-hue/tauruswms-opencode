@@ -19,8 +19,9 @@
         <ol>
             <li><strong><a href="recepciones.html">Recepción</a></strong>: se registra lo que llega de un proveedor en
                 una ubicación de recepción, dentro de un contenedor.</li>
-            <li><strong><a href="omc.html">OMC</a></strong>: al cerrar la recepción se genera una orden de movimiento
-                hacia la ubicación de destino. Al confirmarla, el stock queda disponible.</li>
+            <li><strong><a href="omc.html">OMC</a></strong>: al cerrar la recepción se puede dejar el material en la
+                ubicación de recepción (queda disponible en el acto) o moverlo a una de almacenamiento con una orden
+                de movimiento hacia la ubicación de destino. Al confirmar la OMC, el stock queda disponible.</li>
             <li><strong><a href="pedidos.html">Pedido</a></strong>: se carga lo que pide un cliente y se prepara. El
                 traslado de los contenedores al muelle de salida es otra OMC.</li>
             <li><strong><a href="despacho.html">Despacho</a></strong>: los pedidos preparados se marcan como
@@ -57,6 +58,8 @@
             </table>
         </div>
         <p>Mientras la OMC está pendiente, la mercadería no está disponible ni en el origen ni en el destino.</p>
+        <p>El cierre de una recepción puede evitar este circuito: si se elige <strong>mantener el material en la
+        ubicación de recepción</strong>, el stock pasa directo a Total y Disponible, sin OMC.</p>
 
         <h2>Contenedores</h2>
         <ul>

@@ -40,6 +40,8 @@ TIPOS_STOCK = ('Libre Venta', 'Calidad', 'Bloqueado', 'Mal Estado')
 LOTE_MAX = 100                    # largo de recepciones_detalle.lote
 LOTE_UNICO = 'UNICO'              # lote de los materiales que no llevan trazabilidad
 CANTIDAD_MAX = 99999999999.9999   # mayor valor de las columnas decimal(15,4)
+# Qué hacer con el material al cerrar: dejarlo en recepción o moverlo a almacenamiento
+MODOS_CIERRE = ('recepcion', 'almacenamiento')
 
 
 def _id(valor):
@@ -90,6 +92,57 @@ def _destino(cursor, valor, tenant_id, id_ubicacion_recep):
         # El traslado se registra como salida del origen y entrada al destino: no pueden ser la misma
         raise DatoInvalido('La ubicación destino tiene que ser distinta de la ubicación de recepción.')
     return id_destino
+
+
+def destino_almacenamiento(cursor, valor, tenant_id, id_ubicacion_recep):
+    """Destino del cierre con traslado: una ubicación de almacenamiento.
+
+    La operación del tipo de ubicación es la única regla: 'R' es recepción, 'S'
+    es salida y la vacía es almacenamiento. No se mira la descripción.
+    """
+    id_destino = _destino(cursor, valor, tenant_id, id_ubicacion_recep)
+    cursor.execute("""SELECT t.operacion FROM ubicaciones u
+                      LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
+                      WHERE u.id = %s AND (%s IS NULL OR u.tenant_id = %s)""",
+                   (id_destino, tenant_id, tenant_id))
+    fila = cursor.fetchone()
+    if not fila or (fila['operacion'] or '').strip().upper() in ('R', 'S'):
+        raise DatoInvalido('La ubicación destino debe ser de almacenamiento: su tipo no puede ser de recepción ni de salida.')
+    return id_destino
+
+
+def cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario, modulo='recepciones'):
+    """Cierra dejando el stock disponible en la ubicación de recepción, sin OMC."""
+    contenedor = recepcion['id_contenedor']
+    cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
+                  'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
+                  'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
+    sql = upsert_incremental_sql(
+        'stockcontable', cols_stock, ['Ubicacion', 'Material', 'IDContenedor'],
+        ['StockTotal', 'StockDisponible'],
+        ['UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov']
+    )
+    for item in items:
+        cursor.execute(sql, (
+            recepcion['id_ubicacion_recep'], item['id_material'], item['lote'],
+            item['tipo_stock'], contenedor,
+            item['cantidad_recibida'], item['cantidad_recibida'], 0, 0,
+            ahora, ahora, item['fecha_vencimiento'], usuario, tenant_id
+        ))
+        registrar_movimiento(
+            conn, tenant_id=tenant_id, accion='RECEPCION', usuario=usuario,
+            modulo=modulo, id_ubicacion=recepcion['id_ubicacion_recep'],
+            id_material=item['id_material'], id_contenedor=contenedor,
+            lote=item['lote'], tipo_stock=item['tipo_stock'],
+            cantidad=item['cantidad_recibida'],
+            detalle=f"Stock disponible en recepción al cerrar recepción {recepcion['numero']}")
+
+    cursor.execute("""
+        UPDATE recepciones_cabecera
+        SET estado = 'Confirmada', fecha_cierre = %s, usuario_cierre = %s, id_ubicacion_destino = %s
+        WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
+    """, (ahora, usuario, recepcion['id_ubicacion_recep'],
+          recepcion['id_recepcion'], tenant_id, tenant_id))
 
 
 def _cantidad(valor, rotulo):
@@ -360,12 +413,14 @@ def ver(id_recepcion):
             """, (recepcion['id_proveedor'], tenant_id, tenant_id))
             materiales = cursor.fetchall()
 
-            # Ubicaciones para el modal de cierre
+            # Ubicaciones para el modal de cierre: solo de almacenamiento.
+            # La operación del tipo es la única regla: 'R' es recepción y 'S' es salida.
             cursor.execute(f"""
                 SELECT u.id, u.codigo, u.descipcion AS nombre, t.{quote('descripcion')} AS tipo
                 FROM ubicaciones u
                 JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                WHERE u.activo = 1 AND (%s IS NULL OR u.tenant_id = %s)
+                WHERE u.activo = 1 AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S')
+                  AND (%s IS NULL OR u.tenant_id = %s)
                 ORDER BY u.codigo
             """, (tenant_id, tenant_id))
             ubicaciones_destino = cursor.fetchall()
@@ -591,9 +646,21 @@ def eliminar_item(id_detalle):
 # ============================================================================
 @recepciones_bp.route('/recepciones/cerrar/<int:id_recepcion>', methods=['POST'])
 def cerrar(id_recepcion):
+    """Cierra una recepción Abierta y define qué pasa con el material recibido.
+
+    Modos (campo `modo` del formulario):
+      * 'recepcion': el stock queda Disponible en la ubicación de recepción, sin OMC.
+      * 'almacenamiento': se mueve a una ubicación de almacenamiento. El stock
+        queda Entrando en el destino y se genera una OMC Pendiente para confirmar
+        el traslado (mismo circuito que la confirmación de entrada).
+    """
+    modo = (request.form.get('modo') or '').strip().lower()
     id_ubicacion_destino = request.form.get('id_ubicacion_destino')
-    if not id_ubicacion_destino:
-        flash("Debe seleccionar la ubicación destino.", "warning")
+    if modo not in MODOS_CIERRE:
+        flash("Debe elegir si el material queda en la ubicación de recepción o se mueve a una de almacenamiento.", "warning")
+        return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+    if modo == 'almacenamiento' and not id_ubicacion_destino:
+        flash("Debe seleccionar la ubicación de almacenamiento destino.", "warning")
         return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
     tenant_id = get_tenant_filter()
@@ -608,11 +675,13 @@ def cerrar(id_recepcion):
             if not recepcion:
                 flash("La recepción no existe o ya no está Abierta.", "danger")
                 return redirect(url_for('recepciones.listar'))
-            try:
-                id_ubicacion_destino = _destino(cursor, id_ubicacion_destino, tenant_id, recepcion['id_ubicacion_recep'])
-            except DatoInvalido as e:
-                flash(str(e), "danger")
-                return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+            if modo == 'almacenamiento':
+                try:
+                    id_ubicacion_destino = destino_almacenamiento(
+                        cursor, id_ubicacion_destino, tenant_id, recepcion['id_ubicacion_recep'])
+                except DatoInvalido as e:
+                    flash(str(e), "danger")
+                    return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
             cursor.execute("""
                 SELECT * FROM recepciones_detalle
@@ -628,6 +697,16 @@ def cerrar(id_recepcion):
             contenedor = recepcion['id_contenedor']
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')
+
+            if modo == 'recepcion':
+                cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario)
+                conn.commit()
+                flash(
+                    f"Recepción {recepcion['numero']} cerrada. "
+                    f"{len(items)} ítem(s) con stock Disponible en la ubicación de recepción.",
+                    "success"
+                )
+                return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
             for item in items:
                 # El stock queda en la ubicación de recepción como StockSaliendo

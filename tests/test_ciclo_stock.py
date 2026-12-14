@@ -52,6 +52,11 @@ def datos_stock(usuario_superadmin):
                     ('TEST-TIPO-' + sufijo, tid))
         datos['id_tipo'] = cur.lastrowid
 
+        # El destino del traslado tiene que ser una ubicación de almacenamiento
+        cur.execute("INSERT INTO tipoubicacion (descripcion, operacion, tenant_id) VALUES (%s, NULL, %s)",
+                    ('TEST-TIPO-ALM-' + sufijo, tid))
+        datos['id_tipo_alm'] = cur.lastrowid
+
         cur.execute("""
             INSERT INTO ubicaciones (codigo, nombre, tipoubicacion, activo, tenant_id)
             VALUES (%s, %s, %s, 1, %s)
@@ -61,7 +66,7 @@ def datos_stock(usuario_superadmin):
         cur.execute("""
             INSERT INTO ubicaciones (codigo, nombre, tipoubicacion, activo, tenant_id)
             VALUES (%s, %s, %s, 1, %s)
-        """, ('TEST-UB-DEST-' + sufijo, 'Destino test', datos['id_tipo'], tid))
+        """, ('TEST-UB-DEST-' + sufijo, 'Destino test', datos['id_tipo_alm'], tid))
         datos['id_ubic_dest'] = cur.lastrowid
 
         cur.execute("""
@@ -96,6 +101,8 @@ def datos_stock(usuario_superadmin):
                 cur.execute("DELETE FROM ubicaciones WHERE id = %s", (datos[k],))
         if datos.get('id_tipo'):
             cur.execute("DELETE FROM tipoubicacion WHERE id = %s", (datos['id_tipo'],))
+        if datos.get('id_tipo_alm'):
+            cur.execute("DELETE FROM tipoubicacion WHERE id = %s", (datos['id_tipo_alm'],))
         conn.commit()
         conn.close()
 
@@ -144,6 +151,7 @@ def test_ciclo_stock_recepcion_confirmacion(client, usuario_superadmin, datos_st
 
         # cerrar -> genera OMC + StockEntrando en destino
         resp = client.post(f'/recepciones/cerrar/{id_recepcion}', data={
+            'modo': 'almacenamiento',
             'id_ubicacion_destino': datos_stock['id_ubic_dest'],
         }, follow_redirects=True)
         assert resp.status_code == 200

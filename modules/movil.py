@@ -13,8 +13,10 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from modules.auditoria import registrar_movimiento
+from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.recepciones import MODOS_CIERRE, cerrar_en_recepcion, destino_almacenamiento
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
@@ -189,7 +191,8 @@ def recepcion_detalle(id_recepcion):
                 SELECT u.id, u.codigo, u.descipcion AS nombre
                 FROM ubicaciones u
                 JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                WHERE u.activo = 1 AND (%s IS NULL OR u.tenant_id = %s)
+                WHERE u.activo = 1 AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S')
+                  AND (%s IS NULL OR u.tenant_id = %s)
                 ORDER BY u.codigo
             """, (tenant_id, tenant_id))
             ubicaciones_destino = cursor.fetchall()
@@ -319,9 +322,14 @@ def recepcion_eliminar_item(id_recepcion, id_detalle):
 
 @movil_bp.route('/movil/recepcion/<int:id_recepcion>/cerrar', methods=['POST'])
 def recepcion_cerrar(id_recepcion):
+    # Sin `modo` (clientes viejos) se mantiene el circuito anterior: mover a almacenamiento
+    modo = (request.form.get('modo') or 'almacenamiento').strip().lower()
     id_ubicacion_destino = request.form.get('id_ubicacion_destino')
-    if not id_ubicacion_destino:
-        flash("Debe seleccionar la ubicación destino.", "warning")
+    if modo not in MODOS_CIERRE:
+        flash("Debe elegir si el material queda en la ubicación de recepción o se mueve a una de almacenamiento.", "warning")
+        return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
+    if modo == 'almacenamiento' and not id_ubicacion_destino:
+        flash("Debe seleccionar la ubicación de almacenamiento destino.", "warning")
         return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
 
     tenant_id = get_tenant_filter()
@@ -337,6 +345,14 @@ def recepcion_cerrar(id_recepcion):
                 flash("La recepción no existe o ya no está Abierta.", "danger")
                 return redirect(url_for('movil.recepcion_listar'))
 
+            if modo == 'almacenamiento':
+                try:
+                    id_ubicacion_destino = destino_almacenamiento(
+                        cursor, id_ubicacion_destino, tenant_id, recepcion['id_ubicacion_recep'])
+                except DatoInvalido as e:
+                    flash(str(e), "danger")
+                    return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
+
             cursor.execute("""
                 SELECT * FROM recepciones_detalle
                 WHERE id_recepcion = %s AND cantidad_recibida > 0
@@ -350,6 +366,16 @@ def recepcion_cerrar(id_recepcion):
             contenedor = recepcion['id_contenedor']
             ahora = datetime.datetime.now()
             usuario = session.get('nombre', 'sistema')
+
+            if modo == 'recepcion':
+                cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario, modulo='movil')
+                conn.commit()
+                flash(
+                    f"Recepción {recepcion['numero']} cerrada. "
+                    f"{len(items)} ítem(s) con stock Disponible en la ubicación de recepción.",
+                    "success"
+                )
+                return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
 
             for item in items:
                 cols_stock = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
