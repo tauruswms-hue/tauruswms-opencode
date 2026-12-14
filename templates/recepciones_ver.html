@@ -520,12 +520,17 @@
 
             <div id="bloqueDestino" style="display:none; margin-bottom:18px;">
                 <label style="display:block; font-weight:bold; margin-bottom:8px;">
-                    Ubicación de almacenamiento por contenedor <span style="color:red;">*</span>
+                    Ubicación de almacenamiento destino <span style="color:red;">*</span>
                 </label>
-                <p style="color:#666; font-size:0.84rem; margin:0 0 10px;">
-                    Cada contenedor puede ir a una ubicación distinta. Los que tengan el mismo destino
-                    se agruparán en una sola OMC.
-                </p>
+                {% if contenedores|length > 1 %}
+                <label style="display:flex; gap:8px; align-items:flex-start; margin:0 0 10px; font-size:0.9rem; cursor:pointer;">
+                    <input type="checkbox" id="chk_mismo_destino" checked onchange="actualizarModoCierre()"
+                           style="margin-top:3px;">
+                    <span>Todos los contenedores a la misma ubicación
+                        <small style="display:block; color:#666;">Destildalo para elegir una ubicación por contenedor;
+                        los que tengan el mismo destino se agrupan en una sola OMC.</small></span>
+                </label>
+                {% endif %}
 
                 <!-- Buscador común para todas las listas -->
                 <div style="position:relative; margin-bottom:12px;">
@@ -539,6 +544,29 @@
                            oninput="filtrarTodasLasUbicaciones(this.value)">
                 </div>
 
+                <!-- Una sola ubicación para todos los contenedores -->
+                <div id="destinoComun" style="margin-bottom:12px;">
+                    <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;"
+                           for="sel_ubicacion_destino">
+                        {% if contenedores|length > 1 %}Ubicación para todos los contenedores{% else %}Contenedor {{ contenedores[0] }}{% endif %}
+                    </label>
+                    <select name="id_ubicacion_destino" id="sel_ubicacion_destino"
+                            class="select-destino-comun" onchange="actualizarModoCierre()"
+                            style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
+                        <option value="">Seleccione ubicación destino...</option>
+                        {% for u in ubicaciones_destino %}
+                        <option value="{{ u.id }}"
+                                data-texto="{{ u.codigo }} {{ u.nombre }} {{ u.tipo }}"
+                                {% if recepcion.ubicacion_dest_id == u.id %}selected{% endif %}>
+                            {{ u.codigo }} — {{ u.nombre }} ({{ u.tipo }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Una ubicación por contenedor -->
+                {% if contenedores|length > 1 %}
+                <div id="destinosPorContenedor" style="display:none;">
                 {% for c in contenedores %}
                 <div style="margin-bottom:12px;">
                     <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;"
@@ -557,6 +585,8 @@
                     </select>
                 </div>
                 {% endfor %}
+                </div>
+                {% endif %}
             </div>
 
             <div id="avisoEntrando" style="display:none; background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
@@ -614,14 +644,26 @@ function actualizarModoCierre() {
     const mover = !!(radioMover && radioMover.checked);
     const bloque = document.getElementById('bloqueDestino');
     const aviso = document.getElementById('avisoEntrando');
-    const selects = Array.from(document.querySelectorAll('.select-destino-contenedor'));
+    const chkMismo = document.getElementById('chk_mismo_destino');
+    const mismo = !chkMismo || chkMismo.checked;       // con un solo contenedor siempre es "el mismo"
+    const comun = document.getElementById('sel_ubicacion_destino');
+    const porContenedor = Array.from(document.querySelectorAll('.select-destino-contenedor'));
+    const bloquePorContenedor = document.getElementById('destinosPorContenedor');
     const resumen = document.getElementById('resumenDestino');
-    if (!bloque || !aviso || !resumen) return;
+    if (!bloque || !aviso || !resumen || !comun) return;
 
     bloque.style.display = mover ? 'block' : 'none';
     aviso.style.display = mover ? 'block' : 'none';
-    // required sólo mientras se ve: un campo oculto requerido bloquea el envío
-    selects.forEach(function (sel) { sel.required = mover; });
+    document.getElementById('destinoComun').style.display = mismo ? 'block' : 'none';
+    if (bloquePorContenedor) bloquePorContenedor.style.display = mismo ? 'none' : 'block';
+    // Sólo se envía (y se exige) la elección visible: los selects deshabilitados no viajan en el form
+    comun.disabled = !mismo;
+    comun.required = mover && mismo;
+    porContenedor.forEach(function (sel) {
+        sel.disabled = mismo;
+        sel.required = mover && !mismo;
+    });
+    const selects = mismo ? [comun] : porContenedor;
 
     document.querySelectorAll('.cierre-opcion').forEach(function (label) {
         const radio = label.querySelector('input[type="radio"]');
@@ -637,7 +679,7 @@ function actualizarModoCierre() {
         if (unicas.length === 1) {
             resumen.textContent = unicas[0] + ' (Entrando)';
         } else if (unicas.length > 1) {
-            resumen.textContent = selects.length + ' contenedor(es) con destino propio (Entrando)';
+            resumen.textContent = unicas.length + ' ubicaciones distintas (Entrando)';
         } else {
             resumen.textContent = 'las ubicaciones elegidas (Entrando)';
         }
@@ -647,7 +689,7 @@ function actualizarModoCierre() {
 }
 
 function filtrarTodasLasUbicaciones(texto) {
-    document.querySelectorAll('.select-destino-contenedor').forEach(function (sel) {
+    document.querySelectorAll('.select-destino-comun, .select-destino-contenedor').forEach(function (sel) {
         filtrarUbicaciones(sel.id, texto);
     });
 }

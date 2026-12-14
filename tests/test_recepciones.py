@@ -379,6 +379,32 @@ def test_cada_contenedor_va_a_su_destino_con_su_omc(logged_client, wms, datos, u
 
 
 @requires_db
+def test_todos_los_contenedores_a_la_misma_ubicacion(logged_client, wms, datos):
+    """Con varios contenedores también se puede elegir un solo destino: una única OMC con todos."""
+    id_recepcion, _ = _nueva(logged_client, datos)
+    principal = _recepcion(wms, id_recepcion)['id_contenedor']
+    otro = 'C' + uuid.uuid4().hex[:8].upper()
+    assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-A', cantidad_recibida=5)['ok']
+    assert _item(logged_client, id_recepcion, datos['material_lote'], lote='LOTE-B', cantidad_recibida=7,
+                 id_contenedor=otro)['ok']
+
+    html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
+    assert 'id="chk_mismo_destino"' in html and 'name="id_ubicacion_destino"' in html
+    assert f'name="destino[{principal}]"' in html and f'name="destino[{otro}]"' in html
+
+    (aviso,) = _cerrar(logged_client, id_recepcion, datos['destino'])      # sólo el destino común
+    assert 'OMC' in aviso and 'OMCs' not in aviso
+    wms.commit()
+    cur = wms.cursor()
+    cur.execute("""SELECT o.id_ubicacion_destino, oc.id_contenedor
+                   FROM omc o JOIN omc_contenedores oc ON oc.id_omc = o.id_omc
+                   WHERE o.id_recepcion = %s ORDER BY oc.id""", (id_recepcion,))
+    assert [(r['id_ubicacion_destino'], r['id_contenedor']) for r in cur.fetchall()] == [
+        (datos['destino'], principal), (datos['destino'], otro)]
+    assert _recepcion(wms, id_recepcion)['id_ubicacion_destino'] == datos['destino']
+
+
+@requires_db
 def test_cerrar_dejando_el_material_en_la_ubicacion_de_recepcion(logged_client, wms, datos):
     """Opción 'mantener en recepción': el stock queda Disponible ahí, sin OMC."""
     id_recepcion, _ = _nueva(logged_client, datos)

@@ -71,9 +71,28 @@
         {% endif %}
 
         <div id="bloque_destino_movil" style="display:none;">
-            <div class="movil-sub" style="margin-bottom:8px;">
-                Elegí la ubicación de cada contenedor. Los que vayan al mismo destino se agrupan en una OMC.
+            {% if contenedores|length > 1 %}
+            <label class="movil-opcion seleccionada">
+                <input type="checkbox" id="mismo_destino_movil" checked onchange="actualizarModoMovil()">
+                <span>
+                    <strong>Todos los contenedores a la misma ubicación</strong>
+                    <small>Destildalo para elegir una por contenedor (los del mismo destino van en una OMC).</small>
+                </span>
+            </label>
+            {% endif %}
+            <div id="destino_comun_movil">
+                <label class="movil-label" for="id_ubicacion_destino">
+                    {% if contenedores|length > 1 %}Ubicación para todos{% else %}Contenedor {{ contenedores[0] }}{% endif %}
+                </label>
+                <select id="id_ubicacion_destino" name="id_ubicacion_destino" class="movil-select">
+                    <option value="">Seleccione...</option>
+                    {% for u in ubicaciones_destino %}
+                    <option value="{{ u.id }}">{{ u.codigo }} - {{ u.nombre }}</option>
+                    {% endfor %}
+                </select>
             </div>
+            {% if contenedores|length > 1 %}
+            <div id="destinos_por_contenedor_movil" style="display:none;">
             {% for c in contenedores %}
             <label class="movil-label" for="destino_movil_{{ loop.index0 }}">Contenedor {{ c }}</label>
             <select id="destino_movil_{{ loop.index0 }}" name="destino[{{ c }}]"
@@ -84,6 +103,8 @@
                 {% endfor %}
             </select>
             {% endfor %}
+            </div>
+            {% endif %}
         </div>
 
         <button type="submit" class="movil-btn movil-btn-success">
@@ -160,15 +181,25 @@ function agregarItem(idMaterial, cantidad, lote, contenedor) {
 function actualizarModoMovil() {
     var mover = document.getElementById('modo_almacenamiento');
     var bloque = document.getElementById('bloque_destino_movil');
-    if (!mover || !bloque) return;
+    var comun = document.getElementById('id_ubicacion_destino');
+    if (!mover || !bloque || !comun) return;
+    var chkMismo = document.getElementById('mismo_destino_movil');
+    var mismo = !chkMismo || chkMismo.checked;   // con un solo contenedor siempre es "el mismo"
+    var porContenedor = document.getElementById('destinos_por_contenedor_movil');
     bloque.style.display = mover.checked ? 'block' : 'none';
-    // required sólo mientras se ve: un campo oculto requerido bloquea el envío
+    document.getElementById('destino_comun_movil').style.display = mismo ? 'block' : 'none';
+    if (porContenedor) porContenedor.style.display = mismo ? 'none' : 'block';
+    if (chkMismo) chkMismo.closest('label').classList.toggle('seleccionada', mismo);
+    // Sólo viaja y se exige la elección visible: un campo deshabilitado no se envía
+    comun.disabled = !mismo;
+    comun.required = mover.checked && mismo;
     document.querySelectorAll('.select-destino-movil').forEach(function (sel) {
-        sel.required = mover.checked;
+        sel.disabled = mismo;
+        sel.required = mover.checked && !mismo;
     });
     document.querySelectorAll('.movil-opcion').forEach(function (label) {
         var radio = label.querySelector('input[type="radio"]');
-        label.classList.toggle('seleccionada', !!(radio && radio.checked));
+        if (radio) label.classList.toggle('seleccionada', radio.checked);
     });
 }
 
@@ -177,7 +208,8 @@ function confirmarCierreMovil(form) {
     var moverMaterial = !!(mover && mover.checked);
     if (moverMaterial) {
         var faltante = Array.prototype.find.call(
-            form.querySelectorAll('.select-destino-movil'), function (sel) { return !sel.value; });
+            form.querySelectorAll('#id_ubicacion_destino, .select-destino-movil'),
+            function (sel) { return !sel.disabled && !sel.value; });
         if (faltante) {
             faltante.focus();
             return false;
