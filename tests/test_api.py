@@ -299,6 +299,76 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
 
 
 @requires_db
+def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api, datos_api):
+    """Código del proveedor, esperada/recibida por separado y las validaciones de la web."""
+    headers = _auth(tenant_api['token'])
+    suf = datos_api['sufijo']
+    tid = tenant_api['tenant_id']
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""INSERT INTO materiales (codigo, nombre, trazabilidad, metodo_picking, activo, tenant_id)
+                   VALUES (%s, 'Material sin proveedor', 'ninguna', 'fifo', 1, %s)""",
+                ('TEST-API-OTRO-' + suf, tid))
+    id_otro = cur.lastrowid
+    conn.commit()
+    id_recepcion = None
+    try:
+        # Por el código del proveedor, con esperada y recibida distintas
+        resp = client.post('/api/v1/recepciones', headers=headers, json={
+            'proveedor_codigo': 'TEST-API-PROV-' + suf,
+            'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
+            'items': [
+                {'material_codigo': 'REF-API-' + suf, 'lote': 'L1',
+                 'cantidad_esperada': 100, 'cantidad_recibida': 98},
+                {'material_codigo': 'TEST-API-MAT-' + suf, 'cantidad': 5},          # sin lote
+                {'material_codigo': 'TEST-API-OTRO-' + suf, 'cantidad': 5},         # no es del proveedor
+                {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L2', 'cantidad': 5,
+                 'tipo_stock': 'Cualquiera', 'contenedor': 'TC' + suf[:8]},
+            ],
+        })
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        data = resp.get_json()
+        id_recepcion, numero = data['id_recepcion'], data['numero']
+        assert data['items_insertados'] == 1
+        errores = {e['item']: e['error'] for e in data['errores']}
+        assert set(errores) == {2, 3, 4}
+        assert 'trazabilidad por lote' in errores[2]
+        assert 'no está asignado al proveedor' in errores[3]
+        assert 'Tipo de stock' in errores[4]
+
+        rec = client.get(f'/api/v1/recepciones/{numero}', headers=headers).get_json()['recepcion']
+        assert [(i['cantidad_esperada'], i['cantidad_recibida']) for i in rec['items']] == [(100, 98)]
+
+        url = f'/api/v1/recepciones/{numero}/agregar-item'
+        # Solo lo anunciado (todavía no llegó): recibida queda en 0
+        resp = client.post(url, headers=headers, json={
+            'material_codigo': datos_api['barcode'], 'lote': 'L3', 'cantidad_esperada': 30,
+            'contenedor': 'TD' + suf[:8]})
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert (resp.get_json()['cantidad_esperada'], resp.get_json()['cantidad_recibida']) == (30, 0)
+
+        # Datos inválidos: 400 sin tocar la base
+        for cuerpo in ({'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 0},
+                       {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 'diez'},
+                       {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 1,
+                        'fecha_vencimiento': '31/12/2027'}):
+            assert client.post(url, headers=headers, json=cuerpo).status_code == 400, cuerpo
+        # Reglas del material: 409
+        resp = client.post(url, headers=headers, json={'material_codigo': 'TEST-API-OTRO-' + suf,
+                                                       'cantidad': 1, 'contenedor': 'TE' + suf[:8]})
+        assert resp.status_code == 409
+        assert 'no está asignado al proveedor' in resp.get_json()['error']
+    finally:
+        if id_recepcion:
+            cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s", (id_recepcion,))
+            cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s", (id_recepcion,))
+        cur.execute("DELETE FROM materiales WHERE id = %s", (id_otro,))
+        conn.commit()
+        cur.close()
+        conn.close()
+
+
+@requires_db
 def test_api_validaciones(client, tenant_api, datos_api):
     headers = _auth(tenant_api['token'])
     suf = datos_api['sufijo']

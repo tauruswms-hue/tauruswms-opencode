@@ -99,6 +99,9 @@ def datos_auditoria(tenant_api):
         """, ('TEST-AUD-MAT-' + sufijo, '700000000000' + sufijo[-4:],
               'Material aud', tid))
         datos['id_material'] = cur.lastrowid
+        # Una recepción solo acepta materiales asignados a su proveedor
+        cur.execute("INSERT INTO material_proveedor (id_material, id_proveedor, es_habitual, tenant_id) "
+                    "VALUES (%s, %s, 1, %s)", (datos['id_material'], datos['id_proveedor'], tid))
 
         datos['tenant_id'] = tid
         conn.commit()
@@ -111,6 +114,7 @@ def datos_auditoria(tenant_api):
                         (datos['id_material'], tid))
             cur.execute("DELETE FROM stock_movimientos WHERE id_material = %s AND tenant_id = %s",
                         (datos['id_material'], tid))
+            cur.execute("DELETE FROM material_proveedor WHERE id_material = %s", (datos['id_material'],))
             cur.execute("DELETE FROM materiales WHERE id = %s", (datos['id_material'],))
         if datos.get('id_proveedor'):
             cur.execute("DELETE FROM proveedores WHERE id = %s", (datos['id_proveedor'],))

@@ -90,29 +90,50 @@
   "items": [
     {
       "material_codigo": "MAT001",
-      "cantidad": 100,
+      "cantidad_esperada": 100,
+      "cantidad_recibida": 98,
       "lote": "L2024-01",
       "fecha_vencimiento": "2026-12-31",
       "tipo_stock": "Libre Venta",
-      "contenedor": "PAL-001"
+      "contenedor": "PAL-001",
+      "observaciones": "2 cajas golpeadas"
     }
   ]
 }</code></pre>
-        <p>Genera el número <code>REC-AAAA-NNNNN</code> y un contenedor. Los ítems inválidos (material inexistente
-        o inactivo, cantidad menor o igual a cero) se informan en <code>errores</code> y el resto se inserta. Si
-        ninguno es válido, se revierte todo y responde 400.</p>
-        <p><code>contenedor</code> es opcional en cada ítem (y en <code>agregar-item</code>): sin él, el ítem va al
-        contenedor principal de la recepción. Un mismo material va una sola vez por contenedor, y un contenedor no
-        puede pertenecer a otra recepción ni tener stock; esos ítems se informan en <code>errores</code>
-        (en <code>agregar-item</code>, responde 409).</p>
+        <p>Genera el número <code>REC-AAAA-NNNNN</code> y un contenedor. Los ítems inválidos se informan en
+        <code>errores</code> (con su número de ítem) y el resto se inserta. Si ninguno es válido, se revierte todo y
+        responde 400.</p>
+        <p>Cada ítem se controla con las mismas reglas que la pantalla de Recepciones:</p>
+        <ul>
+            <li><code>material_codigo</code> acepta el código del material, su código de barras o el código que le
+            da el proveedor de la recepción (si coincide con más de uno, gana el código interno y después el de
+            barras). El material tiene que estar activo y asignado a ese proveedor.</li>
+            <li><code>cantidad_esperada</code> (lo anunciado en el remito) y <code>cantidad_recibida</code> (lo que
+            llegó) van por separado. <code>cantidad</code> sola completa las dos. Al menos una tiene que ser mayor a
+            0; con recibida en 0 el renglón queda anunciado y no genera stock al cerrar.</li>
+            <li><code>lote</code> es obligatorio si el material lleva trazabilidad por lote o serie (sin él queda
+            <code>UNICO</code>). <code>fecha_vencimiento</code> va como <code>AAAA-MM-DD</code>.
+            <code>tipo_stock</code> tiene que ser uno de los tipos de stock del sistema (por defecto
+            <code>Libre Venta</code>).</li>
+        </ul>
+        <p><code>contenedor</code> es opcional en cada ítem: sin él, el ítem va al contenedor principal de la
+        recepción. Un mismo material va una sola vez por contenedor, y un contenedor no puede pertenecer a otra
+        recepción ni tener stock.</p>
+
+        <h3>Agregar o actualizar un ítem</h3>
+        <p><code>POST /api/v1/recepciones/&lt;numero&gt;/agregar-item</code> recibe un ítem con los mismos campos.
+        Con <code>id_detalle</code> actualiza ese renglón (conserva su material y, si no se indica otro, su
+        contenedor). Responde el <code>id_detalle</code>, el contenedor y las cantidades grabadas. Errores: 400 si
+        los datos del ítem son inválidos (cantidad, fecha, tipo de stock); 404 si la recepción o el material no
+        existen; 409 si la recepción no está Abierta o el ítem no cumple las reglas del material o del
+        contenedor.</p>
 
         <h2>Ejemplo</h2>
 <pre><code>TOKEN="&lt;token-del-tenant&gt;"
 curl -s http://localhost:5000/api/v1/materiales -H "Authorization: Bearer $TOKEN"</code></pre>
 
         <div class="aviso pendiente">
-            <p><strong>Pendiente.</strong> Formato de respuesta de cada endpoint, con ejemplos, y el cuerpo de
-            <code>agregar-item</code>.</p>
+            <p><strong>Pendiente.</strong> Formato de respuesta de cada endpoint, con ejemplos.</p>
         </div>
 
         <div id="pager"></div>
