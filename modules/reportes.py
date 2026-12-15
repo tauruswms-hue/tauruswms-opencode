@@ -88,7 +88,7 @@ def _movimientos(conn, tenant_id, accion=None, id_ubicacion=None, id_material=No
 def _recepciones(conn, tenant_id):
     with conn.cursor() as cursor:
         cursor.execute("""
-            SELECT r.id_recepcion, r.numero, r.estado, r.fecha_recepcion,
+            SELECT r.id_recepcion, r.numero, r.referencia_externa, r.estado, r.fecha_recepcion,
                    r.id_contenedor, r.observaciones,
                    p.razonsocial AS proveedor,
                    u.codigo AS ubicacion_recep,
@@ -267,7 +267,7 @@ def exportar(tipo, formato):
             filas = _movimientos(conn, tenant_id, limite=5000, **filtros)
             nombre_archivo = 'movimientos_stock'
         elif tipo == 'recepciones':
-            columnas = ['numero', 'estado', 'fecha_recepcion', 'proveedor', 'id_contenedor',
+            columnas = ['numero', 'referencia_externa', 'estado', 'fecha_recepcion', 'proveedor', 'id_contenedor',
                         'ubicacion_recep', 'total_items', 'total_unidades']
             filas = _recepciones(conn, tenant_id)
             nombre_archivo = 'recepciones'

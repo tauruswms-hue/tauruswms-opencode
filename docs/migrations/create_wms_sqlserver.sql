@@ -338,6 +338,7 @@ CREATE TABLE [recepciones_cabecera] (
     [id_recepcion] INT IDENTITY(1,1) PRIMARY KEY,
     [numero] NVARCHAR(20) NOT NULL,
     [id_proveedor] INT NOT NULL,
+    [referencia_externa] NVARCHAR(50),
     [estado] NVARCHAR(50) NOT NULL DEFAULT 'Abierta',
     [id_contenedor] NVARCHAR(10) NOT NULL,
     [id_ubicacion_recep] INT NOT NULL,
@@ -356,6 +357,7 @@ CREATE TABLE [recepciones_cabecera] (
 );
 CREATE UNIQUE INDEX [uk_recepciones_numero_tenant] ON [recepciones_cabecera] ([numero], [tenant_id]);
 CREATE INDEX [idx_rec_proveedor] ON [recepciones_cabecera] ([id_proveedor]);
+CREATE INDEX [idx_rec_referencia] ON [recepciones_cabecera] ([id_proveedor], [referencia_externa]);
 CREATE INDEX [idx_rec_estado] ON [recepciones_cabecera] ([estado]);
 CREATE INDEX [idx_rec_contenedor] ON [recepciones_cabecera] ([id_contenedor]);
 CREATE INDEX [idx_rec_ubicrec] ON [recepciones_cabecera] ([id_ubicacion_recep]);

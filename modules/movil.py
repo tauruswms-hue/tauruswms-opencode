@@ -24,6 +24,8 @@ from modules.recepciones import (
     contenedores_items,
     destinos_almacenamiento,
     material_unico_en_contenedor,
+    referencia_externa,
+    referencia_libre,
     validar_contenedor_item,
 )
 from modules.sql_dialect import (
@@ -140,14 +142,16 @@ def recepcion_guardar():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
+            referencia = referencia_externa(d.get('referencia_externa'))
+            referencia_libre(cursor, id_proveedor, referencia, tenant_id)
             numero = _generar_numero_recepcion(cursor, tenant_id)
             usuario = session.get('nombre', 'sistema')
             id_recepcion = execute_insert(cursor, """
                 INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, id_ubicacion_recep, id_ubicacion_destino,
+                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (numero, id_proveedor, id_ubicacion, None, '',
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (numero, id_proveedor, referencia, id_ubicacion, None, '',
                   d.get('observaciones') or None, usuario, tenant_id))
             cursor.execute(
                 "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
@@ -156,6 +160,10 @@ def recepcion_guardar():
             conn.commit()
             flash(f"Recepción {numero} creada. Escanee los materiales.", "success")
             return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
+    except DatoInvalido as e:
+        conn.rollback()
+        flash(str(e), "warning")
+        return redirect(url_for('movil.recepcion_listar'))
     except Exception as e:
         conn.rollback()
         flash(f"Error al crear la recepción: {e!s}", "danger")

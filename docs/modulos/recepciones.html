@@ -43,6 +43,11 @@
             <li><strong>Proveedor</strong>: entre los activos.</li>
             <li><strong>Ubicación de recepción</strong>: obligatoria. Solo se ofrecen ubicaciones cuyo tipo tiene
                 operación <code>R</code> (recepción); no se mira la descripción. Se recuerda la última usada.</li>
+            <li><strong>Remito / Referencia</strong> (<code>referencia_externa</code>, hasta 50 caracteres): opcional.
+                Remito, orden de compra o el número que use el sistema de origen. No se repite para el mismo
+                proveedor entre recepciones no anuladas (lo controla la app con <code>referencia_libre()</code>; el
+                índice <code>idx_rec_referencia</code> no es único porque una anulada puede compartirla). Se muestra
+                en el listado y en la ficha, y se exporta en el reporte de recepciones.</li>
             <li><strong>Observaciones</strong>: opcionales.</li>
         </ul>
         <p>Al guardar se asignan el número (<code>REC-AAAA-NNNNN</code>) y el contenedor principal
@@ -123,6 +128,7 @@
                 <tbody>
                     <tr><td><code>agrupador</code></td><td>No</td><td>Las filas con el mismo valor forman una recepción. Sin valor, cada fila es una recepción.</td></tr>
                     <tr><td><code>proveedor_codigo</code></td><td>Sí</td><td>Debe existir.</td></tr>
+                    <tr><td><code>referencia_externa</code></td><td>No</td><td>Remito u OC. Si ya está en otra recepción del proveedor, el grupo no se crea.</td></tr>
                     <tr><td><code>ubicacion_recep</code></td><td>Sí</td><td>Código de ubicación. Debe existir.</td></tr>
                     <tr><td><code>ubicacion_destino</code></td><td>No</td><td>Si no existe, se ignora.</td></tr>
                     <tr><td><code>observaciones</code></td><td>No</td><td></td></tr>

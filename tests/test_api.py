@@ -462,6 +462,46 @@ def test_api_items_en_lote(client, tenant_api, datos_api):
 
 
 @requires_db
+def test_api_alta_con_referencia_externa_es_idempotente(client, tenant_api, datos_api):
+    """Reintentar el alta con la misma referencia devuelve la recepción ya creada."""
+    headers = _auth(tenant_api['token'])
+    suf = datos_api['sufijo']
+    cuerpo = {
+        'proveedor_codigo': 'TEST-API-PROV-' + suf,
+        'referencia_externa': 'REM-' + suf,
+        'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
+        'items': [{'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L1', 'cantidad': 4}],
+    }
+    resp = client.post('/api/v1/recepciones', headers=headers, json=cuerpo)
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    primera = resp.get_json()
+    try:
+        assert primera['existente'] is False and primera['referencia_externa'] == 'REM-' + suf
+
+        resp = client.post('/api/v1/recepciones', headers=headers, json=cuerpo)
+        assert resp.status_code == 200
+        segunda = resp.get_json()
+        assert segunda['existente'] is True and segunda['estado'] == 'Abierta'
+        assert (segunda['numero'], segunda['id_recepcion']) == (primera['numero'], primera['id_recepcion'])
+
+        rec = client.get(f'/api/v1/recepciones/{primera["numero"]}', headers=headers).get_json()['recepcion']
+        assert rec['referencia_externa'] == 'REM-' + suf and len(rec['items']) == 1
+
+        resp = client.get(f'/api/v1/recepciones?referencia=REM-{suf}', headers=headers)
+        assert [r['numero'] for r in resp.get_json()['items']] == [primera['numero']]
+
+        resp = client.post('/api/v1/recepciones', headers=headers, json={**cuerpo, 'referencia_externa': 'X' * 51})
+        assert resp.status_code == 400
+    finally:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s", (primera['id_recepcion'],))
+        cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s", (primera['id_recepcion'],))
+        conn.commit()
+        conn.close()
+
+
+@requires_db
 def test_api_validaciones(client, tenant_api, datos_api):
     headers = _auth(tenant_api['token'])
     suf = datos_api['sufijo']

@@ -38,7 +38,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_wms_mysql.sql"><code>docs/migrations/create_wms_mysql.sql</code></a>
-        (527 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (529 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -379,6 +379,7 @@ CREATE TABLE `recepciones_cabecera` (
     `id_recepcion` int AUTO_INCREMENT PRIMARY KEY,
     `numero` varchar(20) NOT NULL,
     `id_proveedor` int NOT NULL,
+    `referencia_externa` varchar(50),
     `estado` ENUM('Abierta','Cerrada','Confirmada','Anulada') NOT NULL DEFAULT 'Abierta',
     `id_contenedor` varchar(10) NOT NULL,
     `id_ubicacion_recep` int NOT NULL,
@@ -397,6 +398,7 @@ CREATE TABLE `recepciones_cabecera` (
     CONSTRAINT `fk_recepciones_cabecera_id_ubicacion_destino` FOREIGN KEY (`id_ubicacion_destino`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_rec_proveedor` ON `recepciones_cabecera` (`id_proveedor`);
+CREATE INDEX `idx_rec_referencia` ON `recepciones_cabecera` (`id_proveedor`, `referencia_externa`);
 CREATE INDEX `idx_rec_estado` ON `recepciones_cabecera` (`estado`);
 CREATE INDEX `idx_rec_contenedor` ON `recepciones_cabecera` (`id_contenedor`);
 CREATE INDEX `idx_rec_ubicrec` ON `recepciones_cabecera` (`id_ubicacion_recep`);

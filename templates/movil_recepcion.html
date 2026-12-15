@@ -19,6 +19,9 @@
             <option value="{{ u.id }}">{{ u.codigo }} - {{ u.nombre }}</option>
             {% endfor %}
         </select>
+        <label class="movil-label" for="referencia_externa">Remito / Referencia (opcional)</label>
+        <input id="referencia_externa" name="referencia_externa" class="movil-input" maxlength="50"
+               placeholder="Número de remito u orden de compra" autocomplete="off">
         <label class="movil-label" for="observaciones">Observaciones (opcional)</label>
         <input id="observaciones" name="observaciones" class="movil-input" placeholder="Nota de la recepción">
         <button type="submit" class="movil-btn movil-btn-primary">

@@ -22,6 +22,7 @@
             <li>Entrá a <strong>Recepciones</strong> y apretá <strong>Nueva recepción</strong>.</li>
             <li>Elegí el <strong>proveedor</strong> entre los activos.</li>
             <li>Elegí la <strong>ubicación de recepción</strong>: el lugar donde se descarga la mercadería. El sistema recuerda la última usada.</li>
+            <li>Si tenés el <strong>remito</strong> o la orden de compra, cargá su número en <strong>Remito / Referencia</strong>. Es opcional, pero después podés buscar la recepción por ese número en el listado. El sistema no deja usar el mismo número dos veces para el mismo proveedor.</li>
             <li>Podés agregar observaciones. El destino del material se elige al cerrar.</li>
             <li>Apretá <strong>Guardar</strong>. El sistema asigna el número de recepción y el contenedor principal.</li>
         </ol>
@@ -63,6 +64,7 @@
         <h2>Importar recepciones</h2>
         <p>Desde el listado podés descargar una plantilla en Excel o CSV e importarla. Las filas con el mismo valor en la columna agrupador forman una sola recepción; sin ese valor, cada fila es una recepción distinta.</p>
         <p>La columna <strong>contenedor</strong> es opcional: si la dejás vacía, la línea va al contenedor principal.</p>
+        <p>La columna <strong>referencia_externa</strong> también es opcional: es el número de remito u orden de compra. Si ese número ya está en otra recepción del mismo proveedor, esa recepción no se importa.</p>
         <p>La cabecera —proveedor y ubicaciones— se toma de la primera fila de cada grupo. Las recepciones importadas quedan Abiertas y con la cantidad recibida en cero: cargá lo recibido antes de cerrarlas.</p>
 
         <div id="pager"></div>

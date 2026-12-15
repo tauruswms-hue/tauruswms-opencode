@@ -49,7 +49,7 @@
                     <tr><td><code>/api/v1/ubicaciones</code></td><td>Catálogo de ubicaciones.</td><td><code>q</code>, <code>tipo</code>, <code>limite</code></td></tr>
                     <tr><td><code>/api/v1/stock</code></td><td>Stock por posición.</td><td><code>ubicacion</code>, <code>material</code>, <code>lote</code>,
                         <code>tipo_stock</code>, <code>todos</code>, <code>limite</code></td></tr>
-                    <tr><td><code>/api/v1/recepciones</code></td><td>Recepciones, cabecera y totales.</td><td><code>estado</code>, <code>proveedor</code>, <code>limite</code></td></tr>
+                    <tr><td><code>/api/v1/recepciones</code></td><td>Recepciones, cabecera y totales.</td><td><code>estado</code>, <code>proveedor</code>, <code>referencia</code>, <code>limite</code></td></tr>
                     <tr><td><code>/api/v1/recepciones/&lt;numero&gt;</code></td><td>Recepción con sus ítems.</td><td>—</td></tr>
                     <tr><td><code>/api/v1/pedidos</code></td><td>Pedidos.</td><td><code>estado</code>, <code>limite</code></td></tr>
                     <tr><td><code>/api/v1/omcs</code></td><td>Órdenes de movimiento.</td><td><code>estado</code>, <code>limite</code></td></tr>
@@ -90,6 +90,7 @@
         <h3>Alta de recepción</h3>
 <pre><code>{
   "proveedor_codigo": "PROV001",
+  "referencia_externa": "R-0001-00045678",
   "ubicacion_recep_codigo": "R-01",
   "ubicacion_destino_codigo": "A-01-01",
   "observaciones": "Compra 12345",
@@ -109,6 +110,13 @@
         <p>Genera el número <code>REC-AAAA-NNNNN</code> y un contenedor. Los ítems inválidos se informan en
         <code>errores</code> (con su número de ítem) y el resto se inserta. Si ninguno es válido, se revierte todo y
         responde 400.</p>
+        <p><strong>Reintentos sin duplicar.</strong> <code>referencia_externa</code> (remito, orden de compra o el
+        número del sistema de origen; hasta 50 caracteres) es opcional y no se repite para el mismo proveedor. Si el
+        alta llega con una referencia que ya tiene una recepción no anulada de ese proveedor, no se crea otra:
+        responde 200 con esa recepción y <code>"existente": true</code> (sin tocar sus ítems). Así, si se corta la
+        conexión antes de recibir la respuesta, se puede reenviar el mismo pedido sin riesgo. Un alta nueva responde
+        <code>"existente": false</code>. Para buscar la recepción por la referencia:
+        <code>GET /api/v1/recepciones?referencia=R-0001-00045678</code>.</p>
         <p>Cada ítem se controla con las mismas reglas que la pantalla de Recepciones:</p>
         <ul>
             <li><code>material_codigo</code> acepta el código del material, su código de barras o el código que le

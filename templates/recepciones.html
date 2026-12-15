@@ -85,6 +85,7 @@
                     <th scope="col">Número</th>
                     <th scope="col">Fecha</th>
                     <th scope="col">Proveedor</th>
+                    <th scope="col">Referencia</th>
                     <th scope="col">Contenedor</th>
                     <th scope="col" style="text-align:center;">Ítems</th>
                     <th scope="col" style="text-align:right;">Unidades</th>
@@ -99,6 +100,7 @@
                     <td><strong>{{ r.numero }}</strong></td>
                     <td>{{ r.fecha_recepcion.strftime('%d/%m/%Y %H:%M') if r.fecha_recepcion else '-' }}</td>
                     <td>{{ r.proveedor_codigo }} — {{ r.proveedor_nombre }}</td>
+                    <td>{{ r.referencia_externa or '—' }}</td>
                     <td><code style="background:#f0f0f0; padding:2px 6px; border-radius:4px;">{{ r.id_contenedor }}</code></td>
                     <td style="text-align:center;">{{ r.total_items }}</td>
                     <td style="text-align:right;">{{ '{:,.0f}'.format(r.total_unidades).replace(',', '.') }}</td>
@@ -190,8 +192,8 @@ $(document).ready(function() {
         if (settings.nTable.id !== 'tablaRecepciones') return true;
         const sel = getEstadosSeleccionados();
         if (sel.length === 0) return false;
-        // data[7] contiene el texto del badge de estado
-        return sel.some(e => data[7].includes(e));
+        // data[8] contiene el texto del badge de estado
+        return sel.some(e => data[8].includes(e));
     });
 
     $(document).on('change', '.chkEstado', function() {

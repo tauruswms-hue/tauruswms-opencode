@@ -39,6 +39,7 @@ recepciones_bp = Blueprint('recepciones', __name__)
 TIPOS_STOCK = ('Libre Venta', 'Calidad', 'Bloqueado', 'Mal Estado')
 LOTE_MAX = 100                    # largo de recepciones_detalle.lote
 LOTE_UNICO = 'UNICO'              # lote de los materiales que no llevan trazabilidad
+REFERENCIA_MAX = 50               # largo de recepciones_cabecera.referencia_externa
 CANTIDAD_MAX = 99999999999.9999   # mayor valor de las columnas decimal(15,4)
 # Qué hacer con el material al cerrar: dejarlo en recepción o moverlo a almacenamiento
 MODOS_CIERRE = ('recepcion', 'almacenamiento')
@@ -415,6 +416,36 @@ def _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, lote):
     return material
 
 
+def referencia_externa(valor):
+    """Referencia externa de la recepción (remito, OC...), recortada; None si no viene."""
+    referencia = str(valor or '').strip()
+    if len(referencia) > REFERENCIA_MAX:
+        raise DatoInvalido(f'Referencia: admite hasta {REFERENCIA_MAX} caracteres.',
+                           'referencia_externa', 'REFERENCIA_INVALIDA')
+    return referencia or None
+
+
+def recepcion_con_referencia(cursor, id_proveedor, referencia, tenant_id):
+    """Recepción no anulada del proveedor que ya tiene esa referencia externa (o None)."""
+    if not referencia:
+        return None
+    cursor.execute(f"""
+        SELECT id_recepcion, numero, estado, id_contenedor FROM recepciones_cabecera
+        WHERE id_proveedor = %s AND referencia_externa = %s AND estado <> 'Anulada'
+          AND (%s IS NULL OR tenant_id = %s)
+        ORDER BY id_recepcion {limit_sql(1)}
+    """, (id_proveedor, referencia, tenant_id, tenant_id))
+    return cursor.fetchone()
+
+
+def referencia_libre(cursor, id_proveedor, referencia, tenant_id):
+    """Una referencia externa no se repite para el mismo proveedor (salvo en recepciones anuladas)."""
+    existente = recepcion_con_referencia(cursor, id_proveedor, referencia, tenant_id)
+    if existente:
+        raise DatoInvalido(f'La referencia "{referencia}" ya está en la recepción {existente["numero"]} '
+                           'de este proveedor.', 'referencia_externa', 'REFERENCIA_REPETIDA')
+
+
 def _numero_siguiente(cursor, tenant_id, anio):
     expr = cast_as_int(substring_index("numero", "-", -1))
     cursor.execute(
@@ -517,17 +548,21 @@ def guardar():
             id_destino = (_destino(cursor, d.get('id_ubicacion_destino'), tenant_id, id_ubicacion_recep)
                           if (d.get('id_ubicacion_destino') or '').strip() else None)
 
+            referencia = referencia_externa(d.get('referencia_externa'))
+            referencia_libre(cursor, id_proveedor, referencia, tenant_id)
+
             numero = _numero_siguiente(cursor, tenant_id, datetime.now().year)
             usuario = session.get('nombre', 'sistema')
 
             id_recepcion = execute_insert(cursor, """
                 INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, id_ubicacion_recep, id_ubicacion_destino,
+                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 numero,
                 id_proveedor,
+                referencia,
                 id_ubicacion_recep,
                 id_destino,
                 '',
@@ -1110,11 +1145,11 @@ def anular(id_recepcion):
 # IMPORTAR RECEPCIONES
 # ============================================================================
 _CAMPOS_IMPORT_REC = [
-    'agrupador', 'proveedor_codigo', 'ubicacion_recep', 'ubicacion_destino',
+    'agrupador', 'proveedor_codigo', 'referencia_externa', 'ubicacion_recep', 'ubicacion_destino',
     'observaciones', 'material_codigo', 'contenedor', 'lote', 'fecha_vencimiento', 'cantidad', 'tipo_stock'
 ]
 _EJEMPLO_IMPORT_REC = [
-    'LOTE-2024-001', 'PROV001', 'UB-RECEP', 'UB-DEPOSITO',
+    'LOTE-2024-001', 'PROV001', 'R-0001-00012345', 'UB-RECEP', 'UB-DEPOSITO',
     'Importación masiva', 'MAT001', '', 'UNICO', '', '100', 'Libre Venta'
 ]
 
@@ -1177,11 +1212,11 @@ def importar():
 
                     id_recepcion = execute_insert(cursor, """
                         INSERT INTO recepciones_cabecera
-                            (numero, id_proveedor, id_ubicacion_recep, id_ubicacion_destino,
+                            (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                              id_contenedor, observaciones, usuario_creacion, tenant_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (_numero_siguiente(cursor, tenant_id, anio), cabecera['id_proveedor'],
-                          cabecera['id_ubicacion_recep'], cabecera['id_ubicacion_destino'], '',
+                          cabecera['referencia_externa'], cabecera['id_ubicacion_recep'], cabecera['id_ubicacion_destino'], '',
                           cabecera['observaciones'], usuario, tenant_id))
                     cursor.execute("UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s",
                                    (f"RC{id_recepcion:05d}", id_recepcion))
@@ -1249,7 +1284,10 @@ def _cabecera_importada(cursor, row, tenant_id):
         if not id_destino:
             raise DatoInvalido(f'Ubicación destino "{ubic_dest_cod}" no encontrada')
         id_destino = _destino(cursor, id_destino, tenant_id, id_recep)
+    referencia = referencia_externa(row.get('referencia_externa'))
+    referencia_libre(cursor, id_proveedor, referencia, tenant_id)
     return {'id_proveedor': id_proveedor, 'id_ubicacion_recep': id_recep, 'id_ubicacion_destino': id_destino,
+            'referencia_externa': referencia,
             'observaciones': str(row.get('observaciones', '') or '').strip() or None}
 
 

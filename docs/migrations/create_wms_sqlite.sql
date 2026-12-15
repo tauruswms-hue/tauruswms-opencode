@@ -335,6 +335,7 @@ CREATE TABLE IF NOT EXISTS "recepciones_cabecera" (
     "id_recepcion" INTEGER PRIMARY KEY AUTOINCREMENT,
     "numero" TEXT NOT NULL,
     "id_proveedor" INTEGER NOT NULL,
+    "referencia_externa" TEXT,
     "estado" TEXT NOT NULL DEFAULT 'Abierta',
     "id_contenedor" TEXT NOT NULL,
     "id_ubicacion_recep" INTEGER NOT NULL,
@@ -353,6 +354,7 @@ CREATE TABLE IF NOT EXISTS "recepciones_cabecera" (
     FOREIGN KEY ("id_ubicacion_destino") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_rec_proveedor" ON "recepciones_cabecera" ("id_proveedor");
+CREATE INDEX IF NOT EXISTS "idx_rec_referencia" ON "recepciones_cabecera" ("id_proveedor", "referencia_externa");
 CREATE INDEX IF NOT EXISTS "idx_rec_estado" ON "recepciones_cabecera" ("estado");
 CREATE INDEX IF NOT EXISTS "idx_rec_contenedor" ON "recepciones_cabecera" ("id_contenedor");
 CREATE INDEX IF NOT EXISTS "idx_rec_ubicrec" ON "recepciones_cabecera" ("id_ubicacion_recep");

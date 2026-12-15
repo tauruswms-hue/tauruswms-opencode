@@ -20,7 +20,12 @@
                 <i class="fas fa-clipboard-list"></i> Datos de la Recepción
             </h4>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+            <style>
+                .rec-nueva-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+                .rec-nueva-grid > div { min-width:0; }
+                @media (max-width: 768px) { .rec-nueva-grid { grid-template-columns:1fr; } }
+            </style>
+            <div class="rec-nueva-grid">
 
                 <!-- PROVEEDOR -->
                 <div>
@@ -75,13 +80,24 @@
                     {% endif %}
                 </div>
 
+                <!-- REFERENCIA EXTERNA -->
+                <div>
+                    <label for="inp_referencia" style="display:block; font-weight:bold; margin-bottom:6px;">
+                        Remito / Referencia
+                    </label>
+                    <input type="text" name="referencia_externa" id="inp_referencia" maxlength="50" autocomplete="off"
+                           placeholder="Número de remito, orden de compra..."
+                           style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                    <small style="color:#888;">Opcional. No se repite para el mismo proveedor.</small>
+                </div>
+
                 <!-- OBSERVACIONES (ancho completo) -->
                 <div style="grid-column:1/-1;">
                     <label style="display:block; font-weight:bold; margin-bottom:6px;">
                         Observaciones
                     </label>
                     <textarea name="observaciones" rows="2"
-                              placeholder="Número de remito, referencia, notas..."
+                              placeholder="Notas de la recepción..."
                               style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; resize:vertical; box-sizing:border-box;"></textarea>
                 </div>
 

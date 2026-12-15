@@ -8,7 +8,7 @@ Endpoints:
   GET  /api/v1/materiales[/<codigo>]         catálogo de materiales
   GET  /api/v1/ubicaciones                   catálogo de ubicaciones
   GET  /api/v1/stock                         stock por posición
-  GET  /api/v1/recepciones[/<numero>]        recepciones
+  GET  /api/v1/recepciones[/<numero>]        recepciones (?estado, ?proveedor, ?referencia)
   GET  /api/v1/pedidos                       pedidos
   GET  /api/v1/omcs                          órdenes de movimiento (OMC)
   POST /api/v1/recepciones                   alta de recepción (+ items)
@@ -18,7 +18,9 @@ Endpoints:
   POST /api/v1/recepciones/<numero>/agregar-item   un ítem (forma anterior a /items)
   POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock + una OMC por destino)
 
-Recepciones: cada ítem se valida como en la pantalla (material del proveedor,
+Recepciones: `referencia_externa` (remito, OC...) es opcional y no se repite por
+proveedor: un alta con una referencia que ya existe devuelve esa recepción
+(`existente: true`) en vez de crear otra. Cada ítem se valida como en la pantalla (material del proveedor,
 lote si tiene trazabilidad, tipo de stock, fecha AAAA-MM-DD). `material_codigo`
 acepta código, código de barras o código del proveedor; `cantidad_esperada` y
 `cantidad_recibida` van por separado (`cantidad` completa las dos). `contenedor`
@@ -48,6 +50,8 @@ from modules.recepciones import (
     contenedor_item,
     contenedores_items,
     material_unico_en_contenedor,
+    recepcion_con_referencia,
+    referencia_externa,
     validar_contenedor_item,
 )
 from modules.sql_dialect import (
@@ -293,6 +297,7 @@ def stock_listar():
 def recepciones_listar():
     estado = request.args.get('estado', '').strip()
     proveedor = request.args.get('proveedor', '').strip()
+    referencia = request.args.get('referencia', '').strip()
     tenant_id = g.tenant_id
     conn = get_db_connection()
     try:
@@ -305,9 +310,12 @@ def recepciones_listar():
             if proveedor:
                 condiciones.append("(p.codigo = %s OR p.razonsocial LIKE %s)")
                 params += [proveedor, f'%{proveedor}%']
+            if referencia:
+                condiciones.append("r.referencia_externa = %s")
+                params.append(referencia)
             where = ' AND '.join(condiciones)
             cursor.execute(f"""
-                SELECT r.id_recepcion, r.numero, r.estado, r.fecha_recepcion,
+                SELECT r.id_recepcion, r.numero, r.referencia_externa, r.estado, r.fecha_recepcion,
                        r.fecha_cierre, r.id_contenedor, r.observaciones,
                        p.codigo AS proveedor_codigo, p.razonsocial AS proveedor_nombre,
                        ur.codigo AS ubicacion_recep_codigo,
@@ -707,6 +715,10 @@ def recepciones_crear():
     ubic_dest_cod = str(d.get('ubicacion_destino_codigo', '') or '').strip()
     observaciones = str(d.get('observaciones', '') or '').strip() or None
     items = d.get('items') or []
+    try:
+        referencia = referencia_externa(d.get('referencia_externa'))
+    except DatoInvalido as e:
+        return _error(str(e))
 
     if not proveedor_cod:
         return _error('proveedor_codigo es obligatorio')
@@ -724,6 +736,13 @@ def recepciones_crear():
             prov = cursor.fetchone()
             if not prov:
                 return _error(f'Proveedor "{proveedor_cod}" no encontrado', 404)
+            # Reintento de un alta ya hecha: se devuelve la recepción existente en lugar de duplicarla
+            existente = recepcion_con_referencia(cursor, prov['id'], referencia, tenant_id)
+            if existente:
+                return jsonify({'ok': True, 'existente': True, 'id_recepcion': existente['id_recepcion'],
+                                'numero': existente['numero'], 'contenedor': existente['id_contenedor'],
+                                'estado': existente['estado'], 'referencia_externa': referencia,
+                                'items_insertados': 0, 'errores': []})
             ubic_recep = _buscar_ubicacion(cursor, ubic_recep_cod, tenant_id)
             if not ubic_recep:
                 return _error(f'Ubicación de recepción "{ubic_recep_cod}" no encontrada', 404)
@@ -747,10 +766,10 @@ def recepciones_crear():
 
             id_recepcion = execute_insert(cursor, """
                 INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, id_ubicacion_recep, id_ubicacion_destino,
+                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (numero, prov['id'], ubic_recep['id'], id_dest, '',
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (numero, prov['id'], referencia, ubic_recep['id'], id_dest, '',
                   observaciones, 'API', tenant_id))
             contenedor = f'RC{id_recepcion:05d}'
             cursor.execute(
@@ -776,8 +795,8 @@ def recepciones_crear():
                                          json.dumps([e['mensaje'] for e in errores], ensure_ascii=False)}), 400
 
             conn.commit()
-        return jsonify({'ok': True, 'id_recepcion': id_recepcion, 'numero': numero,
-                        'contenedor': contenedor,
+        return jsonify({'ok': True, 'existente': False, 'id_recepcion': id_recepcion, 'numero': numero,
+                        'contenedor': contenedor, 'referencia_externa': referencia,
                         'items_insertados': insertados, 'errores': errores})
     finally:
         conn.close()

@@ -211,6 +211,44 @@ def test_el_numero_es_por_empresa(logged_client, wms, datos):
     assert segunda and _recepcion(wms, segunda)['numero'] == proximo, mensajes
 
 
+@requires_db
+def test_la_referencia_externa_no_se_repite_para_el_proveedor(logged_client, wms, datos):
+    primera, _ = _nueva(logged_client, datos, referencia_externa='  R-0001-00012345 ')
+    assert _recepcion(wms, primera)['referencia_externa'] == 'R-0001-00012345'
+    numero = _recepcion(wms, primera)['numero']
+
+    segunda, mensajes = _nueva(logged_client, datos, referencia_externa='R-0001-00012345')
+    assert segunda is None and f'ya está en la recepción {numero}' in mensajes[0]
+    _, mensajes = _nueva(logged_client, datos, referencia_externa='X' * 51)
+    assert 'admite hasta 50 caracteres' in mensajes[0]
+
+    # Se ve en la ficha y en el listado
+    assert 'R-0001-00012345' in logged_client.get(f'/recepciones/ver/{primera}').get_data(as_text=True)
+    assert 'R-0001-00012345' in logged_client.get('/recepciones').get_data(as_text=True)
+
+    # Anulada la primera, la referencia vuelve a estar libre
+    cur = wms.cursor()
+    cur.execute("UPDATE recepciones_cabecera SET estado = 'Anulada' WHERE id_recepcion = %s", (primera,))
+    wms.commit()
+    tercera, mensajes = _nueva(logged_client, datos, referencia_externa='R-0001-00012345')
+    assert tercera, mensajes
+
+
+@requires_db
+def test_importar_con_referencia_externa(logged_client, wms, datos):
+    prov, recep = datos['prov_codigos'][datos['proveedor']], datos['codigos'][datos['recep']]
+    mat = datos['mat_codigos'][datos['material']]
+    resultado = _importar(logged_client, '\n'.join([
+        'agrupador,proveedor_codigo,referencia_externa,ubicacion_recep,material_codigo,cantidad',
+        f'A,{prov},REM-9,{recep},{mat},5',
+        f'B,{prov},REM-9,{recep},{mat},5',      # misma referencia del mismo proveedor: no se crea
+    ]))
+    assert resultado['insertados'] == 1
+    assert [(e['codigo'], 'ya está en la recepción' in e['razon']) for e in resultado['errores']] == [('B', True)]
+    creadas = _recepciones_del_proveedor(wms, datos)
+    assert len(creadas) == 1 and _recepcion(wms, creadas[0]['id_recepcion'])['referencia_externa'] == 'REM-9'
+
+
 def test_los_numeros_de_documentos_son_unicos_por_tenant():
     from modules.schema_generator import WMS_TABLES
     tablas = {t['name']: t for t in WMS_TABLES}

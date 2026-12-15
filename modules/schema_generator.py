@@ -589,6 +589,8 @@ WMS_TABLES = [
             {"name": "id_recepcion",         "type": "int",          "pk": True, "autoincrement": True},
             {"name": "numero",               "type": "varchar(20)",  "not_null": True},
             {"name": "id_proveedor",         "type": "int",          "not_null": True},
+            # Remito, OC o el número que use el sistema de origen: identifica la recepción del lado del proveedor
+            {"name": "referencia_externa",   "type": "varchar(50)"},
             {"name": "estado",               "type": "enum('Abierta','Cerrada','Confirmada','Anulada')",
                                              "not_null": True, "default": "'Abierta'"},
             {"name": "id_contenedor",        "type": "varchar(10)",  "not_null": True},
@@ -607,6 +609,8 @@ WMS_TABLES = [
             # El número se arma por empresa (REC-año-secuencia): único por tenant, no entre todas
             {"columns": ["numero", "tenant_id"], "name": "uk_recepciones_numero_tenant", "unique": True},
             {"columns": ["id_proveedor"],        "name": "idx_rec_proveedor"},
+            # Búsqueda y control de repetidos por proveedor + referencia (lo controla la app: puede haber anuladas)
+            {"columns": ["id_proveedor", "referencia_externa"], "name": "idx_rec_referencia"},
             {"columns": ["estado"],              "name": "idx_rec_estado"},
             {"columns": ["id_contenedor"],       "name": "idx_rec_contenedor"},
             {"columns": ["id_ubicacion_recep"],  "name": "idx_rec_ubicrec"},
