@@ -12,14 +12,19 @@ Endpoints:
   GET  /api/v1/pedidos                       pedidos
   GET  /api/v1/omcs                          órdenes de movimiento (OMC)
   POST /api/v1/recepciones                   alta de recepción (+ items)
-  POST /api/v1/recepciones/<numero>/agregar-item
+  POST   /api/v1/recepciones/<numero>/items    agrega/actualiza ítems en lote (todo o nada, ?validar=1)
+  PUT    /api/v1/recepciones/<numero>/items    reemplaza todo el detalle
+  DELETE /api/v1/recepciones/<numero>/items/<contenedor>/<material>
+  POST /api/v1/recepciones/<numero>/agregar-item   un ítem (forma anterior a /items)
   POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock + una OMC por destino)
 
 Recepciones: cada ítem se valida como en la pantalla (material del proveedor,
 lote si tiene trazabilidad, tipo de stock, fecha AAAA-MM-DD). `material_codigo`
 acepta código, código de barras o código del proveedor; `cantidad_esperada` y
 `cantidad_recibida` van por separado (`cantidad` completa las dos). `contenedor`
-es opcional (si falta, va al principal de la recepción). Al cerrar,
+es opcional (si falta, va al principal de la recepción). En /items un renglón se
+identifica por contenedor + material; `modo` reemplazar (default) o sumar. Los
+errores de ítem traen item, campo, codigo y mensaje. Al cerrar,
 `ubicacion_destino_codigo` es el destino común y `destinos: {"<contenedor>": "<codigo ubicación>"}` lo pisa por contenedor.
   POST /api/v1/omcs/<numero>/confirmar       pasa StockEntrando a Disponible
 """
@@ -36,6 +41,7 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.recepciones import (
+    _cantidad,
     _material_del_proveedor,
     _renglon,
     cerrar_en_almacenamiento,
@@ -324,6 +330,23 @@ def recepciones_listar():
         conn.close()
 
 
+def _items_recepcion(cursor, recepcion, tenant_id):
+    """Renglones de la recepción tal como los devuelve la API."""
+    cursor.execute("""
+        SELECT d.id_detalle, d.id_contenedor AS contenedor, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
+               d.cantidad_recibida, d.tipo_stock, d.observaciones,
+               m.codigo AS material_codigo, m.nombre AS material_nombre,
+               mp.codigo_referencia_prov
+        FROM recepciones_detalle d
+        JOIN materiales m ON d.id_material = m.id
+        LEFT JOIN material_proveedor mp
+               ON mp.id_material = m.id AND mp.id_proveedor = %s
+        WHERE d.id_recepcion = %s AND (%s IS NULL OR d.tenant_id = %s)
+        ORDER BY d.id_detalle
+    """, (recepcion['id_proveedor'], recepcion['id_recepcion'], tenant_id, tenant_id))
+    return _filas_json(cursor.fetchall())
+
+
 @api_bp.route('/recepciones/<numero>')
 @_requiere_token
 def recepciones_detalle(numero):
@@ -345,21 +368,9 @@ def recepciones_detalle(numero):
             recepcion = cursor.fetchone()
             if not recepcion:
                 return _error(f'Recepción "{numero}" no encontrada', 404)
-            cursor.execute("""
-                SELECT d.id_detalle, d.id_contenedor AS contenedor, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
-                       d.cantidad_recibida, d.tipo_stock, d.observaciones,
-                       m.codigo AS material_codigo, m.nombre AS material_nombre,
-                       mp.codigo_referencia_prov
-                FROM recepciones_detalle d
-                JOIN materiales m ON d.id_material = m.id
-                LEFT JOIN material_proveedor mp
-                       ON mp.id_material = m.id AND mp.id_proveedor = %s
-                WHERE d.id_recepcion = %s AND (%s IS NULL OR d.tenant_id = %s)
-                ORDER BY d.id_detalle
-            """, (recepcion['id_proveedor'], recepcion['id_recepcion'], tenant_id, tenant_id))
-            items = cursor.fetchall()
+            items = _items_recepcion(cursor, recepcion, tenant_id)
         data = _filas_json([recepcion])[0]
-        data['items'] = _filas_json(items)
+        data['items'] = items
         return jsonify({'ok': True, 'recepcion': data})
     finally:
         conn.close()
@@ -475,8 +486,216 @@ def _renglon_api(item):
     renglon = _renglon(datos)
     if renglon['cantidad_esperada'] <= 0 and renglon['cantidad_recibida'] <= 0:
         raise DatoInvalido('Hay que indicar una cantidad mayor a 0 '
-                           '(cantidad, cantidad_esperada o cantidad_recibida).')
+                           '(cantidad, cantidad_esperada o cantidad_recibida).',
+                           'cantidad_recibida', 'CANTIDAD_INVALIDA')
     return renglon
+
+
+_MODOS_ITEMS = ('reemplazar', 'sumar')
+
+
+def _error_item(i, item, e, compat=False):
+    """Error de un ítem: número, material, campo, código fijo y mensaje."""
+    material = str(item.get('material_codigo') or '').strip() if isinstance(item, dict) else ''
+    error = {
+        'item': i,
+        'material': material or None,
+        'campo': getattr(e, 'campo', None),
+        'codigo': getattr(e, 'codigo', None) or 'DATO_INVALIDO',
+        'mensaje': str(e),
+    }
+    if compat:            # el alta de recepción informaba el texto en `error`
+        error['error'] = str(e)
+    return error
+
+
+def _aplicar_item(cursor, rec, item, modo, tenant_id):
+    """Graba un ítem en la recepción y devuelve cómo quedó el renglón.
+
+    El renglón se identifica por contenedor + material (un material va una sola vez
+    por contenedor). `modo`:
+      - 'nuevo': el renglón no puede existir (alta de recepción, reemplazo completo).
+      - 'reemplazar': si existe, lo actualiza; los datos que el ítem no trae se conservan.
+      - 'sumar': si existe, suma las cantidades (mismo lote y tipo de stock).
+    Lanza DatoInvalido (con campo y código) antes de escribir.
+    """
+    if not isinstance(item, dict):
+        raise DatoInvalido('Cada ítem debe ser un objeto.', None, 'ITEM_INVALIDO')
+    material_cod = str(item.get('material_codigo', '') or '').strip()
+    if not material_cod:
+        raise DatoInvalido('material_codigo es obligatorio.', 'material_codigo', 'MATERIAL_OBLIGATORIO')
+    id_material = _material_de_recepcion(cursor, material_cod, rec['id_proveedor'], tenant_id)
+    if not id_material:
+        raise DatoInvalido(f'Material "{material_cod}" no encontrado.', 'material_codigo', 'MATERIAL_NO_ENCONTRADO')
+    contenedor = contenedor_item(item.get('contenedor'), rec)
+
+    existente = None
+    if modo != 'nuevo':
+        cursor.execute("""
+            SELECT id_detalle, lote, fecha_vencimiento, tipo_stock, cantidad_esperada, cantidad_recibida
+            FROM recepciones_detalle
+            WHERE id_recepcion = %s AND id_material = %s AND id_contenedor = %s
+              AND (%s IS NULL OR tenant_id = %s)
+        """, (rec['id_recepcion'], id_material, contenedor, tenant_id, tenant_id))
+        existente = cursor.fetchone()
+
+    datos = dict(item)
+    if existente:
+        for campo in ('lote', 'tipo_stock', 'fecha_vencimiento'):
+            if datos.get(campo) in (None, ''):
+                datos[campo] = existente[campo]
+        if modo == 'reemplazar' and datos.get('cantidad') in (None, ''):
+            for campo in ('cantidad_esperada', 'cantidad_recibida'):
+                if datos.get(campo) in (None, ''):
+                    datos[campo] = existente[campo]
+    renglon = _renglon_api(datos)
+    material = _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
+    observaciones = str(item.get('observaciones', '') or '').strip() or None
+
+    if existente:
+        if modo == 'sumar':
+            if (renglon['lote'], renglon['tipo_stock']) != (existente['lote'], existente['tipo_stock']):
+                raise DatoInvalido(
+                    f'El material "{material["codigo"]}" ya está cargado en el contenedor {contenedor} con lote '
+                    f'{existente["lote"]} ({existente["tipo_stock"]}): para sumar tiene que ser el mismo lote y '
+                    'tipo de stock. Otro lote va en otro contenedor.', 'lote', 'LOTE_DISTINTO')
+            for campo, rotulo in (('cantidad_esperada', 'Cantidad esperada'),
+                                  ('cantidad_recibida', 'Cantidad recibida')):
+                renglon[campo] = _cantidad(float(existente[campo]) + renglon[campo], rotulo, campo)
+        cursor.execute("""
+            UPDATE recepciones_detalle
+            SET cantidad_esperada = %s, cantidad_recibida = %s, lote = %s, fecha_vencimiento = %s,
+                tipo_stock = %s, observaciones = COALESCE(%s, observaciones)
+            WHERE id_detalle = %s AND (%s IS NULL OR tenant_id = %s)
+        """, (renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['lote'],
+              renglon['fecha_vencimiento'], renglon['tipo_stock'], observaciones,
+              existente['id_detalle'], tenant_id, tenant_id))
+        id_detalle, accion = existente['id_detalle'], 'actualizado'
+    else:
+        validar_contenedor_item(cursor, contenedor, rec['id_recepcion'], tenant_id)
+        material_unico_en_contenedor(cursor, rec['id_recepcion'], id_material, contenedor)
+        id_detalle = execute_insert(cursor, """
+            INSERT INTO recepciones_detalle
+                (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
+                 cantidad_esperada, cantidad_recibida, tipo_stock, observaciones, tenant_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """, (rec['id_recepcion'], id_material, contenedor, renglon['lote'], renglon['fecha_vencimiento'],
+              renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['tipo_stock'],
+              observaciones, tenant_id))
+        accion = 'creado'
+    return {'id_detalle': id_detalle, 'accion': accion, 'contenedor': contenedor,
+            'material_codigo': material['codigo'], 'lote': renglon['lote'],
+            'fecha_vencimiento': renglon['fecha_vencimiento'], 'tipo_stock': renglon['tipo_stock'],
+            'cantidad_esperada': renglon['cantidad_esperada'],
+            'cantidad_recibida': renglon['cantidad_recibida']}
+
+
+def _recepcion_abierta(cursor, numero, tenant_id):
+    """(recepción, None) si existe y está Abierta; si no, (None, respuesta de error)."""
+    cursor.execute(
+        "SELECT id_recepcion, numero, estado, id_proveedor, id_contenedor FROM recepciones_cabecera "
+        "WHERE numero = %s AND (%s IS NULL OR tenant_id = %s)",
+        (numero, tenant_id, tenant_id))
+    rec = cursor.fetchone()
+    if not rec:
+        return None, _error(f'Recepción "{numero}" no encontrada', 404)
+    if rec['estado'].upper() != 'ABIERTA':
+        return None, _error('La recepción no está en estado Abierta', 409)
+    return rec, None
+
+
+def _cargar_items(numero, reemplazar_todo):
+    """Carga en lote de ítems: todo o nada; con ?validar=1 solo verifica."""
+    d = request.get_json(silent=True)
+    if isinstance(d, list):
+        d = {'items': d}
+    if not isinstance(d, dict):
+        return _error('El cuerpo debe ser un objeto JSON con "items" (o directamente la lista de ítems)')
+    items = d.get('items')
+    if not isinstance(items, list):
+        return _error('items debe ser una lista')
+    if not items and not reemplazar_todo:
+        return _error('items no puede estar vacía')
+    modo = str(d.get('modo') or 'reemplazar').strip().lower()
+    if modo not in _MODOS_ITEMS:
+        return _error(f'modo debe ser uno de: {", ".join(_MODOS_ITEMS)}')
+    if reemplazar_todo:
+        modo = 'nuevo'        # se borran los renglones: contenedor + material repetido en el envío es un error
+    validar = _bool_param('validar', False)
+
+    tenant_id = g.tenant_id
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            rec, error = _recepcion_abierta(cursor, numero, tenant_id)
+            if error:
+                return error
+            if reemplazar_todo:
+                cursor.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s "
+                               "AND (%s IS NULL OR tenant_id = %s)", (rec['id_recepcion'], tenant_id, tenant_id))
+            resultados, errores = [], []
+            for i, item in enumerate(items, 1):
+                try:
+                    resultados.append({'item': i, **_aplicar_item(cursor, rec, item, modo, tenant_id)})
+                except DatoInvalido as e:
+                    errores.append(_error_item(i, item, e))
+            if errores:
+                conn.rollback()
+                return jsonify({'ok': False, 'errores': errores,
+                                'error': f'{len(errores)} de {len(items)} ítems con errores: no se grabó ninguno.'}), 422
+            if validar:
+                conn.rollback()
+                return jsonify({'ok': True, 'numero': numero, 'grabado': False, 'items': resultados})
+            renglones = _items_recepcion(cursor, rec, tenant_id)
+            conn.commit()
+        return jsonify({'ok': True, 'numero': numero, 'grabado': True, 'items': resultados,
+                        'renglones': renglones})
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@api_bp.route('/recepciones/<numero>/items', methods=['POST'])
+@_requiere_token
+def recepciones_items_cargar(numero):
+    """Agrega o actualiza ítems (por contenedor + material) sin tocar el resto."""
+    return _cargar_items(numero, reemplazar_todo=False)
+
+
+@api_bp.route('/recepciones/<numero>/items', methods=['PUT'])
+@_requiere_token
+def recepciones_items_reemplazar(numero):
+    """Reemplaza todos los renglones de la recepción por los ítems enviados."""
+    return _cargar_items(numero, reemplazar_todo=True)
+
+
+@api_bp.route('/recepciones/<numero>/items/<contenedor>/<path:material>', methods=['DELETE'])
+@_requiere_token
+def recepciones_items_borrar(numero, contenedor, material):
+    """Borra el renglón de un material (código, barras o código del proveedor) en un contenedor."""
+    tenant_id = g.tenant_id
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            rec, error = _recepcion_abierta(cursor, numero, tenant_id)
+            if error:
+                return error
+            id_material = _material_de_recepcion(cursor, material, rec['id_proveedor'], tenant_id)
+            cursor.execute("""
+                DELETE FROM recepciones_detalle
+                WHERE id_recepcion = %s AND id_material = %s AND id_contenedor = %s
+                  AND (%s IS NULL OR tenant_id = %s)
+            """, (rec['id_recepcion'], id_material or 0, contenedor_item(contenedor), tenant_id, tenant_id))
+            if not cursor.rowcount:
+                conn.rollback()
+                return _error(f'No hay un renglón del material "{material}" en el contenedor {contenedor}', 404)
+            renglones = _items_recepcion(cursor, rec, tenant_id)
+            conn.commit()
+        return jsonify({'ok': True, 'numero': numero, 'renglones': renglones})
+    finally:
+        conn.close()
 
 
 @api_bp.route('/recepciones', methods=['POST'])
@@ -540,45 +759,21 @@ def recepciones_crear():
                 (contenedor, id_recepcion, tenant_id, tenant_id)
             )
 
+            rec = {'id_recepcion': id_recepcion, 'id_proveedor': prov['id'], 'id_contenedor': contenedor}
             errores, insertados = [], 0
             for i, item in enumerate(items, 1):
-                if not isinstance(item, dict):
-                    errores.append({'item': i, 'error': 'cada ítem debe ser un objeto'})
-                    continue
-                material_cod = str(item.get('material_codigo', '') or '').strip()
-                if not material_cod:
-                    errores.append({'item': i, 'error': 'material_codigo es obligatorio'})
-                    continue
-                id_material = _material_de_recepcion(cursor, material_cod, prov['id'], tenant_id)
-                if not id_material:
-                    errores.append({'item': i, 'material': material_cod,
-                                    'error': 'material no encontrado'})
-                    continue
-                cont_item = contenedor_item(item.get('contenedor'), {'id_contenedor': contenedor})
                 try:
-                    renglon = _renglon_api(item)
-                    _material_del_proveedor(cursor, id_material, prov['id'], tenant_id, renglon['lote'])
-                    validar_contenedor_item(cursor, cont_item, id_recepcion, tenant_id)
-                    material_unico_en_contenedor(cursor, id_recepcion, id_material, cont_item)
+                    _aplicar_item(cursor, rec, item, 'nuevo', tenant_id)
                 except DatoInvalido as e:
-                    errores.append({'item': i, 'material': material_cod, 'error': str(e)})
+                    errores.append(_error_item(i, item, e, compat=True))
                     continue
-                cursor.execute("""
-                    INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
-                         cantidad_esperada, cantidad_recibida, tipo_stock, observaciones, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (
-                    id_recepcion, id_material, cont_item, renglon['lote'], renglon['fecha_vencimiento'],
-                    renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['tipo_stock'],
-                    str(item.get('observaciones', '') or '').strip() or None, tenant_id
-                ))
                 insertados += 1
 
             if insertados == 0:
                 conn.rollback()
-                return _error('Ningún ítem válido para crear la recepción: ' +
-                              json.dumps(errores, ensure_ascii=False))
+                return jsonify({'ok': False, 'errores': errores,
+                                'error': 'Ningún ítem válido para crear la recepción: ' +
+                                         json.dumps([e['mensaje'] for e in errores], ensure_ascii=False)}), 400
 
             conn.commit()
         return jsonify({'ok': True, 'id_recepcion': id_recepcion, 'numero': numero,

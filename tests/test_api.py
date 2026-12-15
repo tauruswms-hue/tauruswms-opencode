@@ -369,6 +369,99 @@ def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api
 
 
 @requires_db
+def test_api_items_en_lote(client, tenant_api, datos_api):
+    """POST/PUT/DELETE /items: upsert por contenedor + material, todo o nada, validación en seco."""
+    headers = _auth(tenant_api['token'])
+    suf = datos_api['sufijo']
+    mat, ref = 'TEST-API-MAT-' + suf, 'REF-API-' + suf
+    resp = client.post('/api/v1/recepciones', headers=headers, json={
+        'proveedor_codigo': 'TEST-API-PROV-' + suf,
+        'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
+        'items': [{'material_codigo': mat, 'lote': 'L1', 'cantidad': 10}],
+    })
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    id_recepcion, numero, principal = (resp.get_json()[k] for k in ('id_recepcion', 'numero', 'contenedor'))
+    url = f'/api/v1/recepciones/{numero}/items'
+
+    def renglones():
+        items = client.get(f'/api/v1/recepciones/{numero}', headers=headers).get_json()['recepcion']['items']
+        return sorted((i['contenedor'], i['lote'], i['cantidad_esperada'], i['cantidad_recibida']) for i in items)
+
+    try:
+        # Reemplazar (por defecto): solo cambia lo que se manda; lote y esperada se conservan
+        resp = client.post(url, headers=headers, json=[{'material_codigo': datos_api['barcode'],
+                                                        'cantidad_recibida': 8}])
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        data = resp.get_json()
+        assert data['grabado'] is True and data['items'][0]['accion'] == 'actualizado'
+        assert renglones() == [(principal, 'L1', 10, 8)]
+
+        # Sumar: el mismo renglón acumula
+        resp = client.post(url, headers=headers, json={'modo': 'sumar',
+                                                       'items': [{'material_codigo': ref, 'cantidad': 5}]})
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert renglones() == [(principal, 'L1', 15, 13)]
+        assert len(resp.get_json()['renglones']) == 1
+
+        # Sumar con otro lote no se puede
+        resp = client.post(url, headers=headers, json={'modo': 'sumar', 'items': [
+            {'material_codigo': mat, 'lote': 'OTRO', 'cantidad': 1}]})
+        assert resp.status_code == 422
+        assert resp.get_json()['errores'][0]['codigo'] == 'LOTE_DISTINTO'
+
+        # Todo o nada: un ítem inválido deja todo como estaba, con el error estructurado
+        resp = client.post(url, headers=headers, json={'items': [
+            {'material_codigo': mat, 'lote': 'L2', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]},
+            {'material_codigo': mat, 'lote': 'L3', 'cantidad': 3, 'contenedor': 'TG' + suf[:8],
+             'fecha_vencimiento': '31/12/2027'},
+            {'material_codigo': 'NO-EXISTE-' + suf, 'cantidad': 1},
+        ]})
+        assert resp.status_code == 422
+        errores = resp.get_json()['errores']
+        assert [(e['item'], e['campo'], e['codigo']) for e in errores] == [
+            (2, 'fecha_vencimiento', 'FECHA_INVALIDA'), (3, 'material_codigo', 'MATERIAL_NO_ENCONTRADO')]
+        assert renglones() == [(principal, 'L1', 15, 13)]
+
+        # Validación en seco: responde como si grabara, pero no graba
+        resp = client.post(url + '?validar=1', headers=headers, json=[
+            {'material_codigo': mat, 'lote': 'L2', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]}])
+        assert resp.status_code == 200
+        assert resp.get_json()['grabado'] is False and resp.get_json()['items'][0]['accion'] == 'creado'
+        assert renglones() == [(principal, 'L1', 15, 13)]
+
+        assert client.post(url, headers=headers, json={'modo': 'pisar', 'items': [{}]}).status_code == 400
+        resp = client.post(url, headers=headers, json=[{'material_codigo': mat, 'cantidad': 0,
+                                                         'contenedor': 'TJ' + suf[:8]}])
+        assert resp.status_code == 422 and resp.get_json()['errores'][0]['codigo'] == 'CANTIDAD_INVALIDA'
+
+        # PUT reemplaza el detalle completo; un contenedor + material repetido es un error
+        resp = client.put(url, headers=headers, json=[
+            {'material_codigo': mat, 'lote': 'L4', 'cantidad': 7},
+            {'material_codigo': ref, 'lote': 'L5', 'cantidad': 2, 'contenedor': 'TH' + suf[:8]}])
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert renglones() == [(principal, 'L4', 7, 7), ('TH' + suf[:8].upper(), 'L5', 2, 2)]
+        resp = client.put(url, headers=headers, json=[
+            {'material_codigo': mat, 'lote': 'L6', 'cantidad': 1},
+            {'material_codigo': ref, 'lote': 'L7', 'cantidad': 1}])
+        assert resp.status_code == 422
+        assert resp.get_json()['errores'][0]['codigo'] == 'MATERIAL_REPETIDO_EN_CONTENEDOR'
+        assert len(renglones()) == 2
+
+        # DELETE por contenedor + material
+        resp = client.delete(f'{url}/TH{suf[:8]}/{ref}', headers=headers)
+        assert resp.status_code == 200
+        assert [r['contenedor'] for r in resp.get_json()['renglones']] == [principal]
+        assert client.delete(f'{url}/TH{suf[:8]}/{ref}', headers=headers).status_code == 404
+    finally:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s", (id_recepcion,))
+        cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s", (id_recepcion,))
+        conn.commit()
+        conn.close()
+
+
+@requires_db
 def test_api_validaciones(client, tenant_api, datos_api):
     headers = _auth(tenant_api['token'])
     suf = datos_api['sufijo']

@@ -133,7 +133,7 @@ def validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id):
     pasaría a Disponible stock que no es de esta recepción.
     """
     if not contenedor:
-        raise DatoInvalido('Debe indicar el contenedor del renglón.')
+        raise DatoInvalido('Debe indicar el contenedor del renglón.', 'contenedor', 'CONTENEDOR_OBLIGATORIO')
     cursor.execute("""
         SELECT numero FROM recepciones_cabecera r
         WHERE r.id_recepcion <> %s AND (%s IS NULL OR r.tenant_id = %s)
@@ -143,7 +143,8 @@ def validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id):
     """, (id_recepcion, tenant_id, tenant_id, contenedor, contenedor))
     otra = cursor.fetchone()
     if otra:
-        raise DatoInvalido(f'El contenedor {contenedor} ya se usa en la recepción {otra["numero"]}.')
+        raise DatoInvalido(f'El contenedor {contenedor} ya se usa en la recepción {otra["numero"]}.',
+                           'contenedor', 'CONTENEDOR_DE_OTRA_RECEPCION')
     cursor.execute("""
         SELECT u.codigo FROM stockcontable sc
         JOIN ubicaciones u ON u.id = sc.Ubicacion
@@ -153,7 +154,8 @@ def validar_contenedor_item(cursor, contenedor, id_recepcion, tenant_id):
     """, (contenedor, tenant_id, tenant_id))
     con_stock = cursor.fetchone()
     if con_stock:
-        raise DatoInvalido(f'El contenedor {contenedor} ya tiene stock en la ubicación {con_stock["codigo"]}.')
+        raise DatoInvalido(f'El contenedor {contenedor} ya tiene stock en la ubicación {con_stock["codigo"]}.',
+                           'contenedor', 'CONTENEDOR_CON_STOCK')
 
 
 def material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor, id_detalle=0):
@@ -170,7 +172,7 @@ def material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor, 
     repetido = cursor.fetchone()
     if repetido:
         raise DatoInvalido(f'El material "{repetido["codigo"]}" ya está cargado en el contenedor {contenedor}. '
-                           'Para recibirlo de nuevo, elegí otro contenedor.')
+                           'Para recibirlo de nuevo, elegí otro contenedor.', 'contenedor', 'MATERIAL_REPETIDO_EN_CONTENEDOR')
 
 
 def contenedores_items(items, recepcion):
@@ -346,18 +348,18 @@ def cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id
     return omcs
 
 
-def _cantidad(valor, rotulo):
+def _cantidad(valor, rotulo, campo=None):
     """Cantidad de un renglón (vacío = 0): un número, no negativo y que entre en la columna."""
     try:
         n = float(str(valor if valor is not None else '').strip().replace(',', '.') or 0)
     except ValueError:
         n = math.nan
     if not math.isfinite(n):
-        raise DatoInvalido(f'{rotulo}: "{valor}" no es un número válido.')
+        raise DatoInvalido(f'{rotulo}: "{valor}" no es un número válido.', campo, 'CANTIDAD_INVALIDA')
     if n < 0:
-        raise DatoInvalido(f'{rotulo}: no puede ser negativa.')
+        raise DatoInvalido(f'{rotulo}: no puede ser negativa.', campo, 'CANTIDAD_INVALIDA')
     if n > CANTIDAD_MAX:
-        raise DatoInvalido(f'{rotulo}: el valor es demasiado grande.')
+        raise DatoInvalido(f'{rotulo}: el valor es demasiado grande.', campo, 'CANTIDAD_INVALIDA')
     return n
 
 
@@ -365,22 +367,24 @@ def _renglon(datos, cantidad_recibida='cantidad_recibida'):
     """Lote, vencimiento, cantidades y tipo de stock de un renglón, verificados."""
     lote = str(datos.get('lote') or '').strip() or LOTE_UNICO
     if len(lote) > LOTE_MAX:
-        raise DatoInvalido(f'Lote: admite hasta {LOTE_MAX} caracteres.')
+        raise DatoInvalido(f'Lote: admite hasta {LOTE_MAX} caracteres.', 'lote', 'LOTE_INVALIDO')
     vencimiento = str(datos.get('fecha_vencimiento') or '').strip()[:10] or None
     if vencimiento:
         try:
             datetime.strptime(vencimiento, '%Y-%m-%d')
         except ValueError:
             raise DatoInvalido(f'Fecha de vencimiento: "{datos.get("fecha_vencimiento")}" no es una fecha válida '
-                               '(formato AAAA-MM-DD).') from None
+                               '(formato AAAA-MM-DD).', 'fecha_vencimiento', 'FECHA_INVALIDA') from None
     tipo_stock = str(datos.get('tipo_stock') or '').strip() or TIPOS_STOCK[0]
     if tipo_stock not in TIPOS_STOCK:
-        raise DatoInvalido(f'Tipo de stock: "{tipo_stock}" no es válido. Usar: {", ".join(TIPOS_STOCK)}.')
+        raise DatoInvalido(f'Tipo de stock: "{tipo_stock}" no es válido. Usar: {", ".join(TIPOS_STOCK)}.',
+                           'tipo_stock', 'TIPO_STOCK_INVALIDO')
     return {
         'lote': lote,
         'fecha_vencimiento': vencimiento,
-        'cantidad_esperada': _cantidad(datos.get('cantidad_esperada'), 'Cantidad esperada'),
-        'cantidad_recibida': _cantidad(datos.get(cantidad_recibida), 'Cantidad recibida') if cantidad_recibida else 0.0,
+        'cantidad_esperada': _cantidad(datos.get('cantidad_esperada'), 'Cantidad esperada', 'cantidad_esperada'),
+        'cantidad_recibida': (_cantidad(datos.get(cantidad_recibida), 'Cantidad recibida', cantidad_recibida)
+                              if cantidad_recibida else 0.0),
         'tipo_stock': tipo_stock,
     }
 
@@ -397,15 +401,17 @@ def _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, lote):
                    (id_proveedor, id_material, tenant_id, tenant_id))
     material = cursor.fetchone()
     if not material:
-        raise DatoInvalido('El material elegido no existe.')
+        raise DatoInvalido('El material elegido no existe.', 'material_codigo', 'MATERIAL_NO_ENCONTRADO')
     if not material['activo']:
-        raise DatoInvalido(f'El material "{material["codigo"]}" está inactivo.')
+        raise DatoInvalido(f'El material "{material["codigo"]}" está inactivo.', 'material_codigo', 'MATERIAL_INACTIVO')
     if not material['asignado']:
-        raise DatoInvalido(f'El material "{material["codigo"]}" no está asignado al proveedor de la recepción.')
+        raise DatoInvalido(f'El material "{material["codigo"]}" no está asignado al proveedor de la recepción.',
+                           'material_codigo', 'MATERIAL_NO_ASIGNADO')
     trazabilidad = (material['trazabilidad'] or 'ninguna').lower()
     if trazabilidad in ('lote', 'serie') and lote.upper() == LOTE_UNICO:
         raise DatoInvalido(f'El material "{material["codigo"]}" lleva trazabilidad por {trazabilidad}: '
-                           f'hay que indicar {"el lote" if trazabilidad == "lote" else "la serie"}.')
+                           f'hay que indicar {"el lote" if trazabilidad == "lote" else "la serie"}.',
+                           'lote', 'LOTE_OBLIGATORIO')
     return material
 
 

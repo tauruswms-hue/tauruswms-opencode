@@ -99,8 +99,15 @@ def _parse_xlsx(file, hoja=None):
 class DatoInvalido(ValueError):
     """Dato de un formulario o de una fila importada que no se puede guardar.
 
-    El mensaje está pensado para mostrarse tal cual al usuario.
+    El mensaje está pensado para mostrarse tal cual al usuario. `campo` (el dato
+    que falló) y `codigo` (identificador fijo del error) son opcionales: los usa la
+    API para que un sistema externo pueda interpretar el error sin leer el texto.
     """
+
+    def __init__(self, mensaje='', campo=None, codigo=None):
+        super().__init__(mensaje)
+        self.campo = campo
+        self.codigo = codigo
 
 
 # ── Helpers de valor ─────────────────────────────────────────────────────────
