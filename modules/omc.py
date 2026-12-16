@@ -16,6 +16,7 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.estados import tomar_estado
 from modules.sql_dialect import (
     cast_as_int,
     concat,
@@ -498,6 +499,12 @@ def confirmar(id_omc):
 
             ahora    = datetime.now()
             usuario  = session.get('nombre', 'sistema')
+            # Tomar la OMC antes de mover stock: si otro la confirmó o anuló a la vez, no se mueve dos veces
+            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Confirmada', tenant_id,
+                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+                conn.rollback()
+                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                return redirect(url_for('omc.ver', id_omc=id_omc))
             contenedores = _get_contenedores_omc(cursor, id_omc, tenant_id)
 
             # Capturar materiales para Cantidad_preparada ANTES de mover el stock
@@ -570,13 +577,6 @@ def confirmar(id_omc):
                         id_material=rec['Material'], id_contenedor=cont_dest,
                         lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=rec['cantidad'],
                         detalle=f"Stock pasó a Disponible en destino (OMC {omc['numero']})")
-
-            # Actualizar estado OMC
-            cursor.execute("""
-                UPDATE omc
-                SET estado = 'Confirmada', fecha_confirmacion = %s, usuario_confirmacion = %s
-                WHERE id_omc = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_omc, tenant_id, tenant_id))
 
             # Si vino de una recepción
             if omc['id_recepcion']:
@@ -741,6 +741,11 @@ def anular(id_omc):
 
             ahora        = datetime.now()
             usuario      = session.get('nombre', 'sistema')
+            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Anulada', tenant_id,
+                                fecha_anulacion=ahora, usuario_anulacion=usuario):
+                conn.rollback()
+                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                return redirect(url_for('omc.ver', id_omc=id_omc))
             contenedores = _get_contenedores_omc(cursor, id_omc, tenant_id)
 
             for cont in contenedores:
@@ -815,12 +820,6 @@ def anular(id_omc):
                                       WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
                                         AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
                 """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
-
-            cursor.execute("""
-                UPDATE omc
-                SET estado = 'Anulada', fecha_anulacion = %s, usuario_anulacion = %s
-                WHERE id_omc = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_omc, tenant_id, tenant_id))
 
             # Si vino de un pedido (antes se anulaba el pedido entero, aunque tuviera otras OMC):
             #   - sin otras OMC en curso ni confirmadas, vuelve a Pendiente;

@@ -16,9 +16,9 @@ IMPORTANTE
     contrasenas viajan sin cifrar dentro de la LAN: aceptable para pruebas, no
     para produccion.
 
-  - NO arrancar con "python app.py" ni "python admin.py". Ese modo levanta el
-    depurador de Flask abierto a la red y cualquiera en la LAN podria ejecutar
-    codigo en el servidor. Se usa waitress (paso 7).
+  - NO arrancar con "python app.py" ni "python admin.py". Ese modo usa el
+    servidor de desarrollo de Flask, que no esta hecho para atender usuarios.
+    Se usa waitress (paso 7).
 
   - NO ejecutar scripts\crear_tablas.py ni scripts\crear_datos_ejemplo.py:
     son de desarrollo.
@@ -56,9 +56,9 @@ Todos los comandos se ejecutan en PowerShell abierto como Administrador.
          git clone https://github.com/tauruswms-hue/tauruswms-opencode.git C:\taurus\app
          cd C:\taurus\app
          python -m venv .venv
-         .venv\Scripts\pip install -r requirements.txt waitress
+         .venv\Scripts\pip install -r requirements.txt
 
-  "waitress" no esta en requirements.txt, por eso se agrega en el comando.
+  requirements.txt ya incluye "waitress", el servidor de las aplicaciones.
 
 
 --------------------------------------------------------------------------------

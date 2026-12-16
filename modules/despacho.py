@@ -14,6 +14,7 @@ from flask import (
 from modules.auditoria import registrar_movimiento
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.estados import tomar_estado
 
 despacho_bp = Blueprint('despacho', __name__)
 
@@ -49,8 +50,14 @@ def _despachar(conn, cursor, pedido, tenant_id, usuario, ahora):
     """Despacha un pedido Preparado: saca del muelle el stock de sus contenedores y lo marca Despachado.
 
     La mercadería deja el depósito: cada fila de stock que sale queda en el historial
-    como DESPACHO (cantidad negativa). Devuelve los avisos de lo que no se pudo sacar.
+    como DESPACHO (cantidad negativa). Devuelve los avisos de lo que no se pudo sacar, o
+    None si el pedido ya no estaba Preparado (otro usuario lo despachó a la vez): en ese
+    caso no se tocó nada.
     """
+    # El estado se toma antes de sacar el stock, así un doble despacho no lo descuenta dos veces
+    if not tomar_estado(cursor, 'pedidos_cabecera', 'id_pedido', pedido['id_pedido'], 'Preparado',
+                        'Despachado', tenant_id, fecha_despacho=ahora, usuario_despacho=usuario):
+        return None
     avisos = []
     for contenedor, id_ubicacion, ubicacion in _contenedores_del_pedido(cursor, pedido['id_pedido']):
         cursor.execute("""
@@ -77,11 +84,6 @@ def _despachar(conn, cursor, pedido, tenant_id, usuario, ahora):
                     id_ubicacion=id_ubicacion, id_material=f['Material'], id_contenedor=contenedor,
                     lote=f['Lote'], tipo_stock=f['TipoStock'], cantidad=-f['StockTotal'],
                     detalle=f"Salida por despacho del pedido {pedido['nro_pedido']}")
-
-    cursor.execute(
-        "UPDATE pedidos_cabecera SET estado = 'Despachado', fecha_despacho = %s, usuario_despacho = %s WHERE id_pedido = %s",
-        (ahora, usuario, pedido['id_pedido'])
-    )
     return avisos
 
 
@@ -132,6 +134,10 @@ def despachar(id_pedido):
                 return redirect(url_for('despacho.listar'))
 
             avisos = _despachar(conn, cursor, p, tenant_id, session.get('nombre', 'sistema'), datetime.now())
+            if avisos is None:
+                conn.rollback()
+                flash(f"El pedido {p['nro_pedido']} ya fue despachado por otro usuario.", "warning")
+                return redirect(url_for('despacho.listar'))
             conn.commit()
             flash(f"Pedido {p['nro_pedido']} despachado.", "success")
             if avisos:
@@ -162,7 +168,11 @@ def despachar_masivo():
                 if not p or p['estado'] != 'Preparado':
                     omitidos += 1
                     continue
-                avisos += [f"{p['nro_pedido']}: {a}" for a in _despachar(conn, cursor, p, tenant_id, usuario, ahora)]
+                avisos_pedido = _despachar(conn, cursor, p, tenant_id, usuario, ahora)
+                if avisos_pedido is None:
+                    omitidos += 1
+                    continue
+                avisos += [f"{p['nro_pedido']}: {a}" for a in avisos_pedido]
                 despachados += 1
             conn.commit()
             mensaje = f"{despachados} pedido(s) despachado(s)."

@@ -12,6 +12,7 @@ from modules.bootstrap import (
     check_default_secrets,
     harden_session_config,
     no_store_login_responses,
+    opciones_servidor_desarrollo,
     passwords_bd,
     register_error_handlers,
 )
@@ -107,4 +108,4 @@ if __name__ == '__main__':
     logger.info("CAMBIE LA CONTRASEÑA TRAS EL PRIMER INGRESO")
     logger.info("=" * 50)
 
-    app.run(debug=True, host='0.0.0.0', port=5001)
+    app.run(**opciones_servidor_desarrollo(APP_ENV, 5001))

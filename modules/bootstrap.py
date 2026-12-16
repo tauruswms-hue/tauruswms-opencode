@@ -5,6 +5,7 @@ sesión y handlers de error 404/403/500.
 """
 
 import datetime
+import os
 
 # Secretos/passwords de desarrollo cuyo uso en production debe bloquearse.
 DEFAULT_SECRETS = (
@@ -44,6 +45,21 @@ def passwords_bd(app_env, logger):
             raise RuntimeError(str(e)) from None
         logger.error('[CONEXIONES] %s', e)
         return []
+
+
+def opciones_servidor_desarrollo(app_env, puerto):
+    """Opciones de app.run() para arrancar con `python app.py` / `python admin.py`.
+
+    El servidor de Flask es solo para desarrollo: en servidores se usa waitress.
+    El modo debug (recarga y depurador interactivo, que permite ejecutar código)
+    queda apagado salvo que se pida con TAURUS_DEBUG=1, nunca en production, y
+    cuando está prendido escucha solo en 127.0.0.1 para no exponer el
+    depurador a la red. Sin debug escucha en TAURUS_HOST (default 0.0.0.0).
+    """
+    debug = (os.getenv('TAURUS_DEBUG', '').strip().lower() in ('1', 'true', 'si', 'yes')
+             and app_env != 'production')
+    host = '127.0.0.1' if debug else (os.getenv('TAURUS_HOST', '').strip() or '0.0.0.0')
+    return {'host': host, 'port': puerto, 'debug': debug}
 
 
 def harden_session_config(app, app_env):

@@ -29,8 +29,8 @@ claude<!doctype html>
 
         <div class="aviso peligro">
             <p><strong>No arrancar con <code>python app.py</code> ni <code>python admin.py</code>.</strong> Ese
-            modo levanta el depurador de Flask abierto a la red y cualquiera en la LAN podría ejecutar código en
-            el servidor. Las aplicaciones se sirven con waitress (pasos 7 y 8). Tampoco ejecutar
+            modo usa el servidor de desarrollo de Flask, que no está hecho para atender usuarios. Las
+            aplicaciones se sirven con waitress (pasos 7 y 8). Tampoco ejecutar
             <code>scripts/crear_tablas.py</code> ni <code>scripts/crear_datos_ejemplo.py</code>: son de
             desarrollo.</p>
         </div>
@@ -54,8 +54,9 @@ mkdir C:\taurus\logs</code></pre>
         <pre><code>git clone https://github.com/tauruswms-hue/tauruswms-opencode.git C:\taurus\app
 cd C:\taurus\app
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt waitress</code></pre>
-        <p><code>waitress</code> no está en <code>requirements.txt</code>, por eso se agrega en el comando.</p>
+.venv\Scripts\pip install -r requirements.txt</code></pre>
+        <p><code>requirements.txt</code> ya incluye <code>waitress</code>, el servidor con el que se sirven las
+            aplicaciones.</p>
 
         <h2>3. Crear las bases de datos</h2>
         <p>Los tres scripts crean cada base con sus tablas y datos iniciales. Desde <code>C:\taurus\app</code>, en

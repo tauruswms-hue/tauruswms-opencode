@@ -42,6 +42,7 @@ from flask import Blueprint, g, jsonify, request
 from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.estados import EstadoCambiado, tomar_estado
 from modules.recepciones import (
     _cantidad,
     _material_del_proveedor,
@@ -943,6 +944,9 @@ def recepciones_cerrar(numero):
             conn.commit()
         return jsonify({'ok': True, 'numero': numero, 'numero_omc': omcs[0]['numero'],
                         'id_omc': omcs[0]['id_omc'], 'omcs': omcs, 'items': len(items)})
+    except EstadoCambiado as e:
+        conn.rollback()
+        return _error(str(e), 409)
     finally:
         conn.close()
 
@@ -967,6 +971,11 @@ def omcs_confirmar(numero):
 
             ahora = datetime.datetime.now()
             usuario = 'API'
+            # Tomar la OMC antes de mover stock: un reintento o una confirmación simultánea no la repite
+            if not tomar_estado(cursor, 'omc', 'id_omc', omc['id_omc'], 'Pendiente', 'Confirmada', tenant_id,
+                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+                conn.rollback()
+                return _error(f'OMC "{numero}" ya fue procesada', 409)
             # Una OMC de recepción puede llevar varios contenedores (uno por renglón elegido)
             cursor.execute("""
                 SELECT id_contenedor, id_contenedor_destino, id_ubicacion_origen
@@ -1016,11 +1025,6 @@ def omcs_confirmar(numero):
                         tipo_stock=mov['TipoStock'], cantidad=mov['cantidad'],
                         detalle=f"Stock pasó a Disponible (OMC {numero})")
 
-            cursor.execute("""
-                UPDATE omc SET estado = 'Confirmada',
-                    fecha_confirmacion = %s, usuario_confirmacion = %s
-                WHERE id_omc = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, omc['id_omc'], tenant_id, tenant_id))
             cursor.execute("""
                 UPDATE recepciones_cabecera SET estado = 'Confirmada'
                 WHERE id_recepcion = %s AND estado = 'Cerrada'

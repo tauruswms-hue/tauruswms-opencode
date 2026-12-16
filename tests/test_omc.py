@@ -219,6 +219,43 @@ def test_anular_devuelve_el_stock_al_origen(logged_client, wms, datos):
     assert _flashes(logged_client) == ['La OMC no existe o no está en estado Pendiente.']
 
 
+# --- Concurrencia ---
+
+@requires_db
+@pytest.mark.parametrize('accion', ['confirmar', 'anular'])
+def test_si_otro_la_procesa_a_la_vez_el_stock_no_se_mueve_dos_veces(logged_client, wms, datos, usuario_wms,
+                                                                     monkeypatch, accion):
+    """Otro usuario confirma la OMC entre el control de 'Pendiente' y el cambio de estado.
+
+    Es lo que pasa con un doble clic o con la web y el móvil a la vez: los dos leen la OMC
+    Pendiente. El segundo no tiene que mover el stock otra vez.
+    """
+    import modules.omc as omc_mod
+    from modules.db_config import get_db_connection
+    cont = _poner(wms, datos, 'A', 10)
+    id_omc, _ = _crear(logged_client, cont, datos['A'], datos['B'])
+    tomar_real = omc_mod.tomar_estado
+
+    def otro_usuario_primero(*args, **kwargs):
+        otro = get_db_connection()
+        try:
+            otro.cursor().execute("UPDATE omc SET estado = 'Confirmada' WHERE id_omc = %s", (id_omc,))
+            otro.commit()
+        finally:
+            otro.close()
+        return tomar_real(*args, **kwargs)
+
+    monkeypatch.setattr(omc_mod, 'tomar_estado', otro_usuario_primero)
+    if accion == 'confirmar':
+        mensajes = _confirmar(logged_client, id_omc, usuario_wms)
+    else:
+        logged_client.post(f'/omc/anular/{id_omc}')
+        mensajes = _flashes(logged_client)
+    assert mensajes == ['La OMC ya fue procesada por otro usuario.']
+    # el stock queda como lo dejó el alta: ni se confirmó ni se devolvió una segunda vez
+    assert _stock(wms, datos) == {('A', cont): (0, 0, 0, 10), ('B', cont): (0, 0, 10, 0)}
+
+
 # --- OMC de un pedido ---
 
 def _pedido(conn, datos, renglones):

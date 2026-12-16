@@ -57,6 +57,10 @@ python app.py     # WMS  — http://localhost:5000
 python admin.py   # Admin — http://localhost:5001/admin
 ```
 
+Es el servidor de desarrollo de Flask, sin debug. `TAURUS_DEBUG=1` activa recarga y
+depurador (solo en `localhost`, nunca con `APP_ENV=production`). En servidores se usa
+waitress: `waitress-serve --listen=0.0.0.0:5000 app:app` (y `admin:app` en el 5001).
+
 No hay usuarios ni tenants por defecto. El primer usuario del panel admin se crea
 con `superusuario-dist/superusuario.exe`; los tenants y usuarios del WMS, desde el
 panel. En desarrollo, `admin.py` crea `admin` / `Admin@2024!` si la tabla de

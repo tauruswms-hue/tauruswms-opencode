@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import contextlib
 
+from modules.bootstrap import opciones_servidor_desarrollo
 from modules.db_config import get_conexion
 from modules.schema_generator import ENGINE_MAP, generate_schema
 
@@ -292,4 +293,4 @@ if __name__ == '__main__':
     print('=' * 50)
     print('  http://localhost:5002')
     print('=' * 50)
-    app.run(host='0.0.0.0', port=5002, debug=True)
+    app.run(**opciones_servidor_desarrollo(os.getenv('APP_ENV', 'development').strip().lower(), 5002))

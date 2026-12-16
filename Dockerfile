@@ -13,4 +13,5 @@ COPY . .
 
 EXPOSE 5000 5001
 
-CMD ["python", "app.py"]
+# Servidor WSGI (waitress). El panel admin se sirve con admin:app en el 5001.
+CMD ["waitress-serve", "--listen=0.0.0.0:5000", "--threads=8", "app:app"]

@@ -16,6 +16,7 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.estados import tomar_estado
 from modules.recepciones import (
     MODOS_CIERRE,
     cerrar_en_almacenamiento,
@@ -545,6 +546,12 @@ def picking_confirmar(id_omc):
 
             ahora = datetime.datetime.now()
             usuario = session.get('nombre', 'sistema')
+            # Tomar la OMC antes de mover stock: si otro la confirmó o anuló a la vez, no se mueve dos veces
+            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Confirmada', tenant_id,
+                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+                conn.rollback()
+                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                return redirect(url_for('movil.picking_listar'))
 
             cursor.execute("""
                 SELECT oc.id_contenedor, oc.id_contenedor_destino, oc.id_ubicacion_origen,
@@ -622,12 +629,6 @@ def picking_confirmar(id_omc):
                         id_material=rec['Material'], id_contenedor=cont_dest,
                         lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=rec['cantidad'],
                         detalle=f"Stock pasó a Disponible en destino (OMC {omc['numero']})")
-
-            cursor.execute("""
-                UPDATE omc
-                SET estado = 'Confirmada', fecha_confirmacion = %s, usuario_confirmacion = %s
-                WHERE id_omc = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (ahora, usuario, id_omc, tenant_id, tenant_id))
 
             if omc['id_recepcion']:
                 cursor.execute("""

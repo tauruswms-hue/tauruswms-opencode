@@ -23,6 +23,7 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.estados import exigir_estado, tomar_estado
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
@@ -232,8 +233,16 @@ _COLS_STOCK = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
                'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
 
 
+_YA_CERRADA = 'La recepción {} ya fue cerrada por otro usuario.'
+
+
 def cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario, modulo='recepciones'):
     """Cierra dejando el stock disponible en recepción, con el contenedor de cada ítem."""
+    # El estado se toma antes de cargar stock: un doble cierre no lo suma dos veces
+    exigir_estado(cursor, 'recepciones_cabecera', 'id_recepcion', recepcion['id_recepcion'], 'Abierta',
+                  'Confirmada', tenant_id, mensaje=_YA_CERRADA.format(recepcion['numero']),
+                  fecha_cierre=ahora, usuario_cierre=usuario,
+                  id_ubicacion_destino=recepcion['id_ubicacion_recep'])
     sql = upsert_incremental_sql(
         'stockcontable', _COLS_STOCK, ['Ubicacion', 'Material', 'IDContenedor'],
         ['StockTotal', 'StockDisponible'],
@@ -255,13 +264,6 @@ def cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuari
             cantidad=item['cantidad_recibida'],
             detalle=f"Stock disponible en recepción al cerrar recepción {recepcion['numero']}")
 
-    cursor.execute("""
-        UPDATE recepciones_cabecera
-        SET estado = 'Confirmada', fecha_cierre = %s, usuario_cierre = %s, id_ubicacion_destino = %s
-        WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-    """, (ahora, usuario, recepcion['id_ubicacion_recep'],
-          recepcion['id_recepcion'], tenant_id, tenant_id))
-
 
 _ORIGEN_OMC = {'movil': ' (móvil)', 'api': ' (API)'}
 
@@ -274,6 +276,9 @@ def cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id
     que van a esa ubicación. Cada contenedor viaja entero (`id_contenedor_destino`
     NULL = el mismo), de modo que la confirmación no mezcla stocks.
     """
+    exigir_estado(cursor, 'recepciones_cabecera', 'id_recepcion', recepcion['id_recepcion'], 'Abierta',
+                  'Cerrada', tenant_id, mensaje=_YA_CERRADA.format(recepcion['numero']),
+                  fecha_cierre=ahora, usuario_cierre=usuario)
     sql_saliendo = upsert_incremental_sql('stockcontable', _COLS_STOCK,
                                           ['Ubicacion', 'Material', 'IDContenedor'],
                                           ['StockSaliendo'], ['UltimoMovimiento', 'UsuarioUltimoMov'])
@@ -340,11 +345,9 @@ def cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id
         omcs.append({'numero': numero_omc, 'id_omc': id_omc})
 
     cursor.execute("""
-        UPDATE recepciones_cabecera
-        SET estado = 'Cerrada', fecha_cierre = %s,
-            usuario_cierre = %s, id_ubicacion_destino = %s
+        UPDATE recepciones_cabecera SET id_ubicacion_destino = %s
         WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-    """, (ahora, usuario, next(iter(grupos)) if len(grupos) == 1 else None,
+    """, (next(iter(grupos)) if len(grupos) == 1 else None,
           recepcion['id_recepcion'], tenant_id, tenant_id))
     return omcs
 
@@ -1036,6 +1039,12 @@ def confirmar_stock(id_recepcion):
 
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')
+            # Tomar la recepción antes de mover stock: una doble confirmación no lo pasa dos veces
+            if not tomar_estado(cursor, 'recepciones_cabecera', 'id_recepcion', id_recepcion, 'Cerrada',
+                                'Confirmada', tenant_id):
+                conn.rollback()
+                flash("La recepción ya fue confirmada por otro usuario.", "warning")
+                return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
             contenedores = contenedores_de_recepcion(cursor, recepcion, tenant_id)
             marcadores = ', '.join(['%s'] * len(contenedores))
             params = (*contenedores, tenant_id, tenant_id)
@@ -1088,7 +1097,7 @@ def confirmar_stock(id_recepcion):
                     detalle=f"Stock pasó a Disponible (recepción {recepcion['numero']})")
 
             cursor.execute(
-                "UPDATE recepciones_cabecera SET estado = 'Confirmada', id_ubicacion_destino = %s WHERE id_recepcion = %s",
+                "UPDATE recepciones_cabecera SET id_ubicacion_destino = %s WHERE id_recepcion = %s",
                 (destino, id_recepcion)
             )
 
@@ -1126,11 +1135,11 @@ def anular(id_recepcion):
                 return redirect(url_for('recepciones.listar'))
 
             usuario = session.get('nombre', 'sistema')
-            cursor.execute("""
-                UPDATE recepciones_cabecera
-                SET estado = 'Anulada', fecha_cierre = %s, usuario_cierre = %s
-                WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (datetime.now(), usuario, id_recepcion, tenant_id, tenant_id))
+            if not tomar_estado(cursor, 'recepciones_cabecera', 'id_recepcion', id_recepcion, 'Abierta',
+                                'Anulada', tenant_id, fecha_cierre=datetime.now(), usuario_cierre=usuario):
+                conn.rollback()
+                flash(f"La recepción {rec['numero']} ya no está Abierta: la procesó otro usuario.", "warning")
+                return redirect(url_for('recepciones.listar'))
             conn.commit()
             flash(f"Recepción {rec['numero']} anulada.", "success")
     except Exception as e:

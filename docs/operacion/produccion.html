@@ -14,12 +14,13 @@
         <h1>Puesta en producción</h1>
         <p class="bajada">Lista de verificación antes de exponer el sistema a usuarios reales.</p>
 
-        <div class="aviso peligro">
-            <p><strong>Pendiente en el código: servidor y modo debug.</strong> Hoy <code>app.py</code> y
-            <code>admin.py</code> arrancan con el servidor de desarrollo de Flask y <code>debug=True</code>, y el
-            <code>Dockerfile</code> los ejecuta así. El depurador expuesto por red permite ejecutar código en el
-            servidor. Antes de producción hay que servir las apps con un servidor WSGI (waitress o gunicorn) y
-            desactivar el modo debug.</p>
+        <div class="aviso">
+            <p><strong>Servidor.</strong> Las apps se sirven con waitress (<code>waitress-serve app:app</code> y
+            <code>admin:app</code>), como en la <a href="instalacion-lan.html">instalación en la LAN</a> y en el
+            <code>Dockerfile</code>. <code>python app.py</code> usa el servidor de desarrollo de Flask: sirve para
+            programar, no para atender usuarios. Su modo debug (depurador interactivo, que permite ejecutar código)
+            está apagado salvo que se pida con <code>TAURUS_DEBUG=1</code>; nunca se activa con
+            <code>APP_ENV=production</code> y, cuando está prendido, escucha solo en <code>127.0.0.1</code>.</p>
         </div>
 
         <h2>Configuración</h2>

@@ -42,6 +42,10 @@ mysql -u root -p -e "source docs/migrations/create_intercambio_mysql.sql"</code>
         <h2>3. Ejecutar</h2>
 <pre><code>python app.py     # WMS   — http://localhost:5000
 python admin.py   # Admin — http://localhost:5001/admin</code></pre>
+        <p>Es el servidor de desarrollo de Flask, sin modo debug. Para tener recarga automática y depurador,
+        definir <code>TAURUS_DEBUG=1</code>: en ese caso escucha solo en <code>localhost</code>, porque el
+        depurador permite ejecutar código. Con <code>APP_ENV=production</code> el debug no se activa nunca. En
+        un servidor se usa waitress (ver <a href="../operacion/instalacion-lan.html">Instalación en la LAN</a>).</p>
 
         <h2>Usuarios</h2>
         <p>Los scripts de creación no traen usuarios ni tenants. El primer usuario del panel admin se crea con
