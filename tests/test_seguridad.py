@@ -228,3 +228,65 @@ def test_sql_placeholders_en_pedidos():
         r'f["\'][^"\']*\{[^}]*request\.(?:form|args|json|values)',
         content)
     assert patrones_prohibidos == []
+
+
+def _ip_y_esquema(monkeypatch, proxies):
+    from flask import Flask, request
+
+    from modules.bootstrap import confiar_en_proxy
+    monkeypatch.setenv('TAURUS_PROXIES', proxies)
+    app = Flask(__name__)
+
+    @app.route('/ip')
+    def ip():
+        return f'{request.remote_addr} {request.scheme}'
+
+    confiar_en_proxy(app)
+    r = app.test_client().get('/ip', environ_base={'REMOTE_ADDR': '10.0.0.1'},
+                              headers={'X-Forwarded-For': '192.168.1.50', 'X-Forwarded-Proto': 'https'})
+    return r.get_data(as_text=True)
+
+
+def test_sin_proxy_ignora_x_forwarded(monkeypatch):
+    """Por defecto no se confía en X-Forwarded-*: un cliente no puede cambiar su IP."""
+    assert _ip_y_esquema(monkeypatch, '') == '10.0.0.1 http'
+    assert _ip_y_esquema(monkeypatch, 'abc') == '10.0.0.1 http'
+
+
+def test_detras_de_proxy_toma_la_ip_del_cliente(monkeypatch):
+    """Con TAURUS_PROXIES=1 el límite de login cuenta la IP del usuario, no la del proxy."""
+    assert _ip_y_esquema(monkeypatch, '1') == '192.168.1.50 https'
+
+
+def test_api_limite_responde_json(client):
+    """Pasado el límite de la API, la respuesta es JSON en español, como el resto de sus errores."""
+    wms.limiter.enabled = True
+    wms.limiter.reset()
+    try:
+        for _ in range(60):
+            assert client.get('/api/v1/materiales').status_code == 401
+        resp = client.get('/api/v1/materiales')
+        assert resp.status_code == 429
+        assert resp.is_json and resp.get_json()['ok'] is False
+        assert 'Demasiados pedidos' in resp.get_json()['error']
+    finally:
+        wms.limiter.reset()
+
+
+def test_api_ruta_inexistente_responde_json(client):
+    resp = client.get('/api/v1/no-existe')
+    assert resp.status_code == 404
+    assert resp.get_json() == {'ok': False, 'error': 'La URL solicitada no existe en la API.'}
+    assert not client.get('/no-existe').is_json
+
+
+def test_login_bloqueado_muestra_pagina_en_espanol(client):
+    wms.limiter.enabled = True
+    wms.limiter.reset()
+    try:
+        for _ in range(6):
+            resp = client.post('/login', data={'username': 'x', 'password': 'y'})
+        assert resp.status_code == 429
+        assert 'Demasiados intentos' in resp.get_data(as_text=True)
+    finally:
+        wms.limiter.reset()

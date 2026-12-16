@@ -21,10 +21,13 @@
         se muestra una sola vez. Se envía en cada pedido:</p>
 <pre><code>Authorization: Bearer &lt;token&gt;</code></pre>
         <p>Todos los endpoints quedan acotados al tenant del token. El límite es de 60 pedidos por minuto por
-        dirección IP.</p>
+        dirección IP (si el WMS está detrás de un proxy inverso, ver <code>TAURUS_PROXIES</code> en
+        <a href="../operacion/produccion.html#proxy-inverso-y-https">Puesta en producción</a>). El contador vive en
+        la memoria de la app: se reinicia al reiniciarla.</p>
 
         <h2>Errores</h2>
-        <p>Siempre con el formato <code>{ "ok": false, "error": "mensaje" }</code>.</p>
+        <p>Siempre en JSON, con el formato <code>{ "ok": false, "error": "mensaje" }</code> (los errores de ítems
+        agregan <code>errores</code>, ver más abajo). Toda respuesta correcta trae <code>"ok": true</code>.</p>
         <div class="tabla-scroll">
             <table>
                 <thead><tr><th>Código</th><th>Motivo</th></tr></thead>
@@ -34,7 +37,10 @@
                     <tr><td>403</td><td>El tenant está desactivado.</td></tr>
                     <tr><td>404</td><td>Recurso no encontrado.</td></tr>
                     <tr><td>409</td><td>Conflicto de estado (por ejemplo, cerrar una recepción que no está Abierta).</td></tr>
-                    <tr><td>500</td><td>Error interno.</td></tr>
+                    <tr><td>422</td><td>Carga de ítems en lote con errores: no se grabó ninguno.</td></tr>
+                    <tr><td>429</td><td>Se superó el límite de pedidos por minuto. Esperar y reintentar.</td></tr>
+                    <tr><td>500</td><td>Error interno. El mensaje trae un código de referencia: con ese código, el
+                        administrador encuentra el detalle en el log del WMS.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -206,13 +212,112 @@
         existen; 409 si la recepción no está Abierta o el ítem no cumple las reglas del material o del
         contenedor.</p>
 
+        <h2>Respuestas</h2>
+        <p>Los números van como números (las cantidades pueden traer decimales) y las fechas en ISO 8601
+        (<code>2026-12-16</code> o <code>2026-12-16T10:30:00</code>). Un campo sin valor va como <code>null</code>.</p>
+
+        <h3>Listados</h3>
+        <p>Todos los <code>GET</code> de listado responden igual: la cantidad devuelta y las filas, hasta
+        <code>limite</code>.</p>
+<pre><code>{ "ok": true, "total": 2, "items": [ { ... }, { ... } ] }</code></pre>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Endpoint</th><th>Campos de cada fila</th><th>Orden</th></tr></thead>
+                <tbody>
+                    <tr><td><code>/materiales</code></td><td><code>id</code>, <code>codigo</code>, <code>codigo_barras</code>,
+                        <code>nombre</code>, <code>descripcion</code>, <code>trazabilidad</code>, <code>metodo_picking</code>,
+                        <code>stock_minimo</code>, <code>stock_maximo</code>, <code>costo_promedio</code>,
+                        <code>ultimo_costo</code>, <code>activo</code>, <code>unidad_nombre</code></td><td>código</td></tr>
+                    <tr><td><code>/ubicaciones</code></td><td><code>id</code>, <code>codigo</code>, <code>nombre</code>,
+                        <code>tipo</code>, <code>tipo_almacenamiento</code>, <code>tipo_almacenamiento_nombre</code>,
+                        <code>zona</code>, <code>activo</code>, <code>disponible_entrada</code>,
+                        <code>disponible_salida</code></td><td>código</td></tr>
+                    <tr><td><code>/stock</code></td><td><code>ubicacion_codigo</code>, <code>material_codigo</code>,
+                        <code>material_nombre</code>, <code>Lote</code>, <code>TipoStock</code>, <code>IDContenedor</code>,
+                        <code>FechaVencimiento</code>, <code>StockTotal</code>, <code>StockDisponible</code>,
+                        <code>StockEntrando</code>, <code>StockSaliendo</code>, <code>UltimoMovimiento</code>,
+                        <code>UsuarioUltimoMov</code></td><td>ubicación, material, lote</td></tr>
+                    <tr><td><code>/recepciones</code></td><td><code>id_recepcion</code>, <code>numero</code>,
+                        <code>referencia_externa</code>, <code>estado</code>, <code>fecha_recepcion</code>,
+                        <code>fecha_cierre</code>, <code>id_contenedor</code>, <code>observaciones</code>,
+                        <code>proveedor_codigo</code>, <code>proveedor_nombre</code>, <code>ubicacion_recep_codigo</code>,
+                        <code>ubicacion_destino_codigo</code>, <code>total_items</code>, <code>total_unidades</code>
+                        (suma de lo recibido)</td><td>más nuevas primero</td></tr>
+                    <tr><td><code>/pedidos</code></td><td><code>id_pedido</code>, <code>nro_pedido</code>,
+                        <code>fecha_pedido</code>, <code>estado</code>, <code>direccion_entrega</code>,
+                        <code>observaciones</code>, <code>fecha_despacho</code>, <code>cliente_codigo</code>,
+                        <code>cliente_nombre</code>, <code>nombre_ruta</code>, <code>transporte_codigo</code>,
+                        <code>transporte_nombre</code></td><td>fecha, más nuevos primero</td></tr>
+                    <tr><td><code>/omcs</code></td><td><code>id_omc</code>, <code>numero</code>, <code>estado</code>,
+                        <code>fecha_creacion</code>, <code>fecha_confirmacion</code>, <code>id_contenedor</code>,
+                        <code>origen_codigo</code>, <code>destino_codigo</code>, <code>recepcion_numero</code>,
+                        <code>pedido_numero</code> (uno de los dos, según el origen de la OMC)</td><td>más nuevas primero</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>En <code>/stock</code> los campos de stock conservan los nombres de la tabla (con mayúsculas). Los
+        estados posibles son los de cada documento: recepciones <code>Abierta</code>, <code>Cerrada</code>
+        (con OMC pendiente hacia el almacenamiento), <code>Confirmada</code>, <code>Anulada</code>; OMC <code>Pendiente</code>, <code>Confirmada</code>, <code>Anulada</code>; pedidos
+        los de <a href="../modulos/pedidos.html">Pedidos</a>.</p>
+
+        <h3>Detalle</h3>
+        <p><code>/materiales/&lt;codigo&gt;</code> responde <code>{ "ok": true, "material": { ... } }</code> con los
+        mismos campos del listado. <code>/recepciones/&lt;numero&gt;</code> responde la cabecera completa con sus
+        renglones:</p>
+<pre><code>{ "ok": true,
+  "recepcion": {
+    "id_recepcion": 812, "numero": "REC-2026-00812", "referencia_externa": "R-0001-00045678",
+    "estado": "Abierta", "proveedor_codigo": "PROV001", "proveedor_nombre": "Proveedor SA",
+    "ubicacion_recep_codigo": "R-01", "ubicacion_destino_codigo": "A-01-01",
+    "id_contenedor": "RC00812", "fecha_recepcion": "2026-12-16T10:30:00", "...": "...",
+    "items": [
+      { "id_detalle": 3051, "contenedor": "PAL-001", "material_codigo": "MAT001",
+        "material_nombre": "Tornillo 3mm", "codigo_referencia_prov": "REF-PROV-88",
+        "lote": "L2024-01", "fecha_vencimiento": "2026-12-31", "tipo_stock": "Libre Venta",
+        "cantidad_esperada": 100.0, "cantidad_recibida": 98.0, "observaciones": "2 cajas golpeadas" }
+    ] } }</code></pre>
+
+        <h3>Escritura</h3>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Endpoint</th><th>Respuesta correcta</th></tr></thead>
+                <tbody>
+                    <tr><td><code>POST /recepciones</code></td><td>200 (también cuando la recepción ya existía).
+                        <code>{ "ok": true, "existente": false, "id_recepcion": 812, "numero": "REC-2026-00812",
+                        "contenedor": "RC00812", "referencia_externa": "R-0001-00045678", "items_insertados": 3,
+                        "errores": [] }</code>. <code>errores</code> lista los ítems que no se cargaron.</td></tr>
+                    <tr><td><code>POST</code> / <code>PUT /recepciones/&lt;numero&gt;/items</code></td><td>
+                        <code>{ "ok": true, "numero": "...", "grabado": true, "items": [ ... ], "renglones": [ ... ] }</code>.
+                        Cada elemento de <code>items</code>: <code>item</code> (posición), <code>accion</code>,
+                        <code>id_detalle</code>, <code>contenedor</code>, <code>material_codigo</code>, <code>lote</code>,
+                        <code>fecha_vencimiento</code>, <code>tipo_stock</code>, <code>cantidad_esperada</code>,
+                        <code>cantidad_recibida</code>. <code>renglones</code> tiene el formato de <code>items</code> del
+                        detalle de la recepción. Con <code>?validar=1</code>: <code>"grabado": false</code> y sin
+                        <code>renglones</code>.</td></tr>
+                    <tr><td><code>DELETE .../items/&lt;contenedor&gt;/&lt;material&gt;</code></td><td>
+                        <code>{ "ok": true, "numero": "...", "renglones": [ ... ] }</code> con los renglones que
+                        quedan.</td></tr>
+                    <tr><td><code>POST .../agregar-item</code></td><td><code>{ "ok": true, "id_detalle": 3051,
+                        "numero": "...", "contenedor": "PAL-001", "cantidad_esperada": 100.0,
+                        "cantidad_recibida": 98.0 }</code></td></tr>
+                    <tr><td><code>POST .../cerrar</code></td><td><code>{ "ok": true, "numero": "REC-2026-00812",
+                        "omcs": [ { "numero": "OMC-2026-00340", "id_omc": 340 } ], "numero_omc": "OMC-2026-00340",
+                        "id_omc": 340, "items": 3 }</code>. <code>items</code> es la cantidad de renglones con
+                        cantidad recibida que se movieron.</td></tr>
+                    <tr><td><code>POST /omcs/&lt;numero&gt;/confirmar</code></td><td><code>{ "ok": true,
+                        "numero": "OMC-2026-00340", "filas_stock": 3 }</code>: cuántas filas de stock pasaron a
+                        Disponible en el destino.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <h2>Ejemplo</h2>
 <pre><code>TOKEN="&lt;token-del-tenant&gt;"
-curl -s http://localhost:5000/api/v1/materiales -H "Authorization: Bearer $TOKEN"</code></pre>
+curl -s http://localhost:5000/api/v1/materiales -H "Authorization: Bearer $TOKEN"
 
-        <div class="aviso pendiente">
-            <p><strong>Pendiente.</strong> Formato de respuesta de cada endpoint, con ejemplos.</p>
-        </div>
+curl -s -X POST http://localhost:5000/api/v1/recepciones/REC-2026-00812/cerrar \
+     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"ubicacion_destino_codigo": "A-01-01"}'</code></pre>
 
         <div id="pager"></div>
     </main>

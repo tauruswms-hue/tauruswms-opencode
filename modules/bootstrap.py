@@ -91,6 +91,29 @@ def harden_session_config(app, app_env):
     app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(hours=8)
 
 
+def confiar_en_proxy(app, logger=None):
+    """Detrás de un proxy inverso (HTTPS), toma la IP y el esquema del cliente de X-Forwarded-*.
+
+    TAURUS_PROXIES = cantidad de proxies delante de la app (default 0: no confía en
+    esos encabezados). Sin esto, el límite de intentos de login y el de la API
+    contarían a todos los usuarios como una sola IP, la del proxy. No activarlo
+    si la app es accesible sin pasar por el proxy: cualquiera podría falsear su IP.
+    """
+    valor = os.getenv('TAURUS_PROXIES', '').strip()
+    try:
+        cantidad = int(valor) if valor else 0
+    except ValueError:
+        cantidad = 0
+        if logger:
+            logger.warning('TAURUS_PROXIES=%r no es un número: se ignora', valor)
+    if cantidad > 0:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=cantidad, x_proto=cantidad, x_host=cantidad)
+        if logger:
+            logger.info('Detrás de %d proxy(s): se usan los encabezados X-Forwarded-*', cantidad)
+    return cantidad
+
+
 def no_store_login_responses(app, login_paths):
     """Evita que el navegador guarde en caché las respuestas de login.
 
@@ -118,8 +141,20 @@ def register_error_handlers(app, logger, template='error.html'):
     @app.errorhandler(404)
     def not_found(_e):
         logger.warning('%s 404 Not Found: %s', app_name, request_path())
+        if request_path().startswith('/api/'):
+            from flask import jsonify
+            return jsonify(ok=False, error='La URL solicitada no existe en la API.'), 404
         return render_error(template, 404, 'Página no encontrada',
                             'La URL solicitada no existe o fue movida.')
+
+    @app.errorhandler(429)
+    def demasiados_pedidos(e):
+        logger.warning('%s 429 Too Many Requests: %s (%s)', app_name, request_path(), e.description)
+        mensaje = f'Demasiados pedidos seguidos (límite: {e.description}). Espere un momento e intente nuevamente.'
+        if wants_json() or request_path().startswith('/api/'):
+            from flask import jsonify
+            return jsonify(ok=False, success=False, error=mensaje), 429
+        return render_error(template, 429, 'Demasiados intentos', mensaje)
 
     @app.errorhandler(403)
     def forbidden(_e):

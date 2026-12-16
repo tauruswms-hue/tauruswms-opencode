@@ -12,45 +12,48 @@
     <main class="content">
         <p class="migas">Módulos del WMS</p>
         <h1>Catálogo de módulos</h1>
-        <p class="bajada">Los módulos funcionales del WMS y el estado de su documentación. Cada uno tendrá su
-        propia página en esta carpeta.</p>
+        <p class="bajada">Los módulos funcionales del WMS: dónde está cada uno y qué tener en cuenta. El uso de
+        las pantallas está en el <a href="../../manual/index.html">manual del usuario</a>; acá va lo que necesita quien
+        mantiene el código.</p>
 
         <p>La lista sigue los grupos de <code>ROUTE_CATALOG</code>, que son también las unidades de permiso que se
-        asignan a cada rol.</p>
+        asignan a cada rol. Cada módulo es un blueprint de <code>modules/</code> registrado en <code>app.py</code>.</p>
 
         <h2>Maestros</h2>
         <div class="tabla-scroll">
             <table>
-                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Documentación</th></tr></thead>
+                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Notas</th></tr></thead>
                 <tbody>
-                    <tr><td>Materiales</td><td><code>/materiales</code></td><td><code>modules/materiales.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Categorías</td><td><code>/categorias</code></td><td><code>modules/categorias.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Unidades</td><td><code>/unidades</code></td><td><code>modules/unidades.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Ubicaciones</td><td><code>/ubicaciones</code></td><td><code>modules/ubicaciones.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Tipos de ubicación</td><td><code>/tipoubicacion</code></td><td><code>modules/tipoubicacion.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Tipos de almacenamiento</td><td><code>/tipos-almacenamiento</code></td><td><code>modules/tipos_almacenamiento.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Zonas</td><td><code>/zonas</code></td><td><code>modules/zonas.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Proveedores</td><td><code>/proveedores</code></td><td><code>modules/proveedores.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Clientes</td><td><code>/clientes</code></td><td><code>modules/clientes.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Transportes</td><td><code>/transportes</code></td><td><code>modules/transportes.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Rutas de reparto</td><td><code>/rutas</code></td><td><code>modules/rutas.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Clases de pedido</td><td><code>/clases-pedido</code></td><td><code>modules/clases_pedido.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
+                    <tr><td>Materiales</td><td class="sin-corte"><code>/materiales</code></td><td class="sin-corte"><code>modules/materiales.py</code></td><td>Códigos (interno, de barras, del proveedor), trazabilidad, método de picking, stock mínimo y de reposición, imagen. Fichas en PDF con código de barras (<code>modules/materiales_pdf.py</code>, reportlab) y distribución del stock por ubicación.</td></tr>
+                    <tr><td>Categorías</td><td class="sin-corte"><code>/categorias</code></td><td class="sin-corte"><code>modules/categorias.py</code></td><td>Agrupación de materiales.</td></tr>
+                    <tr><td>Unidades</td><td class="sin-corte"><code>/unidades</code></td><td class="sin-corte"><code>modules/unidades.py</code></td><td>Unidades de medida con su magnitud, conversión a la unidad base y decimales permitidos. Código único por tenant.</td></tr>
+                    <tr><td>Ubicaciones</td><td class="sin-corte"><code>/ubicaciones</code></td><td class="sin-corte"><code>modules/ubicaciones.py</code></td><td>Posiciones del depósito: tipo, tipo de almacenamiento, zona, orden de picking, disponibilidad para entrada y salida.</td></tr>
+                    <tr><td>Tipos de ubicación</td><td class="sin-corte"><code>/tipoubicacion</code></td><td class="sin-corte"><code>modules/tipoubicacion.py</code></td><td><code>operacion</code> define el uso: <code>R</code> recepción, <code>S</code> salida, vacío almacenamiento. <code>soporte_picking</code> habilita el picking.</td></tr>
+                    <tr><td>Tipos de almacenamiento</td><td class="sin-corte"><code>/tipos-almacenamiento</code></td><td class="sin-corte"><code>modules/tipos_almacenamiento.py</code></td><td>Estructura física (rack, piso, VLM...). Descriptivo: no cambia reglas. Botón de tipos sugeridos.</td></tr>
+                    <tr><td>Zonas</td><td class="sin-corte"><code>/zonas</code></td><td class="sin-corte"><code>modules/zonas.py</code></td><td>Sectores del depósito. Cada ubicación pertenece a una zona; el stock de los pedidos se puede filtrar por zona.</td></tr>
+                    <tr><td>Proveedores</td><td class="sin-corte"><code>/proveedores</code></td><td class="sin-corte"><code>modules/proveedores.py</code></td><td>CUIT con formato único (<code>modules/cuit.py</code>). Los materiales se asignan a cada proveedor, con su código de referencia.</td></tr>
+                    <tr><td>Clientes</td><td class="sin-corte"><code>/clientes</code></td><td class="sin-corte"><code>modules/clientes.py</code></td><td>Ruta y transporte predeterminados (se proponen en los pedidos del cliente) y contactos. CUIT con el formato único.</td></tr>
+                    <tr><td>Transportes</td><td class="sin-corte"><code>/transportes</code></td><td class="sin-corte"><code>modules/transportes.py</code></td><td>Rutas que atiende (<code>transporte_rutas</code>) y muelle de salida (ubicación de tipo <code>S</code>).</td></tr>
+                    <tr><td>Rutas de reparto</td><td class="sin-corte"><code>/rutas</code></td><td class="sin-corte"><code>modules/rutas.py</code></td><td>Nombre único por tenant. Una ruta inactiva no se propone en los pedidos.</td></tr>
+                    <tr><td>Clases de pedido</td><td class="sin-corte"><code>/clases-pedido</code></td><td class="sin-corte"><code>modules/clases_pedido.py</code></td><td>Clases de pedido (Venta, Reposición...). La plantilla de datos trae las clases sugeridas de la instalación para incorporarlas importándola.</td></tr>
                 </tbody>
             </table>
         </div>
-        <p>Los maestros comparten la misma forma: listado, guardar, eliminar, importar, exportar y plantilla de
-        importación (CSV / JSON / XLSX, vía <code>modules/batch_utils.py</code>).</p>
+        <p>Los maestros comparten la misma forma: listado, guardar (AJAX), eliminar, importar, exportar y plantilla
+        de importación (CSV / JSON / XLSX, vía <code>modules/batch_utils.py</code>). Todos se pueden cargar con los
+        archivos de prueba de <code>Importaciones/</code>, que <code>tests/test_importaciones.py</code> importa
+        completos. Uso: <a href="../../manual/maestros.html">Datos de base</a> en el manual.</p>
 
         <h2>Operación</h2>
         <div class="tabla-scroll">
             <table>
-                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Documentación</th></tr></thead>
+                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Notas</th></tr></thead>
                 <tbody>
-                    <tr><td>Recepciones</td><td><code>/recepciones</code></td><td><code>modules/recepciones.py</code></td><td><a href="recepciones.html">Recepciones</a></td></tr>
-                    <tr><td>OMC (órdenes de movimiento)</td><td><code>/omc</code></td><td><code>modules/omc.py</code></td><td><a href="omc.html">OMC</a></td></tr>
-                    <tr><td>Pedidos</td><td><code>/pedidos</code></td><td><code>modules/pedidos.py</code></td><td><a href="pedidos.html">Pedidos</a></td></tr>
-                    <tr><td>Despacho</td><td><code>/despacho</code></td><td><code>modules/despacho.py</code></td><td><a href="despacho.html">Despacho</a></td></tr>
-                    <tr><td>Móvil</td><td><code>/movil</code></td><td><code>modules/movil.py</code></td><td><a href="movil.html">Móvil</a></td></tr>
+                    <tr><td>Recepciones</td><td class="sin-corte"><code>/recepciones</code></td><td class="sin-corte"><code>modules/recepciones.py</code></td><td><a href="recepciones.html">Recepciones</a></td></tr>
+                    <tr><td>OMC (órdenes de movimiento)</td><td class="sin-corte"><code>/omc</code></td><td class="sin-corte"><code>modules/omc.py</code></td><td><a href="omc.html">OMC</a></td></tr>
+                    <tr><td>Pedidos</td><td class="sin-corte"><code>/pedidos</code></td><td class="sin-corte"><code>modules/pedidos.py</code></td><td><a href="pedidos.html">Pedidos</a></td></tr>
+                    <tr><td>Despacho</td><td class="sin-corte"><code>/despacho</code></td><td class="sin-corte"><code>modules/despacho.py</code></td><td><a href="despacho.html">Despacho</a></td></tr>
+                    <tr><td>Móvil</td><td class="sin-corte"><code>/movil</code></td><td class="sin-corte"><code>modules/movil.py</code></td><td><a href="movil.html">Móvil</a></td></tr>
                 </tbody>
             </table>
         </div>
@@ -60,33 +63,53 @@
         <h2>Stock y control</h2>
         <div class="tabla-scroll">
             <table>
-                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Documentación</th></tr></thead>
+                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Notas</th></tr></thead>
                 <tbody>
-                    <tr><td>Stock</td><td><code>/stockcontable</code></td><td><code>modules/stockcontable.py</code></td><td><a href="stock.html">Stock</a></td></tr>
-                    <tr><td>Inventario</td><td><code>/inventario</code></td><td><code>modules/inventario.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Reportes</td><td><code>/reportes</code></td><td><code>modules/reportes.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
+                    <tr><td>Stock</td><td class="sin-corte"><code>/stockcontable</code></td><td class="sin-corte"><code>modules/stockcontable.py</code></td><td><a href="stock.html">Stock</a></td></tr>
+                    <tr><td>Inventario</td><td class="sin-corte"><code>/inventario</code></td><td class="sin-corte"><code>modules/inventario.py</code></td><td>Conteo por ubicación: se crea, se cuenta cada línea, se cierra y, cerrado, <strong>Ajustar stock</strong> lleva el stock a lo contado y lo registra en <code>stock_movimientos</code>. Listado con rango de fechas en el servidor.</td></tr>
+                    <tr><td>Reportes</td><td class="sin-corte"><code>/reportes</code></td><td class="sin-corte"><code>modules/reportes.py</code></td><td>Stock actual, movimientos (auditoría sobre <code>stock_movimientos</code>), recepciones y pedidos. Exportación CSV, XLSX o JSON desde <code>/reportes/exportar/&lt;tipo&gt;/&lt;formato&gt;</code>.</td></tr>
                 </tbody>
             </table>
         </div>
-        <p>Los reportes (stock, auditoría de movimientos, recepciones y pedidos) se exportan en CSV, XLSX o JSON desde
-        <code>/reportes/exportar/&lt;tipo&gt;/&lt;formato&gt;</code>. Todo movimiento de stock queda registrado en
-        <code>stock_movimientos</code>.</p>
+        <p>Todo movimiento de stock queda registrado en <code>stock_movimientos</code>
+        (<code>modules/auditoria.py</code>). Uso: <a href="../../manual/inventarios.html">Inventarios</a> y
+        <a href="../../manual/reportes.html">Reportes</a> en el manual.</p>
 
         <h2>Sistema</h2>
         <div class="tabla-scroll">
             <table>
-                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Documentación</th></tr></thead>
+                <thead><tr><th>Módulo</th><th>Ruta</th><th>Código</th><th>Notas</th></tr></thead>
                 <tbody>
-                    <tr><td>Parámetros</td><td><code>/parametros</code></td><td><code>modules/parametros.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Configuración de base</td><td><code>/configuracion-db</code></td><td><code>app.py</code></td><td><span class="estado pendiente">Pendiente</span></td></tr>
-                    <tr><td>Intercambio</td><td><code>/intercambio</code></td><td><code>modules/intercambio.py</code></td>
-                        <td><a href="../integraciones/intercambio.html">Intercambio</a></td></tr>
+                    <tr><td>Parámetros</td><td class="sin-corte"><code>/parametros</code></td><td class="sin-corte"><code>modules/parametros.py</code></td><td>Datos del tenant en <code>taurus_admin.tenants</code>: nombre del almacén, método de picking por defecto, umbral de bajo stock y días del filtro de fechas de los listados.</td></tr>
+                    <tr><td>Configuración de base</td><td class="sin-corte"><code>/configuracion-db</code></td><td class="sin-corte"><code>app.py</code></td><td>Muestra, solo lectura, la conexión a la base WMS de <code>conexiones.json</code> y permite probarla.</td></tr>
+                    <tr><td>Intercambio</td><td class="sin-corte"><code>/intercambio</code></td><td class="sin-corte"><code>modules/intercambio.py</code></td><td><a href="../integraciones/intercambio.html">Intercambio</a></td></tr>
+                    <tr><td>API REST</td><td class="sin-corte"><code>/api/v1</code></td><td class="sin-corte"><code>modules/api.py</code></td><td><a href="../integraciones/api.html">API REST</a>. Token por tenant, sin sesión ni permisos por rol.</td></tr>
+                    <tr><td>Manual</td><td class="sin-corte"><code>/manual</code></td><td class="sin-corte"><code>app.py</code></td><td>Sirve la carpeta <code>manual/</code> a cualquier usuario con sesión.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Módulos transversales</h2>
+        <p>No tienen pantalla propia; los usan los módulos de arriba. Detalle en
+        <a href="../arquitectura/vision-general.html">Visión general</a> y en <code>AGENTS.md</code>.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Código</th><th>Para qué</th></tr></thead>
+                <tbody>
+                    <tr><td><code>modules/estados.py</code></td><td>Cambio de estado condicionado (<code>tomar_estado</code> / <code>exigir_estado</code>): toda confirmación o anulación que mueve stock lo toma antes de tocarlo.</td></tr>
+                    <tr><td><code>modules/numeracion.py</code></td><td>Números de documento <code>REC-</code>, <code>PED-</code>, <code>OMC-</code>, <code>INV-</code>; reintenta ante un duplicado.</td></tr>
+                    <tr><td><code>modules/filtro_fechas.py</code></td><td>Rango Desde/Hasta de los listados en el servidor, con los pendientes siempre visibles.</td></tr>
+                    <tr><td><code>modules/errores.py</code></td><td>Mensaje genérico con código de referencia; el detalle va al log.</td></tr>
+                    <tr><td><code>modules/auditoria.py</code></td><td><code>registrar_movimiento()</code>: historial de stock.</td></tr>
+                    <tr><td><code>modules/batch_utils.py</code></td><td>Importación y exportación CSV / JSON / XLSX.</td></tr>
+                    <tr><td><code>modules/navegacion.py</code></td><td>Menú lateral, favoritos y búsqueda de pantallas.</td></tr>
                 </tbody>
             </table>
         </div>
 
         <h2>Ficha de cada módulo</h2>
-        <p>Para que las páginas sean parejas, cada módulo se documenta con estas secciones:</p>
+        <p>Cuando un módulo necesita su propia página (como los de operación), se crea copiando
+        <code>docs/_plantilla.html</code> y se documenta con estas secciones, para que las páginas sean parejas:</p>
         <ol>
             <li><strong>Para qué sirve</strong>: el proceso del depósito que resuelve.</li>
             <li><strong>Pantallas</strong>: qué se puede hacer en cada una.</li>

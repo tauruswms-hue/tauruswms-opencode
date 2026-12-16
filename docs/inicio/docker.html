@@ -21,31 +21,92 @@
             <table>
                 <thead><tr><th>Servicio</th><th>Puerto</th><th>Qué corre</th></tr></thead>
                 <tbody>
-                    <tr><td><code>mysql</code></td><td>3306</td><td>MySQL 8.0 con volumen <code>mysql_data</code>.</td></tr>
-                    <tr><td><code>wms</code></td><td>5000</td><td><code>python app.py</code>. Monta <code>./picking_docs</code>.</td></tr>
+                    <tr><td><code>mysql</code></td><td>3306</td><td>MySQL 8.0 con los datos en el volumen <code>mysql_data</code>.
+                        Crea vacía la base <code>taurus_admin</code>.</td></tr>
+                    <tr><td><code>wms</code></td><td>5000</td><td><code>python app.py</code> (servidor de Flask, sin debug).
+                        Monta <code>./picking_docs</code>.</td></tr>
                     <tr><td><code>admin</code></td><td>5001</td><td><code>python admin.py</code>.</td></tr>
                 </tbody>
             </table>
         </div>
+        <p>Las dos apps esperan a que MySQL responda (healthcheck) antes de arrancar. La imagen es la del
+        <code>Dockerfile</code>: Python 3.12 con las dependencias de <code>requirements.txt</code>; su comando por
+        defecto sirve el WMS con waitress, pero el compose lo reemplaza por <code>python app.py</code> /
+        <code>python admin.py</code>.</p>
 
-        <h2>Crear el schema</h2>
-        <p>El compose no crea las tablas. La primera vez hay que generar el schema y registrar las migraciones,
-        dentro del contenedor o desde la máquina local contra el MySQL del compose (ver
-        <a href="../administracion/migraciones.html">Schema y migraciones</a>).</p>
+        <h2>Primera vez: crear las bases</h2>
+        <p>El compose no crea las tablas. Con los contenedores arriba, se cargan los tres scripts de creación y se
+        registran las migraciones como aplicadas. Desde la raíz del proyecto, en <code>cmd.exe</code> o en una
+        terminal bash:</p>
+<pre><code>docker compose up -d --build
+
+docker compose exec -T mysql mysql -uroot -pTaurus_2001 &lt; docs/migrations/create_admin_mysql.sql
+docker compose exec -T mysql mysql -uroot -pTaurus_2001 &lt; docs/migrations/create_wms_mysql.sql
+docker compose exec -T mysql mysql -uroot -pTaurus_2001 &lt; docs/migrations/create_intercambio_mysql.sql
+
+docker compose exec wms python migrate.py --db admin --baseline
+docker compose exec wms python migrate.py --db wms --baseline
+docker compose exec wms python migrate.py --db intercambio --baseline
+
+docker compose restart admin</code></pre>
+        <ul>
+            <li>Los <code>create_*.sql</code> empiezan con <code>DROP DATABASE IF EXISTS</code>: volver a cargarlos
+                borra los datos de esa base.</li>
+            <li>En PowerShell el <code>&lt;</code> no funciona; usar <code>cmd.exe</code>. Tampoco conviene
+                reemplazarlo con <code>Get-Content | docker ...</code>: Windows PowerShell 5.1 cambia la codificación
+                y se pierden los acentos.</li>
+            <li>Si se definió otro <code>MYSQL_ROOT_PASSWORD</code>, usar esa contraseña en lugar de
+                <code>Taurus_2001</code>.</li>
+            <li>El reinicio de <code>admin</code> hace que, ya con las tablas creadas, el panel cree el usuario
+                <code>admin</code> / <code>Admin@2024!</code> (solo en desarrollo y solo si no hay usuarios). Desde
+                <code>http://localhost:5001/admin</code> se dan de alta el tenant y los usuarios del WMS.</li>
+        </ul>
+
+        <h2>Uso diario</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Para</th><th>Comando</th></tr></thead>
+                <tbody>
+                    <tr><td>Levantar después de cambiar código o dependencias</td><td><code>docker compose up -d --build</code></td></tr>
+                    <tr><td>Ver el log de una app</td><td><code>docker compose logs -f wms</code></td></tr>
+                    <tr><td>Aplicar migraciones nuevas</td><td><code>docker compose exec wms python migrate.py --db wms</code>
+                        (y <code>admin</code>, <code>intercambio</code>)</td></tr>
+                    <tr><td>Abrir una consola de MySQL</td><td><code>docker compose exec mysql mysql -uroot -p</code></td></tr>
+                    <tr><td>Correr los tests contra el MySQL del compose</td><td>Desde la máquina local, con un
+                        <code>conexiones.json</code> que apunte a <code>localhost:3306</code>: <code>pytest</code></td></tr>
+                    <tr><td>Bajar los contenedores</td><td><code>docker compose down</code> (conserva los datos)</td></tr>
+                    <tr><td>Empezar de cero</td><td><code>docker compose down -v</code> (borra el volumen con las bases)</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>El código queda copiado dentro de la imagen: un cambio en los <code>.py</code> o en las plantillas se ve
+        después de <code>up -d --build</code>. Para programar con recarga automática es más cómodo correr las apps
+        en la máquina local (<code>TAURUS_DEBUG=1 python app.py</code>) contra el MySQL del compose.</p>
 
         <div class="aviso atencion">
             <p><strong>Es un compose de desarrollo.</strong> Fija <code>APP_ENV=development</code>, conecta con el
-            usuario <code>root</code> de MySQL y usa secretos por defecto si no se definen
+            usuario <code>root</code> de MySQL, publica el puerto 3306 y usa secretos por defecto si no se definen
             <code>SECRET_KEY</code>, <code>ADMIN_SECRET_KEY</code> y <code>SECRET_SALT</code>. Las conexiones salen de
             <code>conexiones.docker.json</code>, que se monta en los contenedores como <code>conexiones.json</code>:
-            si se cambia <code>MYSQL_ROOT_PASSWORD</code>, hay que cambiarla también en ese archivo. No usarlo tal cual en producción; ver
-            <a href="../operacion/produccion.html">Puesta en producción</a>.</p>
+            si se cambia <code>MYSQL_ROOT_PASSWORD</code>, hay que cambiarla también en ese archivo.</p>
         </div>
 
-        <div class="aviso pendiente">
-            <p><strong>Pendiente.</strong> Comandos exactos para crear el schema dentro del contenedor y un
-            compose orientado a producción.</p>
-        </div>
+        <h2>Producción con contenedores</h2>
+        <p>El repositorio no trae un compose de producción: la instalación de referencia es un servidor Windows con
+        servicios (ver <a href="../operacion/produccion.html">Puesta en producción</a>). Si se despliega con
+        contenedores, partir de este compose y cambiar:</p>
+        <ul>
+            <li>El comando de las apps: sacar <code>command: python app.py</code> (queda el del
+                <code>Dockerfile</code>, waitress) y en <code>admin</code> usar
+                <code>waitress-serve --listen=0.0.0.0:5001 --threads=8 admin:app</code>.</li>
+            <li><code>APP_ENV=production</code> y secretos propios, desde un archivo <code>.env</code> fuera del
+                repositorio (<code>env_file</code>), sin los valores por defecto.</li>
+            <li>Un <code>conexiones.json</code> propio con un usuario de MySQL que no sea <code>root</code>.</li>
+            <li>No publicar el 3306 ni los puertos de las apps: solo el proxy inverso con HTTPS, con
+                <code>TAURUS_PROXIES=1</code> en las apps.</li>
+            <li><code>restart: unless-stopped</code> en los tres servicios y copias de seguridad del volumen de
+                MySQL con <code>mysqldump</code>.</li>
+        </ul>
 
         <div id="pager"></div>
     </main>

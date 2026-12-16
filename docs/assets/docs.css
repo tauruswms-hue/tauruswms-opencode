@@ -193,6 +193,10 @@ pre {
 }
 
 pre code { background: none; padding: 0; overflow-wrap: normal; }
+/* celdas con rutas o nombres de archivo: en pantallas anchas no se cortan a mitad de palabra */
+@media (min-width: 900px) {
+    td.sin-corte code { overflow-wrap: normal; white-space: nowrap; }
+}
 
 /* --- Scripts largos (plegables) --- */
 

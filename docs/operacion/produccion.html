@@ -14,14 +14,10 @@
         <h1>Puesta en producción</h1>
         <p class="bajada">Lista de verificación antes de exponer el sistema a usuarios reales.</p>
 
-        <div class="aviso">
-            <p><strong>Servidor.</strong> Las apps se sirven con waitress (<code>waitress-serve app:app</code> y
-            <code>admin:app</code>), como en la <a href="instalacion-lan.html">instalación en la LAN</a> y en el
-            <code>Dockerfile</code>. <code>python app.py</code> usa el servidor de desarrollo de Flask: sirve para
-            programar, no para atender usuarios. Su modo debug (depurador interactivo, que permite ejecutar código)
-            está apagado salvo que se pida con <code>TAURUS_DEBUG=1</code>; nunca se activa con
-            <code>APP_ENV=production</code> y, cuando está prendido, escucha solo en <code>127.0.0.1</code>.</p>
-        </div>
+        <p>La instalación de referencia es un servidor Windows con MySQL, las dos apps como servicios (waitress +
+        NSSM) y un proxy inverso con HTTPS delante. Es la misma base que la
+        <a href="instalacion-lan.html">instalación de pruebas en la LAN</a>, con los puntos de esta página. Para
+        contenedores, ver el final de <a href="../inicio/docker.html#produccion-con-contenedores">Docker</a>.</p>
 
         <h2>Configuración</h2>
         <ul>
@@ -32,8 +28,7 @@
                 con lectura restringida a la cuenta que ejecuta las aplicaciones. Sin el archivo, o con las
                 contraseñas de ejemplo, las apps no arrancan en producción. Ver
                 <a href="../inicio/base-de-datos/conexiones.html">Configuración de conexiones</a>.</li>
-            <li>HTTPS delante de las dos apps: en producción la cookie de sesión es <code>Secure</code> y no viaja
-                por HTTP.</li>
+            <li><code>TAURUS_PROXIES=1</code> si hay un proxy inverso delante (ver abajo).</li>
             <li>Log: nivel INFO por defecto (<code>TAURUS_LOG_LEVEL</code> lo cambia). Un error inesperado no
                 muestra su detalle al usuario: le da un código de referencia y el detalle, con el traceback, queda
                 en el log de la app con ese mismo código.</li>
@@ -44,13 +39,53 @@
             <li>Crear las bases desde los <code>create_*.sql</code> y registrar las migraciones con
                 <code>migrate.py --baseline</code>. Ver <a href="../administracion/migraciones.html">Schema y migraciones</a>.</li>
             <li>No cargar los seeds de desarrollo ni ejecutar <code>scripts/crear_tablas.py</code>.</li>
-            <li>Usuario de base con los permisos mínimos necesarios, no <code>root</code>.</li>
+            <li>Usuario de base con los permisos mínimos necesarios, no <code>root</code>: datos (SELECT, INSERT,
+                UPDATE, DELETE) sobre las tres bases para las apps; las migraciones además cambian la estructura
+                (CREATE, ALTER, INDEX, DROP).</li>
             <li>Al actualizar una instalación existente, aplicar las migraciones pendientes con
                 <code>python migrate.py --db admin</code> (y <code>wms</code>, <code>intercambio</code>). Una de
                 ellas, <code>remove_conexiones_configuracion.sql</code>, borra de la tabla
                 <code>configuracion</code> las conexiones que antes se guardaban ahí con la contraseña en texto
                 plano: aplicarla después de crear <code>conexiones.json</code>.</li>
         </ul>
+
+        <h2>Servicios</h2>
+        <p>Las apps se sirven con waitress (<code>waitress-serve app:app</code> en el 5000 y
+        <code>admin:app</code> en el 5001). <code>instalar_servicios.bat</code> las instala como servicios de
+        Windows con NSSM (<code>TaurusWMS</code> y <code>TaurusAdmin</code>, inicio automático, 8 hilos). Con
+        <code>APP_ENV=production</code> en el <code>.env</code>, los deja escuchando solo en
+        <code>127.0.0.1</code>: a los usuarios les llega únicamente lo que publica el proxy.</p>
+        <p><code>python app.py</code> usa el servidor de desarrollo de Flask: sirve para programar, no para atender
+        usuarios. Su modo debug (depurador interactivo, que permite ejecutar código) está apagado salvo que se pida
+        con <code>TAURUS_DEBUG=1</code>; nunca se activa con <code>APP_ENV=production</code> y, cuando está
+        prendido, escucha solo en <code>127.0.0.1</code>.</p>
+
+        <h2>Proxy inverso y HTTPS</h2>
+        <p>En producción la cookie de sesión es <code>Secure</code>: sin HTTPS no viaja y no se puede iniciar
+        sesión. El certificado lo atiende un proxy inverso (IIS con ARR, nginx, Caddy) que reenvía a las apps y
+        agrega los encabezados <code>X-Forwarded-For</code> y <code>X-Forwarded-Proto</code>. Ejemplo con nginx:</p>
+<pre><code>server {
+    listen 443 ssl;
+    server_name wms.empresa.com;
+    ssl_certificate     /etc/ssl/wms.crt;
+    ssl_certificate_key /etc/ssl/wms.key;
+    client_max_body_size 20m;          # importaciones de archivos
+
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+    }
+}
+# el panel admin, en otro nombre (o solo accesible desde la red interna), hacia 127.0.0.1:5001</code></pre>
+        <p>Con <code>TAURUS_PROXIES=1</code> en el <code>.env</code> las apps toman la IP y el esquema del
+        usuario de esos encabezados. Es necesario: el límite de intentos de login (5 cada 15 minutos) y el de la
+        API (60 por minuto) cuentan por IP, y sin esta opción todos los usuarios aparecerían con la IP del proxy, así
+        que cinco errores de cualquiera bloquearían el login de todos. Solo activarlo cuando las apps no son
+        accesibles sin pasar por el proxy (servicios en <code>127.0.0.1</code>): si no, cualquiera podría falsear
+        su IP con el encabezado. Con dos proxies en cadena, <code>TAURUS_PROXIES=2</code>.</p>
 
         <h2>Usuarios</h2>
         <ul>
@@ -63,10 +98,45 @@
                 ni la auditoría, y hay que instruir a los usuarios para que no usen el autoguardado del navegador.</li>
         </ul>
 
+        <h2>Logs</h2>
+        <p>Las apps escriben su log en la salida estándar. Los servicios de NSSM lo guardan en
+        <code>C:\taurus\logs\wms.log</code> y <code>admin.log</code>, con rotación a los 10 MB; en contenedores, en
+        <code>docker compose logs</code>. Cuando un usuario informa un código de error, buscarlo en el log de la
+        app que usaba: la línea con ese código tiene el usuario, el tenant, la dirección y el traceback.</p>
+
+        <h2>Copias de seguridad</h2>
+        <ul>
+            <li>Programar un respaldo diario de las tres bases (Programador de tareas o cron) con
+                <code>mysqldump --single-transaction --databases taurus_admin taurus_wms taurus_intercambio</code>,
+                guardarlo fuera del servidor y conservar varios días.</li>
+            <li>Probar cada tanto la restauración en otro servidor o en otra instancia de MySQL:
+                <code>mysql -u root -p &lt; respaldo.sql</code> recrea las tres bases.</li>
+            <li>Guardar aparte <code>.env</code> y <code>conexiones.json</code>, que no están en el repositorio ni en
+                el respaldo de la base.</li>
+        </ul>
+
+        <h2>Actualización de versiones</h2>
+        <p><code>actualizar_servidor.bat</code> (como Administrador) hace la actualización completa:</p>
+        <ol>
+            <li>Controla que la copia de trabajo no tenga cambios locales.</li>
+            <li>Detiene los servicios y respalda las tres bases en <code>C:\taurus\respaldos</code>.</li>
+            <li>Baja el código (<code>git pull --ff-only</code>) e instala las dependencias.</li>
+            <li>Muestra las migraciones pendientes y, si se confirma, las aplica en admin, wms e intercambio.</li>
+            <li>Vuelve a iniciar los servicios.</li>
+        </ol>
+        <p>Usa las credenciales de <code>C:\taurus\mysql.cnf</code> (no van en el script). Después,
+        <code>verificar_servidor.bat</code> revisa servicios, puertos, respuesta HTTP, migraciones pendientes y las
+        últimas líneas de los logs.</p>
+        <p>Si un paso falla, el script se detiene y vuelve a iniciar los servicios, pero no deshace lo que ya hizo:
+        si el código ya se había bajado, arrancan con la versión nueva. Para volver atrás, restaurar el respaldo
+        de ese momento y volver al commit anterior (<code>git checkout &lt;commit&gt;</code>: el script lo
+        muestra al empezar, como «Commit actual»).</p>
+
         <h2>Tareas programadas</h2>
         <ul>
             <li>Si se usa <a href="../integraciones/intercambio.html">Intercambio</a>, programar
                 <code>python procesar_intercambio.py</code> en cron o en el Programador de tareas.</li>
+            <li>El respaldo diario de las bases (arriba).</li>
         </ul>
 
         <h2>Mantenimiento</h2>
@@ -74,19 +144,9 @@
             <li>La auditoría del panel (<code>audit_logs</code>) crece sin límite. Limpiarla cada tanto con la
                 opción <strong>Limpiar auditoría</strong> del
                 <a href="../inicio/base-de-datos/superusuario.html#limpiar-auditoria">ejecutable de superusuario</a>.</li>
+            <li>Los límites de intentos de login y de la API se guardan en la memoria de cada app: se reinician al
+                reiniciar el servicio.</li>
         </ul>
-
-        <div class="aviso">
-            <p><strong>Instalación de pruebas.</strong> Para un servidor Windows de la red interna, sin HTTPS, hay
-            un paso a paso en <a href="instalacion-lan.html">Instalación de pruebas en la LAN</a>. Sirve de base
-            para producción (servicios con waitress y NSSM, copias de seguridad, actualización), pero no la
-            reemplaza.</p>
-        </div>
-
-        <div class="aviso pendiente">
-            <p><strong>Pendiente.</strong> Procedimiento de despliegue (servidor WSGI, proxy inverso, servicio del
-            sistema), copias de seguridad, logs y actualización de versiones.</p>
-        </div>
 
         <div id="pager"></div>
     </main>

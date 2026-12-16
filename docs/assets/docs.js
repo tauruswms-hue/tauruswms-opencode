@@ -35,8 +35,8 @@
                   ] },
                 { href: 'inicio/configuracion.html', titulo: 'Configuración General', estado: 'completa',
                   desc: 'Entorno y secretos de sesión (.env).' },
-                { href: 'inicio/docker.html', titulo: 'Docker', estado: 'borrador',
-                  desc: 'Entorno de desarrollo con docker compose.' }
+                { href: 'inicio/docker.html', titulo: 'Docker', estado: 'completa',
+                  desc: 'Entorno de desarrollo con docker compose y primera carga de las bases.' }
             ]
         },
         {
@@ -72,8 +72,8 @@
         {
             titulo: 'Módulos del WMS',
             paginas: [
-                { href: 'modulos/index.html', titulo: 'Catálogo de módulos', estado: 'borrador',
-                  desc: 'Listado de módulos y estado de su documentación.' },
+                { href: 'modulos/index.html', titulo: 'Catálogo de módulos', estado: 'completa',
+                  desc: 'Dónde está cada módulo y qué tener en cuenta.' },
                 { href: 'modulos/flujo-stock.html', titulo: 'Flujo operativo y stock', estado: 'completa',
                   desc: 'El circuito de la mercadería y las reglas de stock.' },
                 { href: 'modulos/stock.html', titulo: 'Stock', estado: 'completa',
@@ -95,7 +95,7 @@
             paginas: [
                 { href: 'integraciones/intercambio.html', titulo: 'Intercambio', estado: 'completa',
                   desc: 'Interfase por tablas con sistemas externos.' },
-                { href: 'integraciones/api.html', titulo: 'API REST', estado: 'borrador',
+                { href: 'integraciones/api.html', titulo: 'API REST', estado: 'completa',
                   desc: 'API JSON /api/v1 con token por tenant.' }
             ]
         },
@@ -104,8 +104,8 @@
             paginas: [
                 { href: 'operacion/instalacion-lan.html', titulo: 'Instalación de pruebas en la LAN', estado: 'completa',
                   desc: 'Paso a paso en un servidor Windows de la red, para las pruebas de los key users.' },
-                { href: 'operacion/produccion.html', titulo: 'Puesta en producción', estado: 'borrador',
-                  desc: 'Lista de verificación antes de salir a producción.' }
+                { href: 'operacion/produccion.html', titulo: 'Puesta en producción', estado: 'completa',
+                  desc: 'Configuración, servicios, proxy con HTTPS, respaldos y actualización.' }
             ]
         },
         {

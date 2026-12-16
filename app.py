@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 from modules.api import api_bp
 from modules.bootstrap import (
     check_default_secrets,
+    confiar_en_proxy,
     harden_session_config,
     no_store_login_responses,
     opciones_servidor_desarrollo,
@@ -131,6 +132,7 @@ check_default_secrets(APP_ENV, [
 ], logger)
 
 harden_session_config(app, APP_ENV)
+confiar_en_proxy(app, logger)
 
 csrf = CSRFProtect(app)
 csrf.exempt(api_bp)
