@@ -15,6 +15,7 @@ from werkzeug.security import check_password_hash
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.errores import error_interno
 from modules.estados import EstadoCambiado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
@@ -167,7 +168,7 @@ def recepcion_guardar():
         return redirect(url_for('movil.recepcion_listar'))
     except Exception as e:
         conn.rollback()
-        flash(f"Error al crear la recepción: {e!s}", "danger")
+        flash(error_interno("Error al crear la recepción", e), "danger")
         return redirect(url_for('movil.recepcion_listar'))
     finally:
         conn.close()
@@ -321,7 +322,7 @@ def recepcion_agregar(id_recepcion):
         return jsonify({"ok": False, "msg": str(e)})
     except Exception as e:
         conn.rollback()
-        return jsonify({"ok": False, "msg": str(e)})
+        return jsonify({"ok": False, "msg": error_interno('No se pudo guardar el ítem', e)})
     finally:
         conn.close()
 
@@ -348,7 +349,7 @@ def recepcion_eliminar_item(id_recepcion, id_detalle):
             return jsonify({"ok": True})
     except Exception as e:
         conn.rollback()
-        return jsonify({"ok": False, "msg": str(e)})
+        return jsonify({"ok": False, "msg": error_interno('No se pudo eliminar el ítem', e)})
     finally:
         conn.close()
 
@@ -414,7 +415,7 @@ def recepcion_cerrar(id_recepcion):
             return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
     except Exception as e:
         conn.rollback()
-        flash(f"Error al cerrar la recepción: {e!s}", "danger")
+        flash(error_interno("Error al cerrar la recepción", e), "danger")
         return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))
     finally:
         conn.close()
@@ -556,7 +557,7 @@ def picking_confirmar(id_omc):
             return redirect(url_for('movil.picking_listar'))
     except Exception as e:
         conn.rollback()
-        flash(f"Error al confirmar la OMC: {e!s}", "danger")
+        flash(error_interno("Error al confirmar la OMC", e), "danger")
         return redirect(url_for('movil.picking_detalle', id_omc=id_omc))
     finally:
         conn.close()

@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 from modules.admin import admin_bp, admin_limiter
 from modules.bootstrap import (
     check_default_secrets,
+    configurar_logging,
     harden_session_config,
     no_store_login_responses,
     opciones_servidor_desarrollo,
@@ -19,6 +20,7 @@ from modules.bootstrap import (
 from modules.db_config import _get_admin_connection
 from modules.sql_dialect import insert_ignore_sql
 
+configurar_logging()
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)

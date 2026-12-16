@@ -35,6 +35,7 @@ from modules.db_config import (
     get_db_engine,
     get_intercambio_connection,
 )
+from modules.errores import error_interno
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
 from modules.sql_dialect import execute_insert, in_clause_sql, set_engine
 
@@ -1113,7 +1114,7 @@ def procesar():
             flash(f"Intercambio procesado: {resultado['procesados']} aplicados, "
                   f"{resultado['errores']} con error. Revise la lista de errores.", 'warning')
     except Exception as e:
-        flash(f"Error al procesar el intercambio: {e!s}", 'danger')
+        flash(error_interno("Error al procesar el intercambio", e), 'danger')
     return redirect(url_for('intercambio.listar'))
 
 
@@ -1123,7 +1124,7 @@ def reintentar_todos():
         n = reintentar_todo(tenant_id=session.get('tenant_id'))
         flash(f"{n} registro(s) en error devuelto(s) a pendiente. Ejecute Procesar para aplicarlos.", 'info')
     except Exception as e:
-        flash(f"Error: {e!s}", 'danger')
+        flash(error_interno('No se pudieron reintentar los registros', e), 'danger')
     return redirect(url_for('intercambio.listar'))
 
 
@@ -1138,5 +1139,5 @@ def reintentar_uno(modulo, rid):
                                tabla=conf['tabla'])
         flash("Registro devuelto a pendiente. Ejecute Procesar para aplicarlo.", 'info')
     except Exception as e:
-        flash(f"Error: {e!s}", 'danger')
+        flash(error_interno('No se pudo reintentar el registro', e), 'danger')
     return redirect(url_for('intercambio.listar'))

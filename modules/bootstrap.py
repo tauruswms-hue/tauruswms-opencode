@@ -47,6 +47,27 @@ def passwords_bd(app_env, logger):
         return []
 
 
+def configurar_logging():
+    """Formato y nivel del log de las apps (sale por consola; los servicios lo guardan en archivo).
+
+    Nivel: TAURUS_LOG_LEVEL (DEBUG, INFO, WARNING...); por defecto INFO, o
+    DEBUG con TAURUS_DEBUG=1. Cada línea lleva fecha, nivel y módulo, así un
+    error con código de referencia (modules/errores.py) se ubica en el log.
+    """
+    import logging
+
+    from dotenv import load_dotenv
+    load_dotenv('.env')   # el nivel puede venir del .env, que las apps cargan después
+    nivel = os.getenv('TAURUS_LOG_LEVEL', '').strip().upper()
+    if not nivel:
+        nivel = 'DEBUG' if os.getenv('TAURUS_DEBUG', '').strip().lower() in ('1', 'true', 'si', 'yes') else 'INFO'
+    logging.basicConfig(
+        level=getattr(logging, nivel, logging.INFO),
+        format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
+    )
+
+
 def opciones_servidor_desarrollo(app_env, puerto):
     """Opciones de app.run() para arrancar con `python app.py` / `python admin.py`.
 
@@ -123,9 +144,16 @@ def register_error_handlers(app, logger, template='error.html'):
 
     @app.errorhandler(500)
     def internal_error(e):
-        logger.error('%s 500 Error en %s: %s', app_name, request_path(), e, exc_info=True)
-        return render_error(template, 500, 'Error interno del servidor',
-                            'Ocurrió un error inesperado. Contacte al administrador.')
+        from modules.errores import nueva_referencia
+        ref = nueva_referencia()
+        original = getattr(e, 'original_exception', None) or e
+        logger.error('[%s] %s 500 Error en %s: %r', ref, app_name, request_path(), original,
+                     exc_info=original if isinstance(original, BaseException) else True)
+        detalle = f'Ocurrió un error inesperado (código {ref}). Si se repite, informe el código al administrador.'
+        if wants_json() or request_path().startswith('/api/'):
+            from flask import jsonify
+            return jsonify(ok=False, success=False, error=detalle), 500
+        return render_error(template, 500, 'Error interno del servidor', detalle)
 
 
 def request_path():

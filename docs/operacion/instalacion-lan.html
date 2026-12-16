@@ -144,7 +144,8 @@ nssm set TaurusAdmin AppRotateFiles 1
 nssm set TaurusAdmin AppRotateBytes 10485760
 nssm start TaurusAdmin</code></pre>
         <p>Si un servicio no arranca, el motivo queda en <code>C:\taurus\logs\</code>. Los archivos se rotan a los
-            10 MB porque las aplicaciones registran en nivel DEBUG. Para ver o reiniciar un servicio:
+            10 MB. Las aplicaciones registran en nivel INFO; para más detalle, <code>TAURUS_LOG_LEVEL=DEBUG</code> en
+            el <code>.env</code> y reiniciar el servicio. Para ver o reiniciar un servicio:
             <code>nssm status TaurusWMS</code>, <code>nssm restart TaurusWMS</code>.</p>
 
         <h2>9. Abrir el firewall para la LAN</h2>
@@ -209,6 +210,10 @@ nssm start TaurusAdmin</code></pre>
                         <code>conexiones.json</code>. El archivo se relee solo cada 30 segundos: no hace falta
                         reiniciar los servicios.</td></tr>
                     <tr><td>Un cambio en el <code>.env</code> no se aplica</td><td>Reiniciar los dos servicios.</td></tr>
+                    <tr><td>Un mensaje dice «ocurrió un error inesperado (código A1B2C3D4)»</td><td>Buscar el código en
+                        <code>C:\taurus\logs\wms.log</code>: esa línea tiene el detalle del error, el usuario, la
+                        pantalla y el traceback. La pantalla no muestra el detalle para no exponer datos de la
+                        base.</td></tr>
                 </tbody>
             </table>
         </div>

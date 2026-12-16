@@ -24,11 +24,9 @@ from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import check_password_hash
 
-logging.basicConfig(
-    level=logging.DEBUG,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
+from modules.bootstrap import configurar_logging
+
+configurar_logging()
 logger = logging.getLogger(__name__)
 
 from modules.api import api_bp
@@ -59,6 +57,7 @@ from modules.db_config import (
     ruta_conexiones,
 )
 from modules.despacho import despacho_bp
+from modules.errores import error_archivo, error_interno
 from modules.intercambio import intercambio_bp
 from modules.inventario import inventario_bp
 from modules.materiales import materiales_bp
@@ -152,10 +151,9 @@ def verificar_mysql():
         conn.close()
         return True, "✅ Motor BD Conectado"
     except Exception as e:
-        parte1 = str(e)[:60]
-        parte2 = str(e)[60:]
-        todo = parte1 + "\n" + parte2
-        return False, f"⚠️ Motor BD no disponible: {todo!s}"
+        # El detalle (host, usuario, motivo) va al log, no a la pantalla
+        logger.warning("Motor BD no disponible: %r", e)
+        return False, "⚠️ Motor BD no disponible (detalle en el log del servidor)"
 
 
 def _version_permisos():
@@ -510,8 +508,7 @@ def login():
                 flash('Usuario o contraseña incorrectos', 'error')
 
         except Exception as e:
-            logger.error("Error en login: %s", e, exc_info=True)
-            flash(f'Error al iniciar sesión: {e!s}', 'error')
+            flash(error_interno('Error al iniciar sesión', e), 'error')
 
     return render_template('login.html')
 
@@ -645,7 +642,7 @@ def api_xlsx_sheetnames():
     try:
         return jsonify({'hojas': xlsx_sheetnames(file)})
     except Exception as e:
-        return jsonify({'error': f'Error al leer el archivo: {e!s}'}), 400
+        return jsonify({'error': error_archivo(e)}), 400
 
 
 @app.route('/sidebar-preferences', methods=['POST'])
@@ -696,8 +693,7 @@ def guardar_sidebar_preferences():
             'collapsed': preferencias,  # compatibilidad con clientes anteriores
         })
     except Exception as e:
-        logger.error("Error al guardar preferencias del sidebar: %s", e)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': error_interno('No se pudieron guardar las preferencias', e)}), 500
 
 
 # ============================================================================

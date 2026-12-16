@@ -14,6 +14,7 @@ from flask import (
 from modules.auditoria import registrar_movimiento
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.errores import error_interno
 from modules.estados import tomar_estado
 from modules.omc import ROLES_CONFIRMAN, password_del_usuario_ok
 from modules.sql_dialect import execute_insert, in_clause_sql, limit_sql
@@ -143,7 +144,7 @@ def crear():
         return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
     except Exception as e:
         conn.rollback()
-        flash(f'Error al crear inventario: {e!s}', 'danger')
+        flash(error_interno('Error al crear inventario', e), 'danger')
         return redirect(url_for('inventario.listar'))
     finally:
         conn.close()
@@ -257,7 +258,7 @@ def guardar_conteo(id_linea):
         })
     except Exception as e:
         conn.rollback()
-        return jsonify({'ok': False, 'error': str(e)}), 500
+        return jsonify({'ok': False, 'error': error_interno('No se pudo guardar el conteo', e)}), 500
     finally:
         conn.close()
 
@@ -280,7 +281,7 @@ def _cambiar_estado(id_inventario, desde, hasta, campos, mensaje_ok, mensaje_no)
                 flash(mensaje_no, 'warning')
     except Exception as e:
         conn.rollback()
-        flash(f'Error: {e!s}', 'danger')
+        flash(error_interno('No se pudo cambiar el estado del inventario', e), 'danger')
     finally:
         conn.close()
     return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
@@ -410,7 +411,7 @@ def ajustar(id_inventario):
                   'El motivo figura en la columna Resultado; hay que recontarlas.', 'warning')
     except Exception as e:
         conn.rollback()
-        flash(f'Error al ajustar el stock (sin cambios guardados): {e!s}', 'danger')
+        flash(error_interno('Error al ajustar el stock (sin cambios guardados)', e), 'danger')
     finally:
         conn.close()
     return redirect(url_for('inventario.detalle', id_inventario=id_inventario))

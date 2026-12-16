@@ -34,6 +34,9 @@
                 <a href="../inicio/base-de-datos/conexiones.html">Configuración de conexiones</a>.</li>
             <li>HTTPS delante de las dos apps: en producción la cookie de sesión es <code>Secure</code> y no viaja
                 por HTTP.</li>
+            <li>Log: nivel INFO por defecto (<code>TAURUS_LOG_LEVEL</code> lo cambia). Un error inesperado no
+                muestra su detalle al usuario: le da un código de referencia y el detalle, con el traceback, queda
+                en el log de la app con ese mismo código.</li>
         </ul>
 
         <h2>Base de datos</h2>

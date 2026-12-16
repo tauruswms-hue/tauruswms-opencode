@@ -3,6 +3,7 @@ import json
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from modules.db_config import _get_admin_connection
+from modules.errores import error_interno
 
 parametros_bp = Blueprint('parametros', __name__)
 
@@ -109,7 +110,7 @@ def actualizar():
             flash("Configuración guardada correctamente", "success")
     except Exception as e:
         conn.rollback()
-        flash(f"Error al guardar: {e!s}", "danger")
+        flash(error_interno("Error al guardar", e), "danger")
     finally:
         conn.close()
 

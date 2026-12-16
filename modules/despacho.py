@@ -14,6 +14,7 @@ from flask import (
 from modules.auditoria import registrar_movimiento
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.errores import error_interno
 from modules.estados import tomar_estado
 
 despacho_bp = Blueprint('despacho', __name__)
@@ -144,7 +145,7 @@ def despachar(id_pedido):
                 flash(f"Pedido {p['nro_pedido']}: {'; '.join(avisos)}.", "warning")
     except Exception as e:
         conn.rollback()
-        flash(f"No se pudo despachar el pedido: {e!s}", "danger")
+        flash(error_interno("No se pudo despachar el pedido", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('despacho.listar'))
@@ -183,6 +184,6 @@ def despachar_masivo():
             return jsonify({"status": "success", "message": mensaje, "despachados": despachados, "omitidos": omitidos})
     except Exception as e:
         conn.rollback()
-        return jsonify({"status": "error", "message": f"No se pudo despachar: {e!s}"}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudo despachar", e)}), 500
     finally:
         conn.close()

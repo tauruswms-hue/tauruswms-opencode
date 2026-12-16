@@ -58,7 +58,8 @@ python admin.py   # Admin — http://localhost:5001/admin
 ```
 
 Es el servidor de desarrollo de Flask, sin debug. `TAURUS_DEBUG=1` activa recarga y
-depurador (solo en `localhost`, nunca con `APP_ENV=production`). En servidores se usa
+depurador (solo en `localhost`, nunca con `APP_ENV=production`). El log sale en nivel INFO
+(`TAURUS_LOG_LEVEL` lo cambia). En servidores se usa
 waitress: `waitress-serve --listen=0.0.0.0:5000 app:app` (y `admin:app` en el 5001).
 
 No hay usuarios ni tenants por defecto. El primer usuario del panel admin se crea

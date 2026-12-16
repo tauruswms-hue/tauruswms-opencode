@@ -16,6 +16,7 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.errores import error_interno
 from modules.estados import EstadoCambiado, exigir_estado, tomar_estado
 from modules.sql_dialect import (
     cast_as_int,
@@ -385,7 +386,7 @@ def guardar():
         return redirect(url_for('omc.nueva'))
     except Exception as e:
         conn.rollback()
-        flash(f"Error al crear la OMC: {e!s}", "danger")
+        flash(error_interno("Error al crear la OMC", e), "danger")
         return redirect(url_for('omc.nueva'))
     finally:
         conn.close()
@@ -634,7 +635,7 @@ def confirmar(id_omc):
 
     except Exception as e:
         conn.rollback()
-        flash(f"Error al confirmar la OMC: {e!s}", "danger")
+        flash(error_interno("Error al confirmar la OMC", e), "danger")
     finally:
         conn.close()
 
@@ -726,7 +727,7 @@ def modificar(id_omc):
         flash(str(e), "warning")
     except Exception as e:
         conn.rollback()
-        flash(f"Error al modificar la OMC: {e!s}", "danger")
+        flash(error_interno("Error al modificar la OMC", e), "danger")
     finally:
         conn.close()
 
@@ -857,7 +858,7 @@ def anular(id_omc):
 
     except Exception as e:
         conn.rollback()
-        flash(f"Error al anular la OMC: {e!s}", "danger")
+        flash(error_interno("Error al anular la OMC", e), "danger")
     finally:
         conn.close()
 

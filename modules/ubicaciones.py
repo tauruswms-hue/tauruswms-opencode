@@ -20,6 +20,7 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.errores import error_archivo, error_interno, razon_fila
 from modules.sql_dialect import is_duplicate_key_error, quote
 
 ubicaciones_bp = Blueprint('ubicaciones', __name__)
@@ -330,7 +331,7 @@ def guardar():
         if is_duplicate_key_error(e):
             flash("Ya existe una ubicación con ese código.", "danger")
         else:
-            flash(f"Error al guardar la ubicación: {e!s}", "danger")
+            flash(error_interno("Error al guardar la ubicación", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('ubicaciones.listar'))
@@ -364,7 +365,7 @@ def eliminar(id):
                   + aviso + ' Se puede reactivar desde su edición.', "warning" if aviso else "success")
     except Exception as e:
         conn.rollback()
-        flash(f"No se pudo inactivar la ubicación: {e!s}", "danger")
+        flash(error_interno("No se pudo inactivar la ubicación", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('ubicaciones.listar'))
@@ -401,7 +402,7 @@ def importar():
     try:
         rows = parse_file(file, request.form.get('hoja'))
     except Exception as e:
-        return jsonify({'error': f'Error al leer el archivo: {e!s}'}), 400
+        return jsonify({'error': error_archivo(e)}), 400
 
     tenant_id = get_tenant_filter()
     insertados, omitidos, errores = 0, [], []
@@ -439,11 +440,11 @@ def importar():
                     ))
                     insertados += 1
             except Exception as e:
-                errores.append({'fila': i, 'codigo': codigo, 'razon': str(e)})
+                errores.append({'fila': i, 'codigo': codigo, 'razon': razon_fila(e)})
         conn.commit()
     except Exception as e:
         conn.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': error_interno('No se pudo importar el archivo', e)}), 500
     finally:
         conn.close()
     return jsonify({'insertados': insertados, 'omitidos': omitidos, 'errores': errores})

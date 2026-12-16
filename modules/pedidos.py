@@ -29,6 +29,7 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.errores import error_archivo, error_interno, razon_fila
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
@@ -628,7 +629,7 @@ def guardar():
         if is_duplicate_key_error(e):
             flash("No se pudo guardar el pedido: otro usuario tomó el mismo número. Volver a intentar.", "danger")
         else:
-            flash(f"Error al guardar el pedido: {e!s}", "danger")
+            flash(error_interno("Error al guardar el pedido", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('pedidos.listar'))
@@ -666,7 +667,7 @@ def eliminar(id_pedido):
                 flash(f"No se puede anular el pedido {p['nro_pedido']}: está en estado {p['estado']}.", "warning")
     except Exception as e:
         conn.rollback()
-        flash(f"No se pudo anular el pedido: {e!s}", "danger")
+        flash(error_interno("No se pudo anular el pedido", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('pedidos.listar'))
@@ -725,7 +726,7 @@ def eliminar_masivo():
         })
     except Exception as e:
         conn.rollback()
-        return jsonify({"status": "error", "message": f"No se pudieron anular los pedidos: {e!s}"}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudieron anular los pedidos", e)}), 500
     finally:
         conn.close()
 
@@ -847,7 +848,7 @@ def verificar_stock_masivo():
                 "fecha":           datetime.now().strftime('%d/%m/%Y %H:%M'),
             })
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudo verificar el stock", e)}), 500
     finally:
         conn.close()
 
@@ -973,7 +974,7 @@ def cambiar_ruta_transporte():
         return jsonify({"status": "error", "message": str(e)}), 400
     except Exception as e:
         conn.rollback()
-        return jsonify({"status": "error", "message": f"No se pudo aplicar el cambio: {e!s}"}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudo aplicar el cambio", e)}), 500
     finally:
         conn.close()
 
@@ -1190,7 +1191,7 @@ def contenedor_stock():
                 r['cantidad'] = float(r['cantidad'])
             return jsonify({"status": "ok", "items": rows})
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudo consultar el contenedor", e)}), 500
     finally:
         conn.close()
 
@@ -1374,7 +1375,7 @@ def picking_json():
         )
 
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": error_interno("No se pudo generar el picking", e)}), 500
     finally:
         conn.close()
 
@@ -1400,7 +1401,7 @@ def importar():
     try:
         rows = parse_file(file, request.form.get('hoja'))
     except Exception as e:
-        return jsonify({'error': f'Error al leer el archivo: {e!s}'}), 400
+        return jsonify({'error': error_archivo(e)}), 400
 
     grupos = OrderedDict()
     for i, row in enumerate(rows, 1):
@@ -1474,12 +1475,12 @@ def importar():
                     with conn.cursor() as cursor:
                         cursor.execute("DELETE FROM pedidos_detalle WHERE id_pedido = %s", (id_pedido,))
                         cursor.execute("DELETE FROM pedidos_cabecera WHERE id_pedido = %s", (id_pedido,))
-                errores.append({'fila': fila_cabecera, 'codigo': agrupador, 'razon': str(e)})
+                errores.append({'fila': fila_cabecera, 'codigo': agrupador, 'razon': razon_fila(e)})
 
         conn.commit()
     except Exception as e:
         conn.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': error_interno('No se pudo importar el archivo', e)}), 500
     finally:
         conn.close()
 

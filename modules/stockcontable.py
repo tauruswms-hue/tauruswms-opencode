@@ -16,6 +16,7 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.errores import error_archivo, error_interno
 from modules.sql_dialect import in_clause_sql, is_duplicate_key_error, limit_sql, upsert_coalesce_sql
 
 stockcontable_bp = Blueprint('stockcontable', __name__)
@@ -386,7 +387,7 @@ def editar(stock_id):
         })
     except Exception as e:
         conn.rollback()
-        return jsonify({'ok': False, 'error': f'No se pudo guardar: {e!s}'}), 500
+        return jsonify({'ok': False, 'error': error_interno('No se pudo guardar', e)}), 500
     finally:
         conn.close()
 
@@ -500,7 +501,7 @@ def importar():
     try:
         rows = parse_file(file, request.form.get('hoja'))
     except Exception as e:
-        return jsonify({'error': f'Error al leer el archivo: {e!s}'}), 400
+        return jsonify({'error': error_archivo(e)}), 400
 
     usuario = session.get('nombre', 'sistema')
     ahora = datetime.datetime.now()
@@ -543,7 +544,7 @@ def importar():
         conn.commit()
     except Exception as e:
         conn.rollback()
-        return jsonify({'error': f'No se pudo importar: {e!s}'}), 500
+        return jsonify({'error': error_interno('No se pudo importar', e)}), 500
     finally:
         conn.close()
     return jsonify({'insertados': insertados, 'omitidos': omitidos, 'errores': errores})

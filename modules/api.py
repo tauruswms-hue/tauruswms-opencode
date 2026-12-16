@@ -41,6 +41,7 @@ from flask import Blueprint, g, jsonify, request
 
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.errores import error_interno
 from modules.estados import EstadoCambiado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
@@ -126,7 +127,7 @@ def _requiere_token(f):
             cursor.close()
             conn.close()
         except Exception as e:
-            return _error(f'Error interno de autenticación: {e!s}', 500)
+            return _error(error_interno('Error interno de autenticación', e), 500)
         if not tenant:
             return _error('Token inválido', 401)
         if not tenant['activo']:

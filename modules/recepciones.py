@@ -23,6 +23,7 @@ from modules.batch_utils import (
 )
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
+from modules.errores import error_archivo, error_interno, razon_fila
 from modules.estados import exigir_estado, tomar_estado
 from modules.sql_dialect import (
     cast_as_int,
@@ -597,7 +598,7 @@ def guardar():
         if is_duplicate_key_error(e):
             flash("No se pudo crear la recepción: otro usuario tomó el mismo número. Volver a intentar.", "danger")
         else:
-            flash(f"Error al crear la recepción: {e!s}", "danger")
+            flash(error_interno("Error al crear la recepción", e), "danger")
         return redirect(url_for('recepciones.nueva'))
     finally:
         conn.close()
@@ -854,7 +855,7 @@ def guardar_item():
         conn.rollback()
         if is_duplicate_key_error(e):
             return jsonify({"ok": False, "msg": "Ese material ya está cargado en ese contenedor de la recepción."})
-        return jsonify({"ok": False, "msg": f"No se pudo guardar el renglón: {e!s}"})
+        return jsonify({"ok": False, "msg": error_interno("No se pudo guardar el renglón", e)})
     finally:
         conn.close()
 
@@ -882,7 +883,7 @@ def eliminar_item(id_detalle):
             return jsonify({"ok": True})
     except Exception as e:
         conn.rollback()
-        return jsonify({"ok": False, "msg": str(e)})
+        return jsonify({"ok": False, "msg": error_interno("No se pudo eliminar el renglón", e)})
     finally:
         conn.close()
 
@@ -962,7 +963,7 @@ def cerrar(id_recepcion):
 
     except Exception as e:
         conn.rollback()
-        flash(f"Error al cerrar la recepción (sin cambios guardados): {e!s}", "danger")
+        flash(error_interno("Error al cerrar la recepción (sin cambios guardados)", e), "danger")
         return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
     finally:
         conn.close()
@@ -1002,7 +1003,7 @@ def eliminar(id_recepcion):
             flash(f"Recepción {rec['numero']} eliminada.", "success")
     except Exception as e:
         conn.rollback()
-        flash(f"Error: {e!s}", "danger")
+        flash(error_interno("No se pudo eliminar la recepción", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('recepciones.listar'))
@@ -1109,7 +1110,7 @@ def confirmar_stock(id_recepcion):
 
     except Exception as e:
         conn.rollback()
-        flash(f"Error al confirmar la entrada: {e!s}", "danger")
+        flash(error_interno("Error al confirmar la entrada", e), "danger")
     finally:
         conn.close()
 
@@ -1144,7 +1145,7 @@ def anular(id_recepcion):
             flash(f"Recepción {rec['numero']} anulada.", "success")
     except Exception as e:
         conn.rollback()
-        flash(f"Error: {e!s}", "danger")
+        flash(error_interno("No se pudo anular la recepción", e), "danger")
     finally:
         conn.close()
     return redirect(url_for('recepciones.listar'))
@@ -1171,7 +1172,7 @@ def importar():
     try:
         rows = parse_file(file, request.form.get('hoja'))
     except Exception as e:
-        return jsonify({'error': f'Error al leer el archivo: {e!s}'}), 400
+        return jsonify({'error': error_archivo(e)}), 400
 
     grupos = OrderedDict()
     for i, row in enumerate(rows, 1):
@@ -1248,12 +1249,12 @@ def importar():
                 if id_recepcion:
                     with conn.cursor() as cursor:
                         cursor.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s", (id_recepcion,))
-                errores.append({'fila': fila_cabecera, 'codigo': agrupador, 'razon': str(e)})
+                errores.append({'fila': fila_cabecera, 'codigo': agrupador, 'razon': razon_fila(e)})
 
         conn.commit()
     except Exception as e:
         conn.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': error_interno('No se pudo importar el archivo', e)}), 500
     finally:
         conn.close()
 
