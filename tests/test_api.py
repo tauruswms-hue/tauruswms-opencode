@@ -219,6 +219,10 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         })
         assert resp.status_code == 200
         assert resp.get_json()['ok'] is True
+        # forma anterior: avisa a la integración cuál es el reemplazo
+        assert resp.headers['Deprecation'] == 'true'
+        assert resp.headers['Link'] == f'</api/v1/recepciones/{numero}/items>; rel="successor-version"'
+        assert f'POST /api/v1/recepciones/{numero}/items' in resp.get_json()['aviso']
 
         # Cerrar -> genera stock (Saliendo/Entrando) + OMC
         resp = client.post(f'/api/v1/recepciones/{numero}/cerrar', headers=headers, json={})

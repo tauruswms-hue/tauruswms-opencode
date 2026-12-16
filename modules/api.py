@@ -15,7 +15,7 @@ Endpoints:
   POST   /api/v1/recepciones/<numero>/items    agrega/actualiza ítems en lote (todo o nada, ?validar=1)
   PUT    /api/v1/recepciones/<numero>/items    reemplaza todo el detalle
   DELETE /api/v1/recepciones/<numero>/items/<contenedor>/<material>
-  POST /api/v1/recepciones/<numero>/agregar-item   un ítem (forma anterior a /items)
+  POST /api/v1/recepciones/<numero>/agregar-item   un ítem (forma anterior a /items; responde Deprecation: true)
   POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock + una OMC por destino)
 
 Recepciones: `referencia_externa` (remito, OC...) es opcional y no se repite por
@@ -34,16 +34,16 @@ errores de ítem traen item, campo, codigo y mensaje. Al cerrar,
 import datetime
 import hashlib
 import json
+import logging
 from decimal import Decimal
 from functools import wraps
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, make_response, request
 
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado
-from modules.numeracion import insertar_numerado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     _cantidad,
@@ -52,6 +52,7 @@ from modules.recepciones import (
     cerrar_en_almacenamiento,
     contenedor_item,
     contenedores_items,
+    crear_cabecera_recepcion,
     material_unico_en_contenedor,
     recepcion_con_referencia,
     referencia_externa,
@@ -64,6 +65,7 @@ from modules.sql_dialect import (
 )
 
 api_bp = Blueprint('api', __name__, url_prefix='/api/v1')
+logger = logging.getLogger(__name__)
 
 _MAX_LIMITE = 500
 
@@ -101,6 +103,32 @@ def _bool_param(nombre, default=True):
     if valor is None:
         return default
     return valor.strip().lower() in ('1', 'true', 'si', 'yes')
+
+
+def _forma_anterior(sucesor):
+    """Marca un endpoint que se va a retirar: avisa en cada respuesta y deja rastro en el log.
+
+    Encabezados `Deprecation: true` y `Link: <sucesor>; rel="successor-version"`,
+    más `aviso` en el JSON. El log (INFO, con el tenant) dice qué integraciones
+    lo siguen usando, para saber cuándo se puede retirar.
+    """
+    def decorador(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            respuesta = make_response(f(*args, **kwargs))
+            url = sucesor.format(**kwargs)
+            respuesta.headers['Deprecation'] = 'true'
+            respuesta.headers['Link'] = f'<{url}>; rel="successor-version"'
+            if respuesta.is_json and isinstance(respuesta.get_json(silent=True), dict):
+                datos = respuesta.get_json()
+                datos['aviso'] = (f'Este endpoint es la forma anterior y se va a retirar: usar POST {url} '
+                                  '(mismos campos, en lote).')
+                respuesta.set_data(json.dumps(datos, ensure_ascii=False))
+            logger.info('API forma anterior %s usada por el tenant %s (%s)', request.path,
+                        getattr(g, 'tenant_codigo', '?'), respuesta.status_code)
+            return respuesta
+        return wrapper
+    return decorador
 
 
 def _requiere_token(f):
@@ -455,7 +483,7 @@ def omcs_listar():
 # ============================================================================
 # OPERACIONES DE STOCK (escritura)
 # ============================================================================
-def _buscar_ubicacion(cursor, codigo, tenant_id):
+def buscar_ubicacion(cursor, codigo, tenant_id):
     cursor.execute(f"""
         SELECT id, codigo, activo FROM ubicaciones
         WHERE codigo = %s AND (%s IS NULL OR tenant_id = %s)
@@ -502,7 +530,7 @@ def _renglon_api(item):
 _MODOS_ITEMS = ('reemplazar', 'sumar')
 
 
-def _error_item(i, item, e, compat=False):
+def error_item_recepcion(i, item, e, compat=False):
     """Error de un ítem: número, material, campo, código fijo y mensaje."""
     material = str(item.get('material_codigo') or '').strip() if isinstance(item, dict) else ''
     error = {
@@ -517,7 +545,7 @@ def _error_item(i, item, e, compat=False):
     return error
 
 
-def _aplicar_item(cursor, rec, item, modo, tenant_id):
+def aplicar_item_recepcion(cursor, rec, item, modo, tenant_id):
     """Graba un ítem en la recepción y devuelve cómo quedó el renglón.
 
     El renglón se identifica por contenedor + material (un material va una sola vez
@@ -644,9 +672,9 @@ def _cargar_items(numero, reemplazar_todo):
             resultados, errores = [], []
             for i, item in enumerate(items, 1):
                 try:
-                    resultados.append({'item': i, **_aplicar_item(cursor, rec, item, modo, tenant_id)})
+                    resultados.append({'item': i, **aplicar_item_recepcion(cursor, rec, item, modo, tenant_id)})
                 except DatoInvalido as e:
-                    errores.append(_error_item(i, item, e))
+                    errores.append(error_item_recepcion(i, item, e))
             if errores:
                 conn.rollback()
                 return jsonify({'ok': False, 'errores': errores,
@@ -743,37 +771,26 @@ def recepciones_crear():
                                 'numero': existente['numero'], 'contenedor': existente['id_contenedor'],
                                 'estado': existente['estado'], 'referencia_externa': referencia,
                                 'items_insertados': 0, 'errores': []})
-            ubic_recep = _buscar_ubicacion(cursor, ubic_recep_cod, tenant_id)
+            ubic_recep = buscar_ubicacion(cursor, ubic_recep_cod, tenant_id)
             if not ubic_recep:
                 return _error(f'Ubicación de recepción "{ubic_recep_cod}" no encontrada', 404)
             id_dest = None
             if ubic_dest_cod:
-                dest = _buscar_ubicacion(cursor, ubic_dest_cod, tenant_id)
+                dest = buscar_ubicacion(cursor, ubic_dest_cod, tenant_id)
                 if not dest:
                     return _error(f'Ubicación destino "{ubic_dest_cod}" no encontrada', 404)
                 id_dest = dest['id']
 
-            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
-                INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
-                     id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (prov['id'], referencia, ubic_recep['id'], id_dest, '',
-                  observaciones, 'API', tenant_id))
-            contenedor = f'RC{id_recepcion:05d}'
-            cursor.execute(
-                "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s "
-                "AND (%s IS NULL OR tenant_id = %s)",
-                (contenedor, id_recepcion, tenant_id, tenant_id)
-            )
+            numero, id_recepcion, contenedor = crear_cabecera_recepcion(
+                cursor, tenant_id, prov['id'], referencia, ubic_recep['id'], id_dest, observaciones, 'API')
 
             rec = {'id_recepcion': id_recepcion, 'id_proveedor': prov['id'], 'id_contenedor': contenedor}
             errores, insertados = [], 0
             for i, item in enumerate(items, 1):
                 try:
-                    _aplicar_item(cursor, rec, item, 'nuevo', tenant_id)
+                    aplicar_item_recepcion(cursor, rec, item, 'nuevo', tenant_id)
                 except DatoInvalido as e:
-                    errores.append(_error_item(i, item, e, compat=True))
+                    errores.append(error_item_recepcion(i, item, e, compat=True))
                     continue
                 insertados += 1
 
@@ -792,6 +809,7 @@ def recepciones_crear():
 
 
 @api_bp.route('/recepciones/<numero>/agregar-item', methods=['POST'])
+@_forma_anterior('/api/v1/recepciones/{numero}/items')
 @_requiere_token
 def recepciones_agregar_item(numero):
     d = request.get_json(silent=True) or {}
@@ -904,7 +922,7 @@ def recepciones_cerrar(numero):
             id_comun = recepcion.get('id_ubicacion_destino')
             dest_cod = str(d.get('ubicacion_destino_codigo', '') or '').strip()
             if dest_cod:
-                dest = _buscar_ubicacion(cursor, dest_cod, tenant_id)
+                dest = buscar_ubicacion(cursor, dest_cod, tenant_id)
                 if not dest:
                     return _error(f'Ubicación destino "{dest_cod}" no encontrada', 404)
                 id_comun = dest['id']
@@ -915,7 +933,7 @@ def recepciones_cerrar(numero):
             for cont in contenedores_items(items, recepcion):
                 cod = str(por_contenedor.get(cont, '') or '').strip()
                 if cod:
-                    dest = _buscar_ubicacion(cursor, cod, tenant_id)
+                    dest = buscar_ubicacion(cursor, cod, tenant_id)
                     if not dest:
                         return _error(f'Ubicación destino "{cod}" no encontrada', 404)
                     destinos[cont] = dest['id']

@@ -29,6 +29,11 @@
                 contraseñas de ejemplo, las apps no arrancan en producción. Ver
                 <a href="../inicio/base-de-datos/conexiones.html">Configuración de conexiones</a>.</li>
             <li><code>TAURUS_PROXIES=1</code> si hay un proxy inverso delante (ver abajo).</li>
+            <li><code>TAURUS_LIMITER_STORAGE</code>: dónde se cuentan los intentos de login y los pedidos a la
+                API. Por defecto en la memoria de cada app, que alcanza con un solo proceso de waitress (los hilos
+                la comparten). Con varios procesos o servidores, un almacén compartido
+                (<code>redis://host:6379</code>, que necesita el paquete <code>redis</code>); si no, cada proceso
+                cuenta por su lado.</li>
             <li>Log: nivel INFO por defecto (<code>TAURUS_LOG_LEVEL</code> lo cambia). Un error inesperado no
                 muestra su detalle al usuario: le da un código de referencia y el detalle, con el traceback, queda
                 en el log de la app con ese mismo código.</li>
@@ -142,8 +147,8 @@
             <li>La auditoría del panel (<code>audit_logs</code>) crece sin límite. Limpiarla cada tanto con la
                 opción <strong>Limpiar auditoría</strong> del
                 <a href="../inicio/base-de-datos/superusuario.html#limpiar-auditoria">ejecutable de superusuario</a>.</li>
-            <li>Los límites de intentos de login y de la API se guardan en la memoria de cada app: se reinician al
-                reiniciar el servicio.</li>
+            <li>Con el almacén por defecto, los límites de intentos de login y de la API se reinician al reiniciar
+                el servicio.</li>
         </ul>
 
         <div id="pager"></div>

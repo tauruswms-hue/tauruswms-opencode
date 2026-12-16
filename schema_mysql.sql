@@ -1000,6 +1000,30 @@ CREATE INDEX `idx_int_ped_tenant` ON `intercambio_pedidos` (`tenant_codigo`);
 CREATE INDEX `idx_int_ped_estado` ON `intercambio_pedidos` (`estado`);
 CREATE INDEX `idx_int_ped_nro` ON `intercambio_pedidos` (`nro_pedido`);
 
+-- --- intercambio_recepciones ---;
+CREATE TABLE `intercambio_recepciones` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `proveedor_codigo` varchar(50) NOT NULL,
+    `referencia_externa` varchar(50) NOT NULL,
+    `ubicacion_recep_codigo` varchar(100),
+    `ubicacion_destino_codigo` varchar(100),
+    `observaciones` text,
+    `items_json` text,
+    `accion` varchar(20) NOT NULL DEFAULT 'alta',
+    `estado` ENUM('pendiente','procesado','error') NOT NULL DEFAULT 'pendiente',
+    `intentos` int NOT NULL DEFAULT 0,
+    `error_mensaje` text,
+    `id_recepcion_wms` int,
+    `numero_recepcion_wms` varchar(30),
+    `fecha_carga` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_procesado` datetime,
+    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_rec_tenant` ON `intercambio_recepciones` (`tenant_codigo`);
+CREATE INDEX `idx_int_rec_estado` ON `intercambio_recepciones` (`estado`);
+CREATE INDEX `idx_int_rec_ref` ON `intercambio_recepciones` (`proveedor_codigo`, `referencia_externa`);
+
 -- --- intercambio_log ---;
 CREATE TABLE `intercambio_log` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

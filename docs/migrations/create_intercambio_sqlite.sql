@@ -159,6 +159,30 @@ CREATE INDEX IF NOT EXISTS "idx_int_ped_tenant" ON "intercambio_pedidos" ("tenan
 CREATE INDEX IF NOT EXISTS "idx_int_ped_estado" ON "intercambio_pedidos" ("estado");
 CREATE INDEX IF NOT EXISTS "idx_int_ped_nro" ON "intercambio_pedidos" ("nro_pedido");
 
+-- --- intercambio_recepciones ---;
+CREATE TABLE IF NOT EXISTS "intercambio_recepciones" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "proveedor_codigo" TEXT NOT NULL,
+    "referencia_externa" TEXT NOT NULL,
+    "ubicacion_recep_codigo" TEXT,
+    "ubicacion_destino_codigo" TEXT,
+    "observaciones" text,
+    "items_json" text,
+    "accion" TEXT NOT NULL DEFAULT 'alta',
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "error_mensaje" text,
+    "id_recepcion_wms" INTEGER,
+    "numero_recepcion_wms" TEXT,
+    "fecha_carga" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_procesado" TEXT,
+    "updated_at" TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS "idx_int_rec_tenant" ON "intercambio_recepciones" ("tenant_codigo");
+CREATE INDEX IF NOT EXISTS "idx_int_rec_estado" ON "intercambio_recepciones" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_rec_ref" ON "intercambio_recepciones" ("proveedor_codigo", "referencia_externa");
+
 -- --- intercambio_log ---;
 CREATE TABLE IF NOT EXISTS "intercambio_log" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,

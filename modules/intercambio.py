@@ -11,6 +11,8 @@ Modulos soportados (ver MODULOS):
 - transportes:  intercambio_transportes       -> wms.transportes
 - transporte_rutas: intercambio_transporte_rutas -> wms.transporte_rutas (asignacion)
 - clientes:     intercambio_clientes          -> wms.clientes
+- recepciones:  intercambio_recepciones       -> wms.recepciones_cabecera + recepciones_detalle
+                (remitos / OC anunciados; clave proveedor_codigo + referencia_externa)
 - pedidos:      intercambio_pedidos           -> wms.pedidos_cabecera + pedidos_detalle
 
 - procesar_intercambio(): procesa todos los modulos en orden de dependencia
@@ -28,6 +30,8 @@ import logging
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
+from modules.api import aplicar_item_recepcion, buscar_ubicacion, error_item_recepcion
+from modules.batch_utils import DatoInvalido
 from modules.cuit import cuit_para_guardar
 from modules.db_config import (
     _get_admin_connection,
@@ -36,7 +40,9 @@ from modules.db_config import (
     get_intercambio_connection,
 )
 from modules.errores import error_interno
+from modules.estados import tomar_estado
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
+from modules.recepciones import crear_cabecera_recepcion, recepcion_con_referencia, referencia_externa
 from modules.sql_dialect import execute_insert, in_clause_sql, set_engine
 
 logger = logging.getLogger(__name__)
@@ -660,6 +666,123 @@ def _aplicar_registro_pedido(reg, conn_wms, cursor_wms, cursor_admin):
     return True, mensaje, pedido_id
 
 
+USUARIO_INTERCAMBIO = 'INTERCAMBIO'
+
+
+def _items_recepcion_json(items_json):
+    """Lista de ítems de items_json (mismos campos que los ítems de la API de recepciones)."""
+    texto = str(items_json or '').strip()
+    if not texto:
+        raise ValueError('items_json está vacío: la recepción tiene que traer al menos un ítem')
+    try:
+        data = json.loads(texto)
+    except ValueError as e:
+        raise ValueError(f"items_json no es JSON válido: {texto[:200]}") from e
+    if not isinstance(data, list) or not data:
+        raise ValueError('items_json tiene que ser una lista con al menos un ítem')
+    return data
+
+
+def _aplicar_registro_recepcion(reg, conn_wms, cursor_wms, cursor_admin):
+    """Aplica un registro de intercambio_recepciones (upsert por proveedor + referencia externa).
+
+    La clave es la misma que usa la API: una recepción no anulada del proveedor con esa
+    referencia (remito, OC). Cabecera en columnas e ítems en items_json, con los campos y las
+    reglas de la API (material del proveedor, lote si tiene trazabilidad, contenedor...):
+      - alta / modificacion: si no existe la crea Abierta; si existe y sigue Abierta le
+        actualiza la cabecera y reemplaza todos los renglones. Todo o nada: un ítem con
+        error deja el registro en error sin grabar nada.
+      - baja: anula la recepción si sigue Abierta (todavía no movió stock).
+    Una recepción ya cerrada o confirmada no se toca. Devuelve también el número REC- para
+    que el sistema externo lo vea en numero_recepcion_wms.
+    """
+    tenant_codigo = (reg.get('tenant_codigo') or '').strip()
+    proveedor_codigo = (reg.get('proveedor_codigo') or '').strip()
+    if not tenant_codigo:
+        raise ValueError('Falta tenant_codigo')
+    if not proveedor_codigo:
+        raise ValueError('Falta proveedor_codigo')
+    try:
+        referencia = referencia_externa(reg.get('referencia_externa'))
+    except DatoInvalido as e:
+        raise ValueError(str(e)) from e
+    if not referencia:
+        raise ValueError('Falta referencia_externa (remito u orden de compra)')
+
+    tenant_id = _obtener_tenant_id(tenant_codigo, cursor_admin)
+    if not tenant_id:
+        raise ValueError(f"Tenant '{tenant_codigo}' no encontrado en taurus_admin")
+    cursor_wms.execute("SELECT id FROM proveedores WHERE codigo = %s AND tenant_id = %s",
+                       (proveedor_codigo, tenant_id))
+    prov = cursor_wms.fetchone()
+    if not prov:
+        raise ValueError(f"Proveedor '{proveedor_codigo}' no encontrado en el WMS")
+
+    accion = (reg.get('accion') or 'alta').strip().lower()
+    existente = recepcion_con_referencia(cursor_wms, prov['id'], referencia, tenant_id)
+    if existente:
+        # bloquea la recepción: una confirmación o un cierre simultáneo espera, y al revés
+        cursor_wms.execute("SELECT id_recepcion, numero, estado, id_contenedor FROM recepciones_cabecera "
+                           "WHERE id_recepcion = %s FOR UPDATE", (existente['id_recepcion'],))
+        existente = cursor_wms.fetchone()
+        if (existente['estado'] or '').upper() != 'ABIERTA':
+            raise ValueError(f"La recepción {existente['numero']} ({proveedor_codigo} / {referencia}) "
+                             f"está {existente['estado']}: ya no se puede modificar ni dar de baja")
+        extras = {'numero_recepcion_wms': existente['numero']}
+
+    if accion == 'baja':
+        if not existente:
+            return True, 'sin recepción para dar de baja', None
+        tomar_estado(cursor_wms, 'recepciones_cabecera', 'id_recepcion', existente['id_recepcion'],
+                     'Abierta', 'Anulada', tenant_id, fecha_cierre=_now(), usuario_cierre=USUARIO_INTERCAMBIO)
+        return True, 'recepción anulada', existente['id_recepcion'], extras
+
+    items = _items_recepcion_json(reg.get('items_json'))
+    ubic_recep_cod = (reg.get('ubicacion_recep_codigo') or '').strip()
+    if not ubic_recep_cod:
+        raise ValueError('Falta ubicacion_recep_codigo')
+    ubic_recep = buscar_ubicacion(cursor_wms, ubic_recep_cod, tenant_id)
+    if not ubic_recep:
+        raise ValueError(f"Ubicación de recepción '{ubic_recep_cod}' no encontrada en el WMS")
+    id_destino = None
+    ubic_dest_cod = (reg.get('ubicacion_destino_codigo') or '').strip()
+    if ubic_dest_cod:
+        destino = buscar_ubicacion(cursor_wms, ubic_dest_cod, tenant_id)
+        if not destino:
+            raise ValueError(f"Ubicación destino '{ubic_dest_cod}' no encontrada en el WMS")
+        id_destino = destino['id']
+    observaciones = (reg.get('observaciones') or '').strip() or None
+
+    if existente:
+        id_recepcion, contenedor = existente['id_recepcion'], existente['id_contenedor']
+        cursor_wms.execute("""
+            UPDATE recepciones_cabecera SET id_ubicacion_recep = %s, id_ubicacion_destino = %s,
+                observaciones = %s
+            WHERE id_recepcion = %s
+        """, (ubic_recep['id'], id_destino, observaciones, id_recepcion))
+        cursor_wms.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s", (id_recepcion,))
+        mensaje = 'actualizada'
+    else:
+        numero, id_recepcion, contenedor = crear_cabecera_recepcion(
+            cursor_wms, tenant_id, prov['id'], referencia, ubic_recep['id'], id_destino, observaciones,
+            USUARIO_INTERCAMBIO)
+        extras = {'numero_recepcion_wms': numero}
+        mensaje = 'insertada'
+
+    rec = {'id_recepcion': id_recepcion, 'id_proveedor': prov['id'], 'id_contenedor': contenedor}
+    errores = []
+    for i, item in enumerate(items, 1):
+        try:
+            aplicar_item_recepcion(cursor_wms, rec, item, 'nuevo', tenant_id)
+        except DatoInvalido as e:
+            errores.append(error_item_recepcion(i, item, e))
+    if errores:
+        detalle = '; '.join(f"ítem {e['item']}" + (f" ({e['material']})" if e['material'] else '')
+                            + f" [{e['codigo']}]: {e['mensaje']}" for e in errores)
+        raise ValueError(f'{len(errores)} de {len(items)} ítems con errores, no se grabó nada: {detalle}')
+    return True, mensaje, id_recepcion, extras
+
+
 # ============================================================================
 # CATALOGO DE MODULOS
 # ============================================================================
@@ -695,6 +818,12 @@ MODULOS = {
         'id_wms': 'id_material_wms',
         'aplicar': _aplicar_registro_material,
     },
+    'recepciones': {
+        'nombre': 'Recepciones',
+        'tabla': 'intercambio_recepciones',
+        'id_wms': 'id_recepcion_wms',
+        'aplicar': _aplicar_registro_recepcion,
+    },
     'pedidos': {
         'nombre': 'Pedidos',
         'tabla': 'intercambio_pedidos',
@@ -704,7 +833,7 @@ MODULOS = {
 }
 
 # Orden de procesamiento: primero lo que otros modulos referencian.
-ORDEN_PROCESO = ['rutas', 'transportes', 'transporte_rutas', 'clientes', 'materiales', 'pedidos']
+ORDEN_PROCESO = ['rutas', 'transportes', 'transporte_rutas', 'clientes', 'materiales', 'recepciones', 'pedidos']
 
 
 def _referencia_registro(modulo, reg):
@@ -713,6 +842,8 @@ def _referencia_registro(modulo, reg):
         return f"{reg.get('transporte_codigo')} -> {reg.get('ruta_nombre')}"
     if modulo == 'pedidos':
         return (reg.get('nro_pedido') or '')
+    if modulo == 'recepciones':
+        return f"{reg.get('proveedor_codigo') or ''} / {reg.get('referencia_externa') or ''}"
     return (reg.get('codigo') or reg.get('nombre_ruta') or reg.get('nombre')
             or reg.get('razonsocial') or '')
 
@@ -751,7 +882,9 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
 
     - tabla: nombre de la tabla en taurus_intercambio.
     - id_wms_col: columna de la tabla que guarda el id resultante en el WMS (o None).
-    - aplicar_func: funcion (reg, conn_wms, cursor_wms, cursor_admin) -> (ok, mensaje, wms_id).
+    - aplicar_func: funcion (reg, conn_wms, cursor_wms, cursor_admin) -> (ok, mensaje, wms_id)
+      o (ok, mensaje, wms_id, extras), con extras = {columna: valor} a guardar también en el
+      registro de intercambio (columnas fijas del módulo, nunca datos del registro).
       Debe lanzar ValueError ante error (el mensaje se guarda en el registro).
     - conn_int/conn_wms/conn_admin: conexiones inyectables para testing.
     Devuelve dict {procesados, errores, errores_detalle, aviso}.
@@ -794,8 +927,12 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
         for reg in registros:
             reg = dict(reg)
             rid = reg['id']
+            extras = {}
             try:
-                ok, mensaje, wms_id = aplicar_func(reg, conn_wms, cursor_wms, cursor_admin)
+                resultado = aplicar_func(reg, conn_wms, cursor_wms, cursor_admin)
+                ok, mensaje, wms_id = resultado[:3]
+                if len(resultado) > 3:
+                    extras = resultado[3] or {}
                 conn_wms.commit()
             except Exception as e:
                 conn_wms.rollback()
@@ -805,13 +942,14 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
             if ok:
                 procesados += 1
                 if id_wms_col:
+                    columnas_extra = ''.join(f', {c} = %s' for c in extras)
                     cursor_int.execute(f"""
                         UPDATE {tabla}
                         SET estado = 'procesado', error_mensaje = NULL,
                             {id_wms_col} = %s, intentos = intentos + 1,
-                            fecha_procesado = %s, updated_at = %s
+                            fecha_procesado = %s, updated_at = %s{columnas_extra}
                         WHERE id = %s
-                    """, (wms_id, ahora, ahora, rid))
+                    """, (wms_id, ahora, ahora, *extras.values(), rid))
                 else:
                     cursor_int.execute(f"""
                         UPDATE {tabla}
@@ -885,6 +1023,14 @@ def procesar_intercambio_clientes(tenant_id=None, conn_int=None, conn_wms=None,
         'clientes', tenant_id, conn_int, conn_wms, conn_admin, usuario)
 
 
+def procesar_intercambio_recepciones(tenant_id=None, conn_int=None, conn_wms=None,
+                                     conn_admin=None, usuario=None):
+    """Lee registros 'pendiente' de intercambio_recepciones y los aplica en el WMS."""
+    return _procesar_tabla_intercambio(
+        'intercambio_recepciones', 'id_recepcion_wms', _aplicar_registro_recepcion,
+        'recepciones', tenant_id, conn_int, conn_wms, conn_admin, usuario)
+
+
 def procesar_intercambio_pedidos(tenant_id=None, conn_int=None, conn_wms=None,
                                  conn_admin=None, usuario=None):
     """Lee registros 'pendiente' de intercambio_pedidos y los aplica en el WMS."""
@@ -897,7 +1043,8 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
                          conn_admin=None, usuario=None, modulos=None):
     """Procesa todos los modulos de intercambio en orden de dependencia.
 
-    Orden por defecto: rutas -> transportes -> transporte_rutas -> clientes -> materiales.
+    Orden por defecto (ORDEN_PROCESO): rutas -> transportes -> transporte_rutas -> clientes ->
+    materiales -> recepciones -> pedidos.
     Devuelve dict {procesados, errores, errores_detalle, aviso}.
     """
     if modulos is None:
@@ -1015,6 +1162,9 @@ def _normalizar_registro(modulo, reg):
     elif modulo == 'pedidos':
         referencia = reg.get('nro_pedido')
         nombre = reg.get('cliente_codigo')
+    elif modulo == 'recepciones':
+        referencia = reg.get('referencia_externa')
+        nombre = ' '.join(x for x in (reg.get('proveedor_codigo'), reg.get('numero_recepcion_wms')) if x)
     else:
         referencia = reg.get('codigo')
         nombre = reg.get('nombre') or reg.get('razonsocial')

@@ -290,3 +290,11 @@ def test_login_bloqueado_muestra_pagina_en_espanol(client):
         assert 'Demasiados intentos' in resp.get_data(as_text=True)
     finally:
         wms.limiter.reset()
+
+
+def test_almacen_de_limites_configurable(monkeypatch):
+    from modules.bootstrap import almacen_limites
+    monkeypatch.delenv('TAURUS_LIMITER_STORAGE', raising=False)
+    assert almacen_limites() == 'memory://'
+    monkeypatch.setenv('TAURUS_LIMITER_STORAGE', 'redis://cache:6379')
+    assert almacen_limites() == 'redis://cache:6379'

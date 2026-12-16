@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 from modules.api import api_bp
 from modules.bootstrap import (
+    almacen_limites,
     check_default_secrets,
     confiar_en_proxy,
     harden_session_config,
@@ -137,7 +138,7 @@ confiar_en_proxy(app, logger)
 csrf = CSRFProtect(app)
 csrf.exempt(api_bp)
 
-limiter = Limiter(key_func=get_remote_address, storage_uri="memory://", app=app)
+limiter = Limiter(key_func=get_remote_address, storage_uri=almacen_limites(), app=app)
 limiter.limit("60 per minute")(api_bp)
 
 register_error_handlers(app, logger)

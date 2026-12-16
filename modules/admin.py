@@ -16,6 +16,7 @@ from flask_limiter.util import get_remote_address
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from modules.api import _hash_token
+from modules.bootstrap import almacen_limites
 from modules.cuit import CUIT_INVALIDO, normalizar_cuit
 from modules.db_config import (
     ConexionesError,
@@ -40,7 +41,7 @@ from modules.sql_dialect import execute_insert, is_duplicate_key_error, limit_sq
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
-admin_limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
+admin_limiter = Limiter(key_func=get_remote_address, storage_uri=almacen_limites())
 
 env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
 load_dotenv(dotenv_path=env_path)

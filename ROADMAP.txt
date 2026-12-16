@@ -362,18 +362,25 @@ fallar en uso real.
       confirmar/anular/modificar sin pisarse entre si.
   [x] Documentacion interna completa (Docker, produccion, API, catalogo de
       modulos). Soporte de proxy inverso (TAURUS_PROXIES).
+  [x] Copias de seguridad: respaldar_bases.bat / restaurar_bases.bat y
+      control en verificar_servidor.bat (falta crear la tarea en cada servidor).
+  [x] API: limitador con almacen configurable (TAURUS_LIMITER_STORAGE),
+      aviso de forma anterior en agregar-item. Recepciones por Intercambio
+      (intercambio_recepciones, mismas reglas que la API).
 
 ABIERTO
-  [ ] Copias de seguridad: confirmar que QA y produccion tienen respaldo
-      programado y documentar el procedimiento de restore.
-  [ ] API: limitador en memoria (no se comparte entre procesos), retirar
-      agregar-item avisando a los integradores, recepciones por Intercambio.
+  [ ] Crear la tarea TaurusRespaldo en QA y produccion y definir
+      COPIA_EXTERNA (docs/operacion/respaldos.html).
+  [ ] Retirar POST /api/v1/recepciones/<numero>/agregar-item cuando el log
+      ("API forma anterior") muestre que ninguna integracion lo usa. Ya avisa
+      con Deprecation/Link en cada respuesta.
   [ ] Migraciones solo para MySQL: decidir si se soportan oficialmente los
       otros motores (por ahora el foco es MySQL).
   [ ] Maestros (materiales, clientes, ubicaciones) cargan todo el listado:
       revisar si crecen mucho.
-  [ ] Documentacion: columnas de las tablas de Intercambio y como pasa a
-      Preparado un pedido en Trabajo sin OMC.
+  [ ] Documentacion: columnas de las tablas de Intercambio (salvo
+      recepciones, ya documentada) y como pasa a Preparado un pedido en
+      Trabajo sin OMC.
   [ ] Ideas sin fecha: reportes en PDF (hoy CSV/XLSX/JSON; en PDF solo las
       fichas de materiales).
 

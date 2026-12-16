@@ -39,7 +39,10 @@
                         <td><code>transporte_codigo</code> + <code>ruta_nombre</code></td><td>Elimina la asignación.</td></tr>
                     <tr><td>4</td><td><code>intercambio_clientes</code></td><td><code>clientes</code></td><td><code>codigo</code></td><td>Desactiva.</td></tr>
                     <tr><td>5</td><td><code>intercambio_materiales</code></td><td><code>materiales</code></td><td><code>codigo</code></td><td>Desactiva.</td></tr>
-                    <tr><td>6</td><td><code>intercambio_pedidos</code></td><td><code>pedidos_cabecera</code> + <code>pedidos_detalle</code></td>
+                    <tr><td>6</td><td><code>intercambio_recepciones</code></td><td><code>recepciones_cabecera</code> +
+                        <code>recepciones_detalle</code></td><td><code>proveedor_codigo</code> +
+                        <code>referencia_externa</code></td><td>Anula la recepción solo si sigue <code>Abierta</code>.</td></tr>
+                    <tr><td>7</td><td><code>intercambio_pedidos</code></td><td><code>pedidos_cabecera</code> + <code>pedidos_detalle</code></td>
                         <td><code>nro_pedido</code></td><td>Borra el pedido solo si sigue <code>Pendiente</code>.</td></tr>
                 </tbody>
             </table>
@@ -48,6 +51,8 @@
         <h3>Referencias entre módulos</h3>
         <ul>
             <li>Clientes: <code>ruta_nombre</code> y <code>transporte_codigo</code>.</li>
+            <li>Recepciones: <code>proveedor_codigo</code>, <code>ubicacion_recep_codigo</code>,
+                <code>ubicacion_destino_codigo</code> y, en cada ítem, <code>material_codigo</code>.</li>
             <li>Pedidos: <code>cliente_codigo</code>, <code>ruta_nombre</code>, <code>transporte_codigo</code> y
                 <code>clase_nombre</code>.</li>
         </ul>
@@ -63,6 +68,50 @@
 <pre><code>[
   { "material_codigo": "MAT001", "cantidad": 10, "tipo_stock": "Libre Venta" }
 ]</code></pre>
+
+        <h3>Recepciones (remitos anticipados)</h3>
+        <p>El sistema de gestión anuncia lo que va a llegar (un remito o una orden de compra) para que el depósito
+        lo encuentre cargado al recibir. Es lo mismo que el alta de recepción de la <a href="api.html">API</a>, con
+        la misma clave y las mismas reglas: quien trabaja por Intercambio no necesita la API.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>proveedor_codigo</code></td><td>Sí</td><td>Código del proveedor en el WMS.</td></tr>
+                    <tr><td><code>referencia_externa</code></td><td>Sí</td><td>Remito u orden de compra (hasta 50 caracteres). Con el
+                        proveedor, identifica la recepción.</td></tr>
+                    <tr><td><code>ubicacion_recep_codigo</code></td><td>En alta y modificación</td><td>Ubicación donde se recibe.</td></tr>
+                    <tr><td><code>ubicacion_destino_codigo</code></td><td>No</td><td>Destino propuesto para el cierre.</td></tr>
+                    <tr><td><code>observaciones</code></td><td>No</td><td>Texto libre.</td></tr>
+                    <tr><td><code>items_json</code></td><td>En alta y modificación</td><td>Lista de ítems, al menos uno (abajo).</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_recepciones
+    (tenant_codigo, proveedor_codigo, referencia_externa, ubicacion_recep_codigo, items_json)
+VALUES ('EMPRESA', 'PROV001', 'R-0001-00045678', 'R-01',
+        '[{"material_codigo": "MAT001", "cantidad_esperada": 100, "lote": "L2024-01"},
+          {"material_codigo": "7791234000012", "cantidad": 24, "contenedor": "PAL-002"}]');</code></pre>
+        <ul>
+            <li>Los ítems llevan los mismos campos que en la API (<code>material_codigo</code>,
+                <code>cantidad_esperada</code>, <code>cantidad_recibida</code> o <code>cantidad</code>,
+                <code>lote</code>, <code>fecha_vencimiento</code>, <code>tipo_stock</code>, <code>contenedor</code>,
+                <code>observaciones</code>) y se controlan igual: material del proveedor (código, código de barras o
+                código del proveedor), lote si tiene trazabilidad, un material por contenedor, etc. Lo habitual es
+                anunciar solo <code>cantidad_esperada</code>: lo recibido lo carga el depósito.</li>
+            <li><strong>Todo o nada:</strong> si un ítem tiene un error, no se graba nada y el registro queda en
+                <code>error</code> con el detalle de cada ítem (número, material, código del error y mensaje; los
+                códigos son los de la API).</li>
+            <li><strong>Alta o modificación con la misma referencia:</strong> si ya hay una recepción no anulada de
+                ese proveedor con esa referencia y sigue <code>Abierta</code>, se actualiza su cabecera y se
+                reemplazan todos sus renglones; si no, se crea una nueva (<code>Abierta</code>, usuario
+                <code>INTERCAMBIO</code>). Reenviar el mismo registro no duplica nada.</li>
+            <li>Una recepción ya cerrada o confirmada no se toca: el registro queda en error.</li>
+            <li>Al procesarse, el registro guarda <code>id_recepcion_wms</code> y <code>numero_recepcion_wms</code>
+                (<code>REC-AAAA-NNNNN</code>), para que el sistema de gestión sepa qué número le dio el WMS.</li>
+        </ul>
 
         <h2>Cómo se dispara</h2>
         <div class="tabla-scroll">
@@ -101,8 +150,12 @@
             <li>Registrarlo en <code>MODULOS</code>, respetando el orden de dependencias.</li>
         </ol>
 
+        <p>El aplicador de un módulo puede devolver, además del id en el WMS, otras columnas para guardar en el
+        registro (las recepciones devuelven <code>numero_recepcion_wms</code>).</p>
+
         <div class="aviso pendiente">
-            <p><strong>Pendiente.</strong> Columnas de cada tabla de intercambio, con ejemplos de inserción.</p>
+            <p><strong>Pendiente.</strong> Columnas de las demás tablas de intercambio, con ejemplos de inserción
+            (las de recepciones ya están arriba).</p>
         </div>
 
         <div id="pager"></div>

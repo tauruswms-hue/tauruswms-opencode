@@ -162,6 +162,30 @@ CREATE INDEX [idx_int_ped_tenant] ON [intercambio_pedidos] ([tenant_codigo]);
 CREATE INDEX [idx_int_ped_estado] ON [intercambio_pedidos] ([estado]);
 CREATE INDEX [idx_int_ped_nro] ON [intercambio_pedidos] ([nro_pedido]);
 
+-- --- intercambio_recepciones ---;
+CREATE TABLE [intercambio_recepciones] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [proveedor_codigo] NVARCHAR(50) NOT NULL,
+    [referencia_externa] NVARCHAR(50) NOT NULL,
+    [ubicacion_recep_codigo] NVARCHAR(100),
+    [ubicacion_destino_codigo] NVARCHAR(100),
+    [observaciones] NVARCHAR(MAX),
+    [items_json] NVARCHAR(MAX),
+    [accion] NVARCHAR(20) NOT NULL DEFAULT 'alta',
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [intentos] INT NOT NULL DEFAULT 0,
+    [error_mensaje] NVARCHAR(MAX),
+    [id_recepcion_wms] INT,
+    [numero_recepcion_wms] NVARCHAR(30),
+    [fecha_carga] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_procesado] DATETIME2,
+    [updated_at] DATETIME2 NOT NULL DEFAULT GETDATE()
+);
+CREATE INDEX [idx_int_rec_tenant] ON [intercambio_recepciones] ([tenant_codigo]);
+CREATE INDEX [idx_int_rec_estado] ON [intercambio_recepciones] ([estado]);
+CREATE INDEX [idx_int_rec_ref] ON [intercambio_recepciones] ([proveedor_codigo], [referencia_externa]);
+
 -- --- intercambio_log ---;
 CREATE TABLE [intercambio_log] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

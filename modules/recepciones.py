@@ -416,6 +416,29 @@ def referencia_externa(valor):
     return referencia or None
 
 
+def crear_cabecera_recepcion(cursor, tenant_id, id_proveedor, referencia, id_ubicacion_recep,
+                             id_ubicacion_destino, observaciones, usuario):
+    """Alta de la cabecera (Abierta) con su número y su contenedor principal `RC` + id.
+
+    La usan la pantalla, la API y el Intercambio. Devuelve (numero, id_recepcion, contenedor).
+    No hace commit.
+    """
+    numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
+        INSERT INTO recepciones_cabecera
+            (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
+             id_contenedor, observaciones, usuario_creacion, tenant_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+    """, (id_proveedor, referencia, id_ubicacion_recep, id_ubicacion_destino, '', observaciones,
+          usuario, tenant_id))
+    # El contenedor se genera con el ID definitivo
+    contenedor = f"RC{id_recepcion:05d}"
+    cursor.execute(
+        "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
+        (contenedor, id_recepcion, tenant_id, tenant_id)
+    )
+    return numero, id_recepcion, contenedor
+
+
 def recepcion_con_referencia(cursor, id_proveedor, referencia, tenant_id):
     """Recepción no anulada del proveedor que ya tiene esa referencia externa (o None)."""
     if not referencia:
@@ -527,28 +550,9 @@ def guardar():
 
             usuario = session.get('nombre', 'sistema')
 
-            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
-                INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
-                     id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (
-                id_proveedor,
-                referencia,
-                id_ubicacion_recep,
-                id_destino,
-                '',
-                (d.get('observaciones') or '').strip() or None,
-                usuario,
-                tenant_id
-            ))
-
-            # El contenedor se genera con el ID definitivo
-            contenedor = f"RC{id_recepcion:05d}"
-            cursor.execute(
-                "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
-                (contenedor, id_recepcion, tenant_id, tenant_id)
-            )
+            numero, id_recepcion, contenedor = crear_cabecera_recepcion(
+                cursor, tenant_id, id_proveedor, referencia, id_ubicacion_recep, id_destino,
+                (d.get('observaciones') or '').strip() or None, usuario)
             conn.commit()
             session['ultima_ubicacion_recepcion'] = d.get('id_ubicacion_recep')
             if d.get('redirect_to') == 'listar':

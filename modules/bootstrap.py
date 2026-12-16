@@ -91,6 +91,21 @@ def harden_session_config(app, app_env):
     app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(hours=8)
 
 
+def almacen_limites():
+    """Dónde guardan sus contadores los límites de pedidos (login y API).
+
+    TAURUS_LIMITER_STORAGE, en el formato de Flask-Limiter; por defecto en la
+    memoria de la app (`memory://`). Alcanza con un solo proceso de waitress
+    (lo habitual: los hilos comparten la memoria), pero cada proceso cuenta por
+    su lado y los contadores se pierden al reiniciar. Con varios procesos o
+    servidores, un almacén compartido: `redis://host:6379` (requiere el paquete
+    `redis`) o `memcached://host:11211` (requiere `pymemcache`).
+    """
+    from dotenv import load_dotenv
+    load_dotenv('.env')   # modules/admin.py crea su limitador antes de que admin.py cargue el .env
+    return os.getenv('TAURUS_LIMITER_STORAGE', '').strip() or 'memory://'
+
+
 def confiar_en_proxy(app, logger=None):
     """Detrás de un proxy inverso (HTTPS), toma la IP y el esquema del cliente de X-Forwarded-*.
 
