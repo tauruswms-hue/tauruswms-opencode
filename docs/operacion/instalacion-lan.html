@@ -166,8 +166,11 @@ New-NetFirewallRule -DisplayName "Taurus Admin" -Direction Inbound -Protocol TCP
         </ol>
 
         <h2>11. Actualizar durante las pruebas</h2>
-        <p>Cada vez que haya correcciones para probar. Primero una copia de las bases, en <code>cmd.exe</code>:</p>
-        <pre><code>mysqldump -u root -p --single-transaction --databases taurus_admin taurus_wms taurus_intercambio &gt; C:\taurus\respaldo_AAAAMMDD.sql</code></pre>
+        <p>Cada vez que haya correcciones para probar. <code>actualizar_servidor.bat</code> (como Administrador)
+            hace todo lo de abajo, con un respaldo previo de las bases; ver
+            <a href="produccion.html#actualizacion-de-versiones">Actualización de versiones</a>. A mano: primero una
+            copia de las bases, en <code>cmd.exe</code>:</p>
+        <pre><code>C:\taurus\app\respaldar_bases.bat</code></pre>
         <p>Después la actualización, en PowerShell como Administrador:</p>
         <pre><code>nssm stop TaurusWMS
 nssm stop TaurusAdmin
@@ -179,9 +182,18 @@ git pull
 .venv\Scripts\python migrate.py --db intercambio
 nssm start TaurusWMS
 nssm start TaurusAdmin</code></pre>
-        <p>Para restaurar la copia si algo sale mal: <code>mysql -u root -p &lt; C:\taurus\respaldo_AAAAMMDD.sql</code>.</p>
+        <p>Para restaurar la copia si algo sale mal: <code>C:\taurus\app\restaurar_bases.bat</code> con el archivo
+            del respaldo (ver <a href="respaldos.html#restaurar">Restaurar</a>).</p>
 
-        <h2>12. Intercambio con otro sistema (opcional)</h2>
+        <h2>12. Programar la copia de seguridad diaria</h2>
+        <p>Los datos de las pruebas también valen. Crear <code>C:\taurus\mysql.cnf</code> con el usuario
+            <code>taurus</code> y programar el respaldo como se indica en
+            <a href="respaldos.html#programar-el-respaldo-diario">Copias de seguridad</a>:</p>
+        <pre><code>schtasks /create /tn TaurusRespaldo /tr "C:\taurus\app\respaldar_bases.bat" /sc daily /st 02:00 /ru SYSTEM /rl HIGHEST /f
+schtasks /run /tn TaurusRespaldo
+type C:\taurus\logs\respaldo.log</code></pre>
+
+        <h2>13. Intercambio con otro sistema (opcional)</h2>
         <p>Si se usa <a href="../integraciones/intercambio.html">Intercambio</a>, crear una tarea en el
             Programador de tareas de Windows. También se puede disparar a mano desde la pantalla Intercambio del
             WMS.</p>

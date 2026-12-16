@@ -105,7 +105,9 @@
                 { href: 'operacion/instalacion-lan.html', titulo: 'Instalación de pruebas en la LAN', estado: 'completa',
                   desc: 'Paso a paso en un servidor Windows de la red, para las pruebas de los key users.' },
                 { href: 'operacion/produccion.html', titulo: 'Puesta en producción', estado: 'completa',
-                  desc: 'Configuración, servicios, proxy con HTTPS, respaldos y actualización.' }
+                  desc: 'Configuración, servicios, proxy con HTTPS, respaldos y actualización.' },
+                { href: 'operacion/respaldos.html', titulo: 'Copias de seguridad', estado: 'completa',
+                  desc: 'Respaldo diario programado de las bases y cómo restaurarlo.' }
             ]
         },
         {

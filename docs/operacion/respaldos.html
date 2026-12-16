@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Copias de seguridad — Taurus WMS</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="operacion/respaldos.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Operación</p>
+        <h1>Copias de seguridad</h1>
+        <p class="bajada">Respaldo diario programado de las tres bases y cómo restaurarlo, en un servidor Windows
+        como el de la <a href="instalacion-lan.html">instalación en la LAN</a>.</p>
+
+        <h2>Qué se respalda</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead>
+                <tbody>
+                    <tr><td>Las bases <code>taurus_admin</code>, <code>taurus_wms</code> y <code>taurus_intercambio</code>,
+                        en un solo archivo</td><td><code>C:\taurus\respaldos\taurus_AAAAMMDD_HHMMSS.sql</code></td></tr>
+                    <tr><td><code>.env</code> y <code>conexiones.json</code> (secretos y conexiones: no están en la base
+                        ni en git)</td><td><code>C:\taurus\respaldos\config_AAAAMMDD_HHMMSS\</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>El código no se respalda: se vuelve a bajar del repositorio. Los PDF de <code>picking_docs/</code> se
+        regeneran desde la aplicación.</p>
+
+        <h2>Scripts</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Script</th><th>Qué hace</th></tr></thead>
+                <tbody>
+                    <tr><td class="sin-corte"><code>respaldar_bases.bat</code></td><td>Respaldo completo, sin preguntas (para el Programador de
+                        tareas). Controla que el volcado esté completo, copia la configuración, opcionalmente copia todo
+                        fuera del servidor y borra los respaldos locales de más de 14 días. Deja el resultado en
+                        <code>C:\taurus\logs\respaldo.log</code>.</td></tr>
+                    <tr><td class="sin-corte"><code>restaurar_bases.bat</code></td><td>Restauración guiada: pide confirmación, detiene los servicios,
+                        respalda el estado actual, restaura, ofrece aplicar las migraciones pendientes y vuelve a iniciar
+                        los servicios.</td></tr>
+                    <tr><td class="sin-corte"><code>actualizar_servidor.bat</code></td><td>Además de su propio respaldo antes de cada
+                        actualización (ver <a href="produccion.html#actualizacion-de-versiones">Puesta en producción</a>).</td></tr>
+                    <tr><td class="sin-corte"><code>verificar_servidor.bat</code></td><td>Falla si no existe la tarea programada de respaldo o si
+                        su última ejecución no fue correcta o tiene más de 26 horas.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Los tres primeros usan las credenciales de <code>C:\taurus\mysql.cnf</code>, que no van en los scripts:</p>
+<pre><code>[client]
+user=taurus
+password=CLAVE_PROPIA</code></pre>
+        <p>Restringir ese archivo y la carpeta <code>C:\taurus\respaldos</code> a los administradores: tienen la
+        contraseña de la base y, en las copias de configuración, los secretos de las apps.</p>
+
+        <h2>Programar el respaldo diario</h2>
+        <p>En una consola como Administrador:</p>
+<pre><code>schtasks /create /tn TaurusRespaldo /tr "C:\taurus\app\respaldar_bases.bat" /sc daily /st 02:00 /ru SYSTEM /rl HIGHEST /f</code></pre>
+        <p>Probarla en el momento y ver el resultado:</p>
+<pre><code>schtasks /run /tn TaurusRespaldo
+type C:\taurus\logs\respaldo.log</code></pre>
+        <p>Cada ejecución deja en el log una línea <code>OK: bases respaldadas</code> o <code>FAIL: ...</code> con el
+        motivo, y la tarea termina con código 0 (OK), 1 (falló el respaldo) o 2 (el respaldo local está bien pero
+        falló la copia externa). <code>verificar_servidor.bat</code> lo controla.</p>
+
+        <h3>Copia fuera del servidor</h3>
+        <p>Un respaldo que queda solo en el servidor no sirve si se pierde el disco o el equipo. Con la variable
+        <code>COPIA_EXTERNA</code> (una carpeta de red o un disco externo), el script copia ahí cada respaldo y su
+        configuración:</p>
+<pre><code>setx /M COPIA_EXTERNA \\nas\respaldos\taurus</code></pre>
+        <p>La tarea corre como <code>SYSTEM</code>, que accede a la red con la cuenta del equipo
+        (<code>DOMINIO\SERVIDOR$</code>): esa cuenta necesita permiso de escritura en la carpeta compartida. Si no se
+        puede, crear la tarea con un usuario de servicio que sí lo tenga (<code>/ru DOMINIO\usuario /rp *</code>).
+        La retención de la carpeta externa la maneja quien la administra: el script solo borra los respaldos
+        locales.</p>
+
+        <h3>Variables</h3>
+        <p>Se definen como variables de entorno del sistema (<code>setx /M</code>) o antes de llamar al script.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Variable</th><th>Default</th></tr></thead>
+                <tbody>
+                    <tr><td class="sin-corte"><code>COPIA_EXTERNA</code></td><td>vacía (sin copia externa; el log lo avisa)</td></tr>
+                    <tr><td class="sin-corte"><code>DIAS_RETENCION</code></td><td><code>14</code></td></tr>
+                    <tr><td class="sin-corte"><code>RESP_DIR</code></td><td><code>C:\taurus\respaldos</code></td></tr>
+                    <tr><td class="sin-corte"><code>LOG_DIR</code></td><td><code>C:\taurus\logs</code></td></tr>
+                    <tr><td class="sin-corte"><code>MYSQL_CNF</code></td><td><code>C:\taurus\mysql.cnf</code></td></tr>
+                    <tr><td class="sin-corte"><code>APP_DIR</code></td><td><code>C:\taurus\app</code></td></tr>
+                    <tr><td class="sin-corte"><code>MYSQLDUMP</code></td><td>el del <code>PATH</code> o el de las instalaciones habituales de MySQL / MariaDB</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Restaurar</h2>
+        <p>Restaurar deja las tres bases exactamente como en el respaldo: <strong>todo lo cargado después se
+        pierde</strong>. Antes de hacerlo, avisar a los usuarios y anotar qué se va a tener que volver a cargar.</p>
+        <ol>
+            <li>Elegir el respaldo. Sin parámetros, el script lista los disponibles, del más nuevo al más viejo:
+<pre><code>C:\taurus\app\restaurar_bases.bat</code></pre></li>
+            <li>Restaurar, en una consola como Administrador:
+<pre><code>C:\taurus\app\restaurar_bases.bat C:\taurus\respaldos\taurus_20261216_020000.sql</code></pre>
+                Pide escribir <code>RESTAURAR</code>, detiene los servicios y guarda el estado actual en
+                <code>antes_de_restaurar_AAAAMMDD_HHMMSS.sql</code> antes de tocar nada.</li>
+            <li>Si el respaldo es anterior a la versión instalada, muestra las migraciones que le faltan y ofrece
+                aplicarlas: responder <strong>S</strong> para que la base quede al día con el código.</li>
+            <li>Inicia los servicios. Verificar con <code>verificar_servidor.bat</code> y entrar al WMS.</li>
+            <li>Si también se perdió la configuración (servidor nuevo), copiar <code>.env</code> y
+                <code>conexiones.json</code> desde la carpeta <code>config_...</code> del mismo respaldo a
+                <code>C:\taurus\app</code>.</li>
+        </ol>
+        <p>Para deshacer una restauración, restaurar el <code>antes_de_restaurar_...sql</code> con el mismo
+        script.</p>
+        <p>A mano, sin el script (con los servicios detenidos):</p>
+<pre><code>mysql --defaults-extra-file=C:\taurus\mysql.cnf &lt; C:\taurus\respaldos\taurus_20261216_020000.sql</code></pre>
+
+        <h2>Probar la restauración</h2>
+        <p>Un respaldo que nunca se restauró no está probado. Cada tanto (por ejemplo, una vez por mes), restaurar
+        el último respaldo en otro equipo con MySQL y la aplicación (una PC de pruebas o una máquina virtual) y
+        entrar al WMS: tienen que aparecer los datos del día del respaldo. No probar sobre el servidor en uso:
+        restaurar reemplaza sus bases.</p>
+
+        <h2>Detalles del volcado</h2>
+        <ul>
+            <li><code>--single-transaction</code>: copia consistente sin detener las apps (las tablas son InnoDB).</li>
+            <li><code>--add-drop-database</code>: al restaurar, cada base se borra y se recrea, así no quedan tablas
+                creadas después del respaldo.</li>
+            <li><code>--set-gtid-purged=OFF</code> (si el <code>mysqldump</code> lo admite; el de MariaDB no): con GTID
+                activo en el servidor, sin esta opción <code>mysqldump</code> pide el permiso global
+                <code>RELOAD</code> o <code>FLUSH_TABLES</code>, que el usuario de la aplicación no tiene, y el
+                respaldo falla. También evita errores de GTID al restaurar en el mismo servidor.</li>
+            <li>Incluye rutinas, eventos y triggers (<code>--routines --events --triggers</code>).</li>
+        </ul>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

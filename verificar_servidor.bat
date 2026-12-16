@@ -16,6 +16,7 @@ rem   - servicios TaurusWMS / TaurusAdmin
 rem   - puertos 5000 / 5001 escuchando
 rem   - respuesta HTTP de /login y /admin/login
 rem   - migraciones pendientes (dry-run)
+rem   - respaldo programado (tarea TaurusRespaldo) y su ultimo resultado
 rem   - ultimas lineas de los logs
 rem ============================================================================
 
@@ -75,6 +76,22 @@ echo [Migraciones pendientes - dry run]
 "%PY%" "%APP_DIR%\migrate.py" --db admin --dry-run
 "%PY%" "%APP_DIR%\migrate.py" --db wms --dry-run
 "%PY%" "%APP_DIR%\migrate.py" --db intercambio --dry-run
+echo.
+
+rem --- Respaldos --------------------------------------------------------------
+echo [Respaldos]
+set "RESP="
+for /f "delims=" %%R in ('powershell -NoProfile -Command "$t = Get-ScheduledTask -TaskName TaurusRespaldo -ErrorAction SilentlyContinue; if (-not $t) { 'SIN_TAREA' } else { $i = $t | Get-ScheduledTaskInfo; if ($i.LastTaskResult -eq 0 -and $i.LastRunTime -gt (Get-Date).AddHours(-26)) { 'OK ultimo respaldo ' + $i.LastRunTime } else { 'FAIL resultado ' + $i.LastTaskResult + ', ultima ejecucion ' + $i.LastRunTime } }"') do set "RESP=%%R"
+if "%RESP%"=="SIN_TAREA" (
+    echo FAIL: no existe la tarea programada TaurusRespaldo ^(ver respaldar_bases.bat^)
+    set /a FALLOS+=1
+) else if "%RESP:~0,2%"=="OK" (
+    echo OK: %RESP:~3%
+) else (
+    echo FAIL: TaurusRespaldo %RESP:~5% ^(ver %LOG_DIR%\respaldo.log^)
+    set /a FALLOS+=1
+)
+if exist "%LOG_DIR%\respaldo.log" powershell -NoProfile -Command "Get-Content -Tail 3 '%LOG_DIR%\respaldo.log'"
 echo.
 
 rem --- Logs -------------------------------------------------------------------

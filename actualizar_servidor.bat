@@ -98,7 +98,11 @@ for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss
 set "BACKUP=%RESP_DIR%\taurus_%STAMP%.sql"
 
 echo === Backup de las tres bases ===
-"%MYSQLDUMP%" --defaults-extra-file="%MYSQL_CNF%" --single-transaction --no-tablespaces --routines --events --triggers --databases taurus_admin taurus_wms taurus_intercambio > "%BACKUP%"
+rem Con GTID activo, sin --set-gtid-purged=OFF mysqldump pide el permiso global
+rem RELOAD o FLUSH_TABLES (ver respaldar_bases.bat). MariaDB no tiene la opcion.
+set "OPC_GTID="
+"%MYSQLDUMP%" --help 2>nul | findstr /C:"set-gtid-purged" >nul && set "OPC_GTID=--set-gtid-purged=OFF"
+"%MYSQLDUMP%" --defaults-extra-file="%MYSQL_CNF%" --single-transaction --no-tablespaces --routines --events --triggers --add-drop-database %OPC_GTID% --databases taurus_admin taurus_wms taurus_intercambio > "%BACKUP%"
 if errorlevel 1 (
     echo Fallo el backup. No se aplica la actualizacion.
     goto :abort

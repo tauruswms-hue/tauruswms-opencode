@@ -260,9 +260,11 @@ Todos los comandos se ejecutan en PowerShell abierto como Administrador.
 
   Cada vez que haya correcciones para probar.
 
+  actualizar_servidor.bat (como Administrador) hace 11.1 y 11.2 juntos.
+
   11.1  Copia de seguridad de las bases (en CMD):
 
-         mysqldump -u root -p --single-transaction --databases taurus_admin taurus_wms taurus_intercambio > C:\taurus\respaldo_AAAAMMDD.sql
+         C:\taurus\app\respaldar_bases.bat
 
   11.2  Actualizar (en PowerShell como Administrador):
 
@@ -277,13 +279,34 @@ Todos los comandos se ejecutan en PowerShell abierto como Administrador.
          nssm start TaurusWMS
          nssm start TaurusAdmin
 
-  Para restaurar una copia si algo sale mal (en CMD):
+  Para restaurar una copia si algo sale mal (en CMD como Administrador):
 
-         mysql -u root -p < C:\taurus\respaldo_AAAAMMDD.sql
+         C:\taurus\app\restaurar_bases.bat C:\taurus\respaldos\taurus_AAAAMMDD_HHMMSS.sql
 
 
 --------------------------------------------------------------------------------
-12. SI SE USA EL INTERCAMBIO CON OTRO SISTEMA (OPCIONAL)
+12. PROGRAMAR LA COPIA DE SEGURIDAD DIARIA
+--------------------------------------------------------------------------------
+
+  Crear C:\taurus\mysql.cnf (solo lectura para administradores):
+
+         [client]
+         user=taurus
+         password=CLAVE_PROPIA
+
+  Programar el respaldo (CMD como Administrador) y probarlo:
+
+         schtasks /create /tn TaurusRespaldo /tr "C:\taurus\app\respaldar_bases.bat" /sc daily /st 02:00 /ru SYSTEM /rl HIGHEST /f
+         schtasks /run /tn TaurusRespaldo
+         type C:\taurus\logs\respaldo.log
+
+  Los respaldos quedan en C:\taurus\respaldos (14 dias). Para copiarlos
+  tambien fuera del servidor: setx /M COPIA_EXTERNA \\nas\respaldos\taurus
+  Detalle completo en docs/operacion/respaldos.html.
+
+
+--------------------------------------------------------------------------------
+13. SI SE USA EL INTERCAMBIO CON OTRO SISTEMA (OPCIONAL)
 --------------------------------------------------------------------------------
 
   Crear una tarea en el Programador de tareas de Windows:

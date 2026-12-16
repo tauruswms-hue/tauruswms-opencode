@@ -106,14 +106,12 @@
 
         <h2>Copias de seguridad</h2>
         <ul>
-            <li>Programar un respaldo diario de las tres bases (Programador de tareas o cron) con
-                <code>mysqldump --single-transaction --databases taurus_admin taurus_wms taurus_intercambio</code>,
-                guardarlo fuera del servidor y conservar varios días.</li>
-            <li>Probar cada tanto la restauración en otro servidor o en otra instancia de MySQL:
-                <code>mysql -u root -p &lt; respaldo.sql</code> recrea las tres bases.</li>
-            <li>Guardar aparte <code>.env</code> y <code>conexiones.json</code>, que no están en el repositorio ni en
-                el respaldo de la base.</li>
+            <li>Programar el respaldo diario con <code>respaldar_bases.bat</code> (tarea <code>TaurusRespaldo</code>):
+                respalda las tres bases, <code>.env</code> y <code>conexiones.json</code>.</li>
+            <li>Definir <code>COPIA_EXTERNA</code> para que cada respaldo quede también fuera del servidor.</li>
+            <li>Probar cada tanto la restauración en otro equipo (<code>restaurar_bases.bat</code>).</li>
         </ul>
+        <p>Paso a paso en <a href="respaldos.html">Copias de seguridad</a>.</p>
 
         <h2>Actualización de versiones</h2>
         <p><code>actualizar_servidor.bat</code> (como Administrador) hace la actualización completa:</p>
@@ -136,7 +134,7 @@
         <ul>
             <li>Si se usa <a href="../integraciones/intercambio.html">Intercambio</a>, programar
                 <code>python procesar_intercambio.py</code> en cron o en el Programador de tareas.</li>
-            <li>El respaldo diario de las bases (arriba).</li>
+            <li>El respaldo diario de las bases, <code>TaurusRespaldo</code> (arriba).</li>
         </ul>
 
         <h2>Mantenimiento</h2>
