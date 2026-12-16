@@ -82,10 +82,15 @@
                     <tr><td>Recepción</td><td><code>REC-AAAA-NNNNN</code></td></tr>
                     <tr><td>OMC</td><td><code>OMC-AAAA-NNNNN</code></td></tr>
                     <tr><td>Pedido</td><td><code>PED-AAAA-NNNNN</code></td></tr>
+                    <tr><td>Inventario</td><td><code>INV-AAAA-NNNNN</code></td></tr>
                 </tbody>
             </table>
         </div>
-        <p>La secuencia es por tenant y se reinicia cada año.</p>
+        <p>La secuencia es por tenant y se reinicia cada año: el próximo número es el mayor ya usado con el
+        prefijo del año, más uno. Todas las altas (web, móvil, API, importaciones y las OMC automáticas) pasan
+        por <code>modules/numeracion.py</code>: si dos altas simultáneas calculan el mismo número, la base
+        rechaza la segunda por la clave única (número + tenant) y se reintenta sola con el siguiente, sin
+        error para el usuario.</p>
 
         <h2>Historial de movimientos</h2>
         <p>Cada cambio de stock deja un registro en <code>stock_movimientos</code>, con cantidad positiva para

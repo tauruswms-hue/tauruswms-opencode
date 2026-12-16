@@ -43,6 +43,7 @@ from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado
+from modules.numeracion import insertar_numerado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     _cantidad,
@@ -57,13 +58,10 @@ from modules.recepciones import (
     validar_contenedor_item,
 )
 from modules.sql_dialect import (
-    cast_as_int,
     execute_insert,
     limit_sql,
     quote,
-    substring_index,
 )
-from modules.sql_dialect import year as year_func
 
 api_bp = Blueprint('api', __name__, url_prefix='/api/v1')
 
@@ -755,23 +753,12 @@ def recepciones_crear():
                     return _error(f'Ubicación destino "{ubic_dest_cod}" no encontrada', 404)
                 id_dest = dest['id']
 
-            anio = datetime.datetime.now().year
-            expr = cast_as_int(substring_index('numero', '-', -1))
-            cursor.execute(
-                f"SELECT MAX({expr}) AS max_seq "
-                f"FROM recepciones_cabecera WHERE {year_func('fecha_recepcion')} = %s "
-                f"AND (%s IS NULL OR tenant_id = %s)",
-                (anio, tenant_id, tenant_id)
-            )
-            seq = (cursor.fetchone()['max_seq'] or 0) + 1
-            numero = f'REC-{anio}-{seq:05d}'
-
-            id_recepcion = execute_insert(cursor, """
+            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
                 INSERT INTO recepciones_cabecera
                     (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (numero, prov['id'], referencia, ubic_recep['id'], id_dest, '',
+            """, (prov['id'], referencia, ubic_recep['id'], id_dest, '',
                   observaciones, 'API', tenant_id))
             contenedor = f'RC{id_recepcion:05d}'
             cursor.execute(

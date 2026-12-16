@@ -17,6 +17,7 @@ from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado
+from modules.numeracion import insertar_numerado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     MODOS_CIERRE,
@@ -31,27 +32,12 @@ from modules.recepciones import (
     validar_contenedor_item,
 )
 from modules.sql_dialect import (
-    cast_as_int,
     execute_insert,
     group_concat,
     limit_sql,
-    substring_index,
 )
-from modules.sql_dialect import year as year_func
 
 movil_bp = Blueprint('movil', __name__)
-
-
-def _generar_numero_recepcion(cursor, tenant_id):
-    anio = datetime.datetime.now().year
-    expr = cast_as_int(substring_index("numero", "-", -1))
-    cursor.execute(
-        f"SELECT MAX({expr}) AS max_seq "
-        f"FROM recepciones_cabecera WHERE {year_func('fecha_recepcion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-        (anio, tenant_id, tenant_id)
-    )
-    seq = (cursor.fetchone()['max_seq'] or 0) + 1
-    return f"REC-{anio}-{seq:05d}"
 
 
 # ============================================================================
@@ -146,14 +132,13 @@ def recepcion_guardar():
         with conn.cursor() as cursor:
             referencia = referencia_externa(d.get('referencia_externa'))
             referencia_libre(cursor, id_proveedor, referencia, tenant_id)
-            numero = _generar_numero_recepcion(cursor, tenant_id)
             usuario = session.get('nombre', 'sistema')
-            id_recepcion = execute_insert(cursor, """
+            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
                 INSERT INTO recepciones_cabecera
                     (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (numero, id_proveedor, referencia, id_ubicacion, None, '',
+            """, (id_proveedor, referencia, id_ubicacion, None, '',
                   d.get('observaciones') or None, usuario, tenant_id))
             cursor.execute(
                 "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",

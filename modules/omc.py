@@ -19,18 +19,15 @@ from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado, exigir_estado, tomar_estado
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
+from modules.numeracion import insertar_numerado
 from modules.sql_dialect import (
-    cast_as_int,
     concat,
-    execute_insert,
     group_concat,
     in_clause_sql,
     limit_sql,
     quote,
-    substring_index,
     upsert_incremental_sql,
 )
-from modules.sql_dialect import year as year_func
 
 omc_bp = Blueprint('omc', __name__)
 
@@ -106,18 +103,6 @@ def _borrar_filas_en_cero(cursor, contenedor, id_ubicacion, tenant_id):
           AND StockTotal = 0 AND StockDisponible = 0 AND StockEntrando = 0 AND StockSaliendo = 0
           AND (%s IS NULL OR tenant_id = %s)
     """, (contenedor, id_ubicacion, tenant_id, tenant_id))
-
-
-def _generar_numero_omc(cursor, tenant_id):
-    anio = datetime.now().year
-    expr = cast_as_int(substring_index("numero", "-", -1))
-    cursor.execute(
-        f"SELECT MAX({expr}) AS max_seq "
-        f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-        (anio, tenant_id, tenant_id)
-    )
-    seq = (cursor.fetchone()['max_seq'] or 0) + 1
-    return f"OMC-{anio}-{seq:05d}"
 
 
 def _crear_stock_saliendo(cursor, contenedor, id_ubicacion, usuario, ahora, tenant_id, conn=None):
@@ -341,21 +326,19 @@ def guardar():
                     return redirect(url_for('omc.nueva'))
                 _verificar_contenedor_destino(cursor, contenedor_destino, id_destino, tenant_id)
 
-            numero = _generar_numero_omc(cursor, tenant_id)
-
             # Stock operations per container
             for par in pares:
                 _crear_stock_saliendo(cursor, par['contenedor'], par['id_origen'], usuario, ahora, tenant_id, conn=conn)
                 _crear_stock_entrando(cursor, par['contenedor'], par['id_origen'], id_destino,
                                       usuario, ahora, contenedor_destino, tenant_id, conn=conn)
 
-            id_omc = execute_insert(cursor, """
+            numero, id_omc = insertar_numerado(cursor, 'omc', tenant_id, """
                 INSERT INTO omc
                     (numero, id_contenedor, id_ubicacion_origen,
                      id_contenedor_destino, id_ubicacion_destino,
                      id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
                 VALUES (%s, NULL, NULL, %s, %s, NULL, 'Pendiente', %s, %s, %s, %s)
-            """, (numero, contenedor_destino, id_destino, observaciones, usuario, ahora, tenant_id))
+            """, (contenedor_destino, id_destino, observaciones, usuario, ahora, tenant_id), anio=ahora.year)
 
             # Insert omc_contenedores rows
             for par in pares:

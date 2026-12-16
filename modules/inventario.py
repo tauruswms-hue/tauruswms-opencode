@@ -17,21 +17,11 @@ from modules.db_config import get_db_connection
 from modules.errores import error_interno
 from modules.estados import tomar_estado
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
+from modules.numeracion import insertar_numerado
 from modules.omc import ROLES_CONFIRMAN, password_del_usuario_ok
-from modules.sql_dialect import execute_insert, in_clause_sql, limit_sql
+from modules.sql_dialect import in_clause_sql
 
 inventario_bp = Blueprint('inventario', __name__)
-
-
-def _siguiente_numero(cursor, tenant_id):
-    anio = datetime.date.today().year
-    cursor.execute(
-        f"SELECT numero FROM inventarios_cabecera WHERE numero LIKE %s AND (%s IS NULL OR tenant_id = %s) ORDER BY id DESC {limit_sql(1)}",
-        (f'INV-{anio}-%', tenant_id, tenant_id)
-    )
-    row = cursor.fetchone()
-    ultimo = int(row['numero'].split('-')[-1]) if row else 0
-    return f'INV-{anio}-{ultimo + 1:05d}'
 
 
 # ── Listar inventarios ────────────────────────────────────────────────────────
@@ -101,8 +91,6 @@ def crear():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            numero = _siguiente_numero(cursor, tenant_id)
-
             where_extra = "AND (sc.StockTotal > 0 OR sc.StockDisponible > 0)"
             params = []
 
@@ -128,10 +116,10 @@ def crear():
                 flash('No se encontraron posiciones de stock con los filtros seleccionados.', 'warning')
                 return redirect(url_for('inventario.listar'))
 
-            id_inventario = execute_insert(cursor,
+            numero, id_inventario = insertar_numerado(
+                cursor, 'inventario', tenant_id,
                 "INSERT INTO inventarios_cabecera (numero, descripcion, usuario_creacion, tenant_id) VALUES (%s, %s, %s, %s)",
-                (numero, descripcion or None, usuario, tenant_id)
-            )
+                (descripcion or None, usuario, tenant_id))
 
             cursor.executemany("""
                 INSERT INTO inventarios_detalle

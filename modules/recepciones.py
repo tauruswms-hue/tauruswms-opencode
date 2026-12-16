@@ -26,16 +26,14 @@ from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
 from modules.estados import exigir_estado, tomar_estado
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
+from modules.numeracion import insertar_numerado
 from modules.sql_dialect import (
-    cast_as_int,
     execute_insert,
     is_duplicate_key_error,
     limit_sql,
     quote,
-    substring_index,
     upsert_incremental_sql,
 )
-from modules.sql_dialect import year as year_func
 
 recepciones_bp = Blueprint('recepciones', __name__)
 
@@ -219,17 +217,6 @@ def contenedores_de_recepcion(cursor, recepcion, tenant_id):
     return [r['id_contenedor'] for r in cursor.fetchall() if r['id_contenedor']] or [recepcion['id_contenedor']]
 
 
-def _numero_omc(cursor, tenant_id, anio, offset=0):
-    """Siguiente número de OMC del año; `offset` reserva números para una misma operación."""
-    expr = cast_as_int(substring_index('numero', '-', -1))
-    cursor.execute(
-        f"SELECT MAX({expr}) AS max_seq "
-        f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-        (anio, tenant_id, tenant_id)
-    )
-    return f"OMC-{anio}-{(cursor.fetchone()['max_seq'] or 0) + 1 + offset:05d}"
-
-
 _COLS_STOCK = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
                'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',
                'UltimaEntrada', 'UltimoMovimiento', 'FechaVencimiento', 'UsuarioUltimoMov', 'tenant_id']
@@ -324,20 +311,19 @@ def cerrar_en_almacenamiento(cursor, conn, recepcion, items, destinos, tenant_id
             detalle=f"Stock entrando al cerrar recepción {recepcion['numero']}")
 
     omcs = []
-    for offset, (id_destino, contenedores) in enumerate(grupos.items()):
-        numero_omc = _numero_omc(cursor, tenant_id, ahora.year, offset)
-        id_omc = execute_insert(cursor, """
+    for id_destino, contenedores in grupos.items():
+        numero_omc, id_omc = insertar_numerado(cursor, 'omc', tenant_id, """
             INSERT INTO omc
                 (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
                  id_recepcion, estado, observaciones, usuario_creacion, fecha_creacion, tenant_id)
             VALUES (%s, %s, %s, %s, %s, 'Pendiente', %s, %s, %s, %s)
         """, (
-            numero_omc, contenedores[0],
+            contenedores[0],
             recepcion['id_ubicacion_recep'], id_destino,
             recepcion['id_recepcion'],
             f"Generada al cerrar recepción {recepcion['numero']}{_ORIGEN_OMC.get(modulo, '')}",
             usuario, ahora, tenant_id
-        ))
+        ), anio=ahora.year)
         for contenedor in contenedores:
             cursor.execute("""
                 INSERT INTO omc_contenedores
@@ -451,16 +437,6 @@ def referencia_libre(cursor, id_proveedor, referencia, tenant_id):
                            'de este proveedor.', 'referencia_externa', 'REFERENCIA_REPETIDA')
 
 
-def _numero_siguiente(cursor, tenant_id, anio):
-    expr = cast_as_int(substring_index("numero", "-", -1))
-    cursor.execute(
-        f"SELECT MAX({expr}) AS max_seq "
-        f"FROM recepciones_cabecera WHERE {year_func('fecha_recepcion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-        (anio, tenant_id, tenant_id)
-    )
-    return f"REC-{anio}-{(cursor.fetchone()['max_seq'] or 0) + 1:05d}"
-
-
 # ============================================================================
 # LISTADO
 # ============================================================================
@@ -549,16 +525,14 @@ def guardar():
             referencia = referencia_externa(d.get('referencia_externa'))
             referencia_libre(cursor, id_proveedor, referencia, tenant_id)
 
-            numero = _numero_siguiente(cursor, tenant_id, datetime.now().year)
             usuario = session.get('nombre', 'sistema')
 
-            id_recepcion = execute_insert(cursor, """
+            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
                 INSERT INTO recepciones_cabecera
                     (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                      id_contenedor, observaciones, usuario_creacion, tenant_id)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
-                numero,
                 id_proveedor,
                 referencia,
                 id_ubicacion_recep,
@@ -590,7 +564,7 @@ def guardar():
     except Exception as e:
         conn.rollback()
         if is_duplicate_key_error(e):
-            flash("No se pudo crear la recepción: otro usuario tomó el mismo número. Volver a intentar.", "danger")
+            flash("No se pudo crear la recepción: hubo demasiadas altas a la vez. Volver a intentar.", "danger")
         else:
             flash(error_interno("Error al crear la recepción", e), "danger")
         return redirect(url_for('recepciones.nueva'))
@@ -1214,14 +1188,14 @@ def importar():
                         errores.extend(errores_grupo)
                         continue
 
-                    id_recepcion = execute_insert(cursor, """
+                    _, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
                         INSERT INTO recepciones_cabecera
                             (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
                              id_contenedor, observaciones, usuario_creacion, tenant_id)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    """, (_numero_siguiente(cursor, tenant_id, anio), cabecera['id_proveedor'],
+                    """, (cabecera['id_proveedor'],
                           cabecera['referencia_externa'], cabecera['id_ubicacion_recep'], cabecera['id_ubicacion_destino'], '',
-                          cabecera['observaciones'], usuario, tenant_id))
+                          cabecera['observaciones'], usuario, tenant_id), anio=anio)
                     cursor.execute("UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s",
                                    (f"RC{id_recepcion:05d}", id_recepcion))
                     contenedor_principal = f'RC{id_recepcion:05d}'

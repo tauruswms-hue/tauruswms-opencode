@@ -1,7 +1,6 @@
 ﻿import json
 import math
 import os
-import re
 from collections import OrderedDict, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
@@ -31,17 +30,14 @@ from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
+from modules.numeracion import insertar_numerado
 from modules.sql_dialect import (
-    cast_as_int,
-    execute_insert,
     in_clause_sql,
     is_duplicate_key_error,
     limit_sql,
     quote,
-    substring_index,
     upsert_incremental_sql,
 )
-from modules.sql_dialect import year as year_func
 
 pedidos_bp = Blueprint('pedidos', __name__)
 
@@ -68,19 +64,6 @@ def _ids(valores):
         if i and i not in ids:
             ids.append(i)
     return ids
-
-
-def _numero_siguiente(cursor, tenant_id, anio):
-    """Próximo número de pedido de la empresa: el mayor ya usado con el prefijo del año, más uno.
-
-    No se cuenta la cantidad de pedidos: con un pedido borrado, o con uno fechado en
-    otro año, la cuenta daba un número ya usado y no se podía crear ningún pedido más.
-    """
-    prefijo = f'PED-{anio}-'
-    cursor.execute("SELECT nro_pedido FROM pedidos_cabecera WHERE nro_pedido LIKE %s AND (%s IS NULL OR tenant_id = %s)",
-                   (prefijo + '%', tenant_id, tenant_id))
-    usados = [int(m.group(1)) for m in (re.fullmatch(re.escape(prefijo) + r'(\d+)', r['nro_pedido']) for r in cursor.fetchall()) if m]
-    return f'{prefijo}{max(usados, default=0) + 1:05d}'
 
 
 def _fecha(valor):
@@ -452,12 +435,12 @@ def guardar():
                                (id_cliente, id_clase, fecha_pedido, id_ruta, id_transporte, direccion, observaciones, id_pedido))
                 cursor.execute("DELETE FROM pedidos_detalle WHERE id_pedido = %s", (id_pedido,))
             else:
-                nro_pedido = _numero_siguiente(cursor, tenant_id, datetime.now().year)
                 sql_cab = """INSERT INTO pedidos_cabecera (nro_pedido, id_cliente, id_clase, fecha_pedido, id_ruta,
                              id_transporte, direccion_entrega, observaciones, estado, tenant_id)
                              VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Pendiente', %s)"""
-                id_pedido = execute_insert(cursor, sql_cab, (nro_pedido, id_cliente, id_clase, fecha_pedido, id_ruta,
-                                                             id_transporte, direccion, observaciones, tenant_id))
+                nro_pedido, id_pedido = insertar_numerado(
+                    cursor, 'pedido', tenant_id, sql_cab,
+                    (id_cliente, id_clase, fecha_pedido, id_ruta, id_transporte, direccion, observaciones, tenant_id))
 
             sql_det = "INSERT INTO pedidos_detalle (id_pedido, id_material, cantidad, tipo_stock, tenant_id) VALUES (%s, %s, %s, %s, %s)"
             for r in renglones:
@@ -524,16 +507,6 @@ def guardar():
                     contenedores_validos.append({'contenedor': contenedor, 'id_origen': id_origen})
 
                 if contenedores_validos:
-                    # Generar UN SOLO número OMC para todos los contenedores
-                    expr_omc = cast_as_int(substring_index("numero", "-", -1))
-                    cursor.execute(
-                        f"SELECT MAX({expr_omc}) AS max_seq "
-                        f"FROM omc WHERE {year_func('fecha_creacion')} = %s AND (%s IS NULL OR tenant_id = %s)",
-                        (ahora.year, tenant_id, tenant_id)
-                    )
-                    seq_omc = (cursor.fetchone()['max_seq'] or 0) + 1
-                    omc_numero = f"OMC-{ahora.year}-{seq_omc:05d}"
-
                     # Stock operations per container
                     for cv in contenedores_validos:
                         cursor.execute("""
@@ -584,14 +557,14 @@ def guardar():
                                 detalle=f"Stock en muelle al preparar pedido {nro_pedido}")
 
                     # Crear UNA SOLA OMC para todos los contenedores
-                    id_omc = execute_insert(cursor, """
+                    omc_numero, id_omc = insertar_numerado(cursor, 'omc', tenant_id, """
                         INSERT INTO omc
                             (numero, id_contenedor, id_ubicacion_origen, id_ubicacion_destino,
                              id_recepcion, id_pedido, estado, observaciones,
                              usuario_creacion, fecha_creacion, tenant_id)
                         VALUES (%s, NULL, NULL, %s, NULL, %s, 'Pendiente', %s, %s, %s, %s)
-                    """, (omc_numero, muelle_id, id_pedido,
-                          f"Generada desde pedido {nro_pedido}", usuario, ahora, tenant_id))
+                    """, (muelle_id, id_pedido,
+                          f"Generada desde pedido {nro_pedido}", usuario, ahora, tenant_id), anio=ahora.year)
 
                     # Insertar cada contenedor en omc_contenedores
                     for cv in contenedores_validos:
@@ -621,7 +594,7 @@ def guardar():
         conn.rollback()
         session.pop('_flashes', None)
         if is_duplicate_key_error(e):
-            flash("No se pudo guardar el pedido: otro usuario tomó el mismo número. Volver a intentar.", "danger")
+            flash("No se pudo guardar el pedido: hubo demasiadas altas a la vez. Volver a intentar.", "danger")
         else:
             flash(error_interno("Error al guardar el pedido", e), "danger")
     finally:
@@ -1449,13 +1422,13 @@ def importar():
                         errores.extend(errores_grupo)
                         continue
 
-                    id_pedido = execute_insert(cursor, """
+                    _, id_pedido = insertar_numerado(cursor, 'pedido', tenant_id, """
                         INSERT INTO pedidos_cabecera
                             (nro_pedido, id_cliente, id_clase, fecha_pedido, id_ruta, id_transporte,
                              observaciones, estado, tenant_id)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, 'Pendiente', %s)
-                    """, (_numero_siguiente(cursor, tenant_id, anio), id_cliente, id_clase, fecha_pedido,
-                          id_ruta, id_transporte, observaciones, tenant_id))
+                    """, (id_cliente, id_clase, fecha_pedido,
+                          id_ruta, id_transporte, observaciones, tenant_id), anio=anio)
                     for r in renglones:
                         cursor.execute(
                             "INSERT INTO pedidos_detalle (id_pedido, id_material, cantidad, tipo_stock, tenant_id) VALUES (%s, %s, %s, %s, %s)",
