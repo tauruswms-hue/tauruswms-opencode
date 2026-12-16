@@ -105,24 +105,50 @@ def _borrar_filas_en_cero(cursor, contenedor, id_ubicacion, tenant_id):
     """, (contenedor, id_ubicacion, tenant_id, tenant_id))
 
 
-def _crear_stock_saliendo(cursor, contenedor, id_ubicacion, usuario, ahora, tenant_id, conn=None):
+class ContenedorOcupado(DatoInvalido):
+    """El contenedor ya no está libre: otra operación lo reservó o tiene movimientos."""
+
+
+def reservar_contenedor(cursor, contenedor, id_ubicacion, usuario, ahora, tenant_id):
+    """Pasa todo el disponible del contenedor en la ubicación a Saliendo, bloqueando sus filas.
+
+    Única forma de reservar un contenedor para una OMC (manual o desde un
+    pedido). El SELECT ... FOR UPDATE lee lo último confirmado y bloquea las
+    filas: si dos operaciones reservan el mismo contenedor a la vez, la segunda
+    espera a la primera y después lo encuentra ocupado (ContenedorOcupado), en
+    vez de crear otra OMC sobre un stock que ya no está. Devuelve las filas
+    reservadas (Material, Lote, TipoStock, cantidad). No hace commit.
+    """
     cursor.execute("""
-        SELECT Material, Lote, TipoStock, StockDisponible AS cantidad
+        SELECT ID, Material, Lote, TipoStock, StockDisponible AS cantidad,
+               StockSaliendo, StockEntrando
         FROM stockcontable
-        WHERE IDContenedor = %s AND Ubicacion = %s AND StockDisponible > 0
+        WHERE IDContenedor = %s AND Ubicacion = %s
           AND (%s IS NULL OR tenant_id = %s)
+        ORDER BY ID
+        FOR UPDATE
     """, (contenedor, id_ubicacion, tenant_id, tenant_id))
-    salientes = cursor.fetchall()
-    cursor.execute("""
+    filas = cursor.fetchall()
+    if any(f['StockSaliendo'] or f['StockEntrando'] for f in filas):
+        raise ContenedorOcupado(f'Contenedor {contenedor}: ya tiene un movimiento en curso '
+                                '(otro usuario lo acaba de reservar).')
+    salientes = [f for f in filas if f['cantidad'] and f['cantidad'] > 0]
+    if not salientes:
+        raise ContenedorOcupado(f'Contenedor {contenedor}: ya no tiene stock disponible en la ubicación.')
+    cursor.execute(f"""
         UPDATE stockcontable
         SET StockSaliendo    = StockDisponible,
             StockDisponible  = 0,
             StockTotal       = 0,
             UltimoMovimiento = %s,
             UsuarioUltimoMov = %s
-        WHERE IDContenedor = %s AND Ubicacion = %s AND StockDisponible > 0
-          AND (%s IS NULL OR tenant_id = %s)
-    """, (ahora, usuario, contenedor, id_ubicacion, tenant_id, tenant_id))
+        WHERE ID IN ({', '.join(['%s'] * len(salientes))})
+    """, (ahora, usuario, *[f['ID'] for f in salientes]))
+    return salientes
+
+
+def _crear_stock_saliendo(cursor, contenedor, id_ubicacion, usuario, ahora, tenant_id, conn=None):
+    salientes = reservar_contenedor(cursor, contenedor, id_ubicacion, usuario, ahora, tenant_id)
     if conn is not None:
         for rec in salientes:
             registrar_movimiento(
@@ -131,7 +157,7 @@ def _crear_stock_saliendo(cursor, contenedor, id_ubicacion, usuario, ahora, tena
                 id_contenedor=contenedor, lote=rec['Lote'], tipo_stock=rec['TipoStock'],
                 cantidad=-rec['cantidad'],
                 detalle='Stock reservado como saliente al crear la OMC')
-    return cursor.rowcount
+    return len(salientes)
 
 
 def _crear_stock_entrando(cursor, contenedor_origen, id_origen, id_destino,
@@ -326,8 +352,8 @@ def guardar():
                     return redirect(url_for('omc.nueva'))
                 _verificar_contenedor_destino(cursor, contenedor_destino, id_destino, tenant_id)
 
-            # Stock operations per container
-            for par in pares:
+            # Reserva con bloqueo; siempre en el mismo orden para que dos altas no se traben entre sí
+            for par in sorted(pares, key=lambda p: (p['contenedor'], p['id_origen'])):
                 _crear_stock_saliendo(cursor, par['contenedor'], par['id_origen'], usuario, ahora, tenant_id, conn=conn)
                 _crear_stock_entrando(cursor, par['contenedor'], par['id_origen'], id_destino,
                                       usuario, ahora, contenedor_destino, tenant_id, conn=conn)

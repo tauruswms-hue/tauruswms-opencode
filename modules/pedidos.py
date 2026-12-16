@@ -31,6 +31,7 @@ from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.numeracion import insertar_numerado
+from modules.omc import ContenedorOcupado, reservar_contenedor
 from modules.sql_dialect import (
     in_clause_sql,
     is_duplicate_key_error,
@@ -506,26 +507,23 @@ def guardar():
 
                     contenedores_validos.append({'contenedor': contenedor, 'id_origen': id_origen})
 
-                if contenedores_validos:
-                    # Stock operations per container
-                    for cv in contenedores_validos:
-                        cursor.execute("""
-                            SELECT Material, Lote, TipoStock, StockDisponible AS cantidad
-                            FROM stockcontable
-                            WHERE IDContenedor = %s AND Ubicacion = %s AND StockDisponible > 0
-                              AND (%s IS NULL OR tenant_id = %s)
-                        """, (cv['contenedor'], cv['id_origen'], tenant_id, tenant_id))
-                        origen_disponible = cursor.fetchall()
+                # Reserva con bloqueo (StockSaliendo en origen), siempre en el mismo orden para que
+                # dos altas no se traben entre sí. Si otro pedido u OMC tomó el contenedor entre la
+                # validación y este punto, ese contenedor queda afuera con un aviso.
+                reservados = []
+                for cv in sorted(contenedores_validos, key=lambda c: (c['contenedor'], c['id_origen'])):
+                    try:
+                        cv['filas'] = reservar_contenedor(cursor, cv['contenedor'], cv['id_origen'],
+                                                          usuario, ahora, tenant_id)
+                    except ContenedorOcupado as e:
+                        flash(f"{e} Queda fuera de la OMC del pedido.", "warning")
+                        continue
+                    reservados.append(cv)
+                contenedores_validos = reservados
 
-                        # StockSaliendo en origen
-                        cursor.execute("""
-                            UPDATE stockcontable
-                            SET StockSaliendo = StockDisponible, StockDisponible = 0, StockTotal = 0,
-                                UltimoMovimiento = %s, UsuarioUltimoMov = %s
-                            WHERE IDContenedor = %s AND Ubicacion = %s AND StockDisponible > 0
-                              AND (%s IS NULL OR tenant_id = %s)
-                        """, (ahora, usuario, cv['contenedor'], cv['id_origen'], tenant_id, tenant_id))
-                        for rec in origen_disponible:
+                if contenedores_validos:
+                    for cv in contenedores_validos:
+                        for rec in cv['filas']:
                             registrar_movimiento(
                                 conn, tenant_id=tenant_id, accion='PREPARAR_PEDIDO', usuario=usuario,
                                 modulo='pedidos', id_ubicacion=cv['id_origen'],
