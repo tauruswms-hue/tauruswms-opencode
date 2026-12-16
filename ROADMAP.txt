@@ -7,6 +7,14 @@ lo que hoy esta roto, luego lo que impide produccion, y al final calidad.
 
 Formato de progreso: marcar [x] cuando la tarea este terminada y verificada.
 
+ESTADO (16/12/2026): las fases 0 a 5 estan terminadas. Su detalle queda como
+historia: las rutas de archivo y los numeros de linea son los de ese momento
+(por ejemplo, migrations/ hoy es docs/migrations/). Lo hecho despues y lo que
+sigue abierto esta en la seccion "DESPUES DE LA FASE 5", al final.
+Este archivo es la unica hoja de ruta del proyecto: scripts/hoja_de_ruta.txt y
+scripts/resumen_tecnico_proyecto.txt (julio 2026) se retiraron por
+desactualizados; siguen en el historial de git.
+
 --------------------------------------------------------------------------------
 FASE 0 — ESTABILIZACION DE EMERGENCIA (aprox. 3-4 dias)
 --------------------------------------------------------------------------------
@@ -333,7 +341,44 @@ FASE 5 — FEATURES DIFERENCIALES (solo con el core solido)
            solo queda el ultimo movimiento)
 
 --------------------------------------------------------------------------------
-ORDEN SUGERIDO DE EJECUCION
+DESPUES DE LA FASE 5 (diciembre 2026)
+--------------------------------------------------------------------------------
+Revision completa de la aplicacion (15/12/2026) con foco en lo que podia
+fallar en uso real.
+
+  [x] Debug apagado por defecto; Docker y servidores con waitress.
+  [x] Cambios de estado protegidos (modules/estados.py): una OMC, un despacho
+      o una recepcion no mueven el stock dos veces por doble clic o por web y
+      movil a la vez.
+  [x] Una sola confirmacion de OMC para web, movil y API (confirmar_omc).
+  [x] Inventario: ajuste de stock desde un inventario cerrado.
+  [x] Errores: mensaje generico con codigo de referencia y detalle en el log
+      (modules/errores.py).
+  [x] Listados de recepciones, pedidos, OMC e inventarios con rango de fechas
+      en el servidor (modules/filtro_fechas.py).
+  [x] Numeracion de documentos que reintenta ante un duplicado
+      (modules/numeracion.py).
+  [x] Concurrencia de OMC: reserva de contenedores con bloqueo y
+      confirmar/anular/modificar sin pisarse entre si.
+  [x] Documentacion interna completa (Docker, produccion, API, catalogo de
+      modulos). Soporte de proxy inverso (TAURUS_PROXIES).
+
+ABIERTO
+  [ ] Copias de seguridad: confirmar que QA y produccion tienen respaldo
+      programado y documentar el procedimiento de restore.
+  [ ] API: limitador en memoria (no se comparte entre procesos), retirar
+      agregar-item avisando a los integradores, recepciones por Intercambio.
+  [ ] Migraciones solo para MySQL: decidir si se soportan oficialmente los
+      otros motores (por ahora el foco es MySQL).
+  [ ] Maestros (materiales, clientes, ubicaciones) cargan todo el listado:
+      revisar si crecen mucho.
+  [ ] Documentacion: columnas de las tablas de Intercambio y como pasa a
+      Preparado un pedido en Trabajo sin OMC.
+  [ ] Ideas sin fecha: reportes en PDF (hoy CSV/XLSX/JSON; en PDF solo las
+      fichas de materiales).
+
+--------------------------------------------------------------------------------
+ORDEN SUGERIDO DE EJECUCION (historico, fases 0 a 5)
 --------------------------------------------------------------------------------
   Semana 1   : Fase 0 completa (0.1 -> 0.6). Semana de la demo confiable.
   Semana 2-3 : Fase 1 (empezar por 1.1 CSRF y 1.2 GET->POST, que tocan todo
@@ -354,8 +399,9 @@ REGLAS DE ORO
   2) Antes de tocar una query, revisar modules/sql_dialect.py. Nunca
      hardcodear backticks MySQL.
   3) Toda query operativa usa el patron WHERE (%s IS NULL OR tenant_id = %s).
-  4) No confiar en resumen_tecnico_proyecto.txt ni hoja_de_ruta.txt:
-     estan desactualizados (julio 2026). Verificar contra el codigo.
+  4) Ante una duda sobre como funciona algo, verificar contra el codigo y
+     AGENTS.md; la documentacion interna esta en docs/ y el manual del
+     usuario en manual/.
   5) Toda ruta nueva va a ROUTE_CATALOG (modules/schema_generator.py) o
      queda solo-auth por defecto.
 ================================================================================
