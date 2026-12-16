@@ -107,7 +107,9 @@
                 { href: 'operacion/produccion.html', titulo: 'Puesta en producción', estado: 'completa',
                   desc: 'Configuración, servicios, proxy con HTTPS, respaldos y actualización.' },
                 { href: 'operacion/respaldos.html', titulo: 'Copias de seguridad', estado: 'completa',
-                  desc: 'Respaldo diario programado de las bases y cómo restaurarlo.' }
+                  desc: 'Respaldo diario programado de las bases y cómo restaurarlo.' },
+                { href: 'operacion/migraciones-qa.html', titulo: 'Migraciones en QA', estado: 'completa',
+                  desc: 'Actualizar el servidor de QA y aplicar las migraciones de diciembre 2026.' }
             ]
         },
         {

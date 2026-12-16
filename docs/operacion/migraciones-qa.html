@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Migraciones en QA — Taurus WMS</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="operacion/migraciones-qa.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Operación</p>
+        <h1>Aplicar las migraciones en QA</h1>
+        <p class="bajada">Instructivo para actualizar el servidor de pruebas a la versión de <code>main</code> de diciembre 2026
+        (<code>d33842c</code>) y dejar las bases al día. Las apps quedan detenidas durante la actualización: avisar a los key
+        users antes de empezar.</p>
+
+        <h2>Qué se aplica</h2>
+        <p>Cuatro migraciones, todas solo para MySQL. Las cuatro se pueden repetir sin riesgo: si lo que agregan ya existe, no
+        hacen nada. Por eso, si alguna ya se aplicó a mano, se puede volver a correr.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>#</th><th>Archivo</th><th>Base</th><th>Qué cambia</th></tr></thead>
+                <tbody>
+                    <tr><td>1</td><td><code>add_recepciones_detalle_contenedor.sql</code></td><td><code>taurus_wms</code></td>
+                        <td>Cada renglón de una recepción guarda su contenedor. Completa los renglones existentes con el contenedor de la cabecera.</td></tr>
+                    <tr><td>2</td><td><code>add_recepciones_referencia_externa.sql</code></td><td><code>taurus_wms</code></td>
+                        <td>Referencia externa de la recepción (remito u orden de compra).</td></tr>
+                    <tr><td>3</td><td><code>add_indices_fecha_listados.sql</code></td><td><code>taurus_wms</code></td>
+                        <td>Índices por fecha para los listados de OMC e inventarios.</td></tr>
+                    <tr><td>4</td><td><code>add_intercambio_recepciones.sql</code></td><td><code>taurus_intercambio</code></td>
+                        <td>Tabla nueva para recibir recepciones anunciadas por Intercambio.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p><code>migrate.py</code> las aplica en orden alfabético (3, 4, 1, 2). Ese orden es válido: la 1 tiene que ir antes que
+        la 2, y las otras dos no dependen de nada.</p>
+
+        <h2>Antes de empezar</h2>
+        <ul>
+            <li>Entrar al servidor con un usuario Administrador.</li>
+            <li>Tiene que existir <code>C:\taurus\mysql.cnf</code> con el usuario <code>taurus</code>. Es el mismo que usa la
+                actualización habitual.</li>
+            <li>No tiene que haber cambios locales en <code>C:\taurus\app</code>. El script lo controla y avisa.</li>
+            <li>Avisar a los key users que el WMS va a estar fuera de servicio unos minutos.</li>
+        </ul>
+        <div class="aviso atencion">
+            <p><strong>Por qué se ejecuta una copia del script.</strong> Esta actualización modifica el propio
+            <code>actualizar_servidor.bat</code>. Windows lee los <code>.bat</code> línea por línea desde el disco, así que si
+            <code>git pull</code> reemplaza el script mientras corre, puede ejecutar cualquier cosa. La copia trabaja igual sobre
+            <code>C:\taurus\app</code>.</p>
+        </div>
+
+        <h2>Paso a paso</h2>
+
+        <h3>1. Abrir una consola como Administrador</h3>
+        <p>Inicio → escribir <code>cmd</code> → clic derecho en «Símbolo del sistema» → <em>Ejecutar como administrador</em>.
+        Usar <code>cmd</code>, no PowerShell.</p>
+
+        <h3>2. Copiar el script de actualización y ejecutar la copia</h3>
+<pre><code>copy /y C:\taurus\app\actualizar_servidor.bat %TEMP%\actualizar_qa.bat
+%TEMP%\actualizar_qa.bat</code></pre>
+        <p>El script muestra el commit actual, controla que no haya cambios locales, detiene TaurusWMS y TaurusAdmin y respalda
+        las tres bases en <code>C:\taurus\respaldos\taurus_AAAAMMDD_HHMMSS.sql</code>. Después baja el código e instala las
+        dependencias. <strong>Anotar</strong> el «Commit actual» que muestra al empezar y el nombre del archivo de respaldo: se
+        usan si hay que volver atrás.</p>
+        <div class="aviso peligro">
+            <p><strong>Si el respaldo falla</strong> con <code>Access denied; you need (at least one of) the RELOAD or
+            FLUSH_TABLES privilege(s)</code>, el script se detiene sin tocar nada y vuelve a iniciar los servicios. Pasa cuando
+            MySQL tiene GTID activado. La versión nueva del script ya lo resuelve, pero la que está hoy en QA no. Seguir con el
+            <a href="#procedimiento-manual">procedimiento manual</a>.</p>
+        </div>
+
+        <h3>3. Revisar la lista de migraciones antes de confirmar</h3>
+        <p>El script hace un ensayo (<code>--dry-run</code>) en las tres bases y pregunta
+        <code>Aplicar las migraciones mostradas? [S/N]</code>. Antes de responder, revisar qué archivos lista cada base. Lo
+        esperado:</p>
+        <ul>
+            <li><code>--db admin</code>: ninguna migración.</li>
+            <li><code>--db wms</code>: <code>add_indices_fecha_listados.sql</code>,
+                <code>add_recepciones_detalle_contenedor.sql</code>, <code>add_recepciones_referencia_externa.sql</code>. Si las
+                dos de recepciones ya se habían aplicado y registrado, no aparecen.</li>
+            <li><code>--db intercambio</code>: <code>add_intercambio_recepciones.sql</code>.</li>
+        </ul>
+        <p>Si coincide, responder <strong>S</strong>. Si aparece cualquier otro archivo, responder <strong>N</strong>: significa
+        que el control de migraciones de QA no conoce migraciones que quizá ya se aplicaron a mano. El script se detiene y vuelve
+        a iniciar los servicios, ya con el código nuevo y sin las migraciones: el WMS puede dar errores hasta completarlas.
+        Consultar con desarrollo antes de seguir, o <a href="#si-algo-sale-mal-volver-atras">volver atrás</a>.</p>
+
+        <h3>4. Esperar el final</h3>
+        <p>Aplica las migraciones, inicia los servicios y muestra el commit desplegado. Lo esperado:
+        <code>[OK] 3 migraciones aplicadas.</code> en wms (o 1 si las de recepciones ya estaban registradas),
+        <code>[OK] 1 migraciones aplicadas.</code> en intercambio, y al final <code>OK.</code></p>
+
+        <h3>5. Verificar el servidor</h3>
+<pre><code>C:\taurus\app\verificar_servidor.bat</code></pre>
+        <p>Tiene que dar OK en Git, archivos, servicios, puertos y HTTP, y no tiene que listar migraciones pendientes.</p>
+        <div class="aviso">
+            <p><strong>Un FAIL esperado:</strong> «no existe la tarea programada TaurusRespaldo». Este control es nuevo y
+            desaparece cuando se programa el respaldo diario (ver <a href="#despues">Después</a>).</p>
+        </div>
+
+        <h3>6. Comprobar las bases</h3>
+<pre><code>mysql --defaults-extra-file=C:\taurus\mysql.cnf -e "SHOW COLUMNS FROM taurus_wms.recepciones_detalle LIKE 'id_contenedor'; SHOW COLUMNS FROM taurus_wms.recepciones_cabecera LIKE 'referencia_externa'; SHOW INDEX FROM taurus_wms.omc WHERE Key_name = 'idx_omc_fecha'; SHOW INDEX FROM taurus_wms.inventarios_cabecera WHERE Key_name = 'idx_inventarios_cab_fecha'; SHOW TABLES FROM taurus_intercambio LIKE 'intercambio_recepciones';"</code></pre>
+        <p>Las cinco consultas tienen que devolver una fila cada una. Si <code>mysql</code> no está en el PATH, usar la ruta
+        completa, por ejemplo <code>"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"</code>.</p>
+
+        <h3>7. Probar en el WMS</h3>
+        <ul>
+            <li>Iniciar sesión y abrir <strong>Recepciones</strong>: el listado carga con el filtro Desde/Hasta.</li>
+            <li>Abrir una recepción existente: los renglones muestran su contenedor.</li>
+            <li>Abrir <strong>Movimientos (OMC)</strong> e <strong>Inventarios</strong>: los listados cargan.</li>
+            <li>Abrir <strong>Intercambio</strong>: aparece el módulo <em>Recepciones</em> entre los filtros.</li>
+        </ul>
+        <p>Avisar a los key users que el WMS volvió a estar disponible.</p>
+
+        <h2>Procedimiento manual</h2>
+        <p>Solo si el script falló en el respaldo (paso 2). Hace lo mismo, con la opción que evita el error de GTID. En
+        <code>cmd</code> como Administrador:</p>
+<pre><code>C:\herramientas\nssm.exe stop TaurusWMS
+C:\herramientas\nssm.exe stop TaurusAdmin
+
+mysqldump --defaults-extra-file=C:\taurus\mysql.cnf --single-transaction --no-tablespaces --routines --events --triggers --add-drop-database --set-gtid-purged=OFF --databases taurus_admin taurus_wms taurus_intercambio &gt; C:\taurus\respaldos\antes_migraciones_qa.sql
+
+cd /d C:\taurus\app
+git rev-parse --short HEAD
+git pull --ff-only
+.venv\Scripts\pip install -r requirements.txt waitress
+
+.venv\Scripts\python migrate.py --db admin --dry-run
+.venv\Scripts\python migrate.py --db wms --dry-run
+.venv\Scripts\python migrate.py --db intercambio --dry-run</code></pre>
+        <ul>
+            <li>Anotar el commit que muestra <code>git rev-parse</code>.</li>
+            <li>Si <code>mysqldump</code> no está en el PATH, usar la ruta completa (carpeta <code>bin</code> de MySQL).</li>
+            <li>Con MariaDB, quitar <code>--set-gtid-purged=OFF</code>.</li>
+            <li>Revisar la lista igual que en el paso 3. Si coincide:</li>
+        </ul>
+<pre><code>.venv\Scripts\python migrate.py --db wms
+.venv\Scripts\python migrate.py --db intercambio
+
+C:\herramientas\nssm.exe start TaurusWMS
+C:\herramientas\nssm.exe start TaurusAdmin</code></pre>
+        <p>Después seguir con los pasos 5, 6 y 7.</p>
+
+        <h2>Si algo sale mal: volver atrás</h2>
+        <p>Con el respaldo del paso 2 (o <code>antes_migraciones_qa.sql</code>) y el commit anotado. En <code>cmd</code> como
+        Administrador:</p>
+<pre><code>C:\taurus\app\restaurar_bases.bat C:\taurus\respaldos\taurus_AAAAMMDD_HHMMSS.sql</code></pre>
+        <p>Pide escribir <code>RESTAURAR</code>, detiene los servicios, guarda el estado actual, restaura y ofrece aplicar
+        migraciones. Responder <strong>N</strong>, porque se vuelve al código anterior. Después:</p>
+<pre><code>C:\herramientas\nssm.exe stop TaurusWMS
+C:\herramientas\nssm.exe stop TaurusAdmin
+cd /d C:\taurus\app
+git checkout &lt;commit anotado&gt;
+C:\herramientas\nssm.exe start TaurusWMS
+C:\herramientas\nssm.exe start TaurusAdmin</code></pre>
+        <p>El respaldo del paso 2 lo hace la versión del script que hoy tiene QA, que al restaurar no borra las bases enteras:
+        la tabla nueva <code>intercambio_recepciones</code> puede quedar creada. No molesta, porque el código anterior no la
+        usa. Para volver después a la versión nueva: <code>git checkout main</code> y repetir este instructivo.</p>
+
+        <h2>Después</h2>
+        <p>Programar el respaldo diario, que la actualización trae pero no activa. En <code>cmd</code> como Administrador:</p>
+<pre><code>schtasks /create /tn TaurusRespaldo /tr "C:\taurus\app\respaldar_bases.bat" /sc daily /st 02:00 /ru SYSTEM /rl HIGHEST /f
+schtasks /run /tn TaurusRespaldo
+type C:\taurus\logs\respaldo.log</code></pre>
+        <p>El log tiene que terminar con <code>OK: bases respaldadas</code>. Desde ahí, <code>verificar_servidor.bat</code> deja
+        de marcar el FAIL del paso 5. Para que cada respaldo quede también fuera del servidor, ver
+        <a href="respaldos.html#copia-fuera-del-servidor">Copias de seguridad</a> (variable <code>COPIA_EXTERNA</code>).</p>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>
