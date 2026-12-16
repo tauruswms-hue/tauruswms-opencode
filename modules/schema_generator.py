@@ -759,6 +759,8 @@ WMS_TABLES = [
             {"columns": ["id_recepcion"],         "name": "idx_omc_recepcion"},
             {"columns": ["id_pedido"],            "name": "idx_omc_pedido"},
             {"columns": ["tenant_id"],            "name": "idx_omc_tenant"},
+            # el listado filtra por rango de fechas (modules/filtro_fechas.py)
+            {"columns": ["fecha_creacion"],       "name": "idx_omc_fecha"},
         ],
         "foreign_keys": [
             {"columns": ["id_ubicacion_origen"],  "ref_table": "ubicaciones",            "ref_columns": ["id"],
@@ -811,6 +813,7 @@ WMS_TABLES = [
         ],
         "indexes": [
             {"columns": ["tenant_id"], "name": "idx_inventarios_cab_tenant"},
+            {"columns": ["fecha_creacion"], "name": "idx_inventarios_cab_fecha"},
             # numero es correlativo por tenant (INV-<año>-<n>, modules/inventario.py)
             {"columns": ["numero", "tenant_id"], "name": "uk_inventarios_numero_tenant", "unique": True},
         ],

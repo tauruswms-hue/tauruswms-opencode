@@ -18,6 +18,7 @@ from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado, exigir_estado, tomar_estado
+from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.sql_dialect import (
     cast_as_int,
     concat,
@@ -198,6 +199,7 @@ def _get_contenedores_omc(cursor, id_omc, tenant_id=None):
 @omc_bp.route('/omc')
 def listar():
     tenant_id = get_tenant_filter()
+    rango = rango_listado(request.args, tenant_id)
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
@@ -218,30 +220,17 @@ def listar():
                 LEFT JOIN omc_contenedores oc ON o.id_omc = oc.id_omc
                 LEFT JOIN ubicaciones uo ON oc.id_ubicacion_origen = uo.id
                 WHERE (%s IS NULL OR o.tenant_id = %s)
+                  AND {condicion_rango('o.fecha_creacion', 'o.estado', ('Confirmada', 'Anulada'))}
                 GROUP BY o.id_omc
                 ORDER BY o.id_omc DESC
-            """, (tenant_id, tenant_id))
+            """, (tenant_id, tenant_id, *params_rango(rango)))
             omcs = cursor.fetchall()
 
-            cursor.execute("""
-                SELECT DISTINCT oc.id_contenedor 
-                FROM omc_contenedores oc
-                JOIN omc o ON oc.id_omc = o.id_omc
-                WHERE (%s IS NULL OR o.tenant_id = %s)
-                ORDER BY oc.id_contenedor
-            """, (tenant_id, tenant_id))
-            contenedores = [r['id_contenedor'] for r in cursor.fetchall()]
+        # Para el filtro de contenedor: solo los de las OMC listadas
+        contenedores = sorted({c.strip() for o in omcs
+                               for c in (o.get('contenedores_lista') or '').split(',') if c.strip()})
 
-        conn_admin = _get_admin_connection()
-        try:
-            with conn_admin.cursor() as cursor_admin:
-                cursor_admin.execute("SELECT dias_filtro_fechas FROM tenants WHERE id = %s", (tenant_id,))
-                param = cursor_admin.fetchone()
-                dias_filtro = param['dias_filtro_fechas'] if param else 30
-        finally:
-            conn_admin.close()
-
-        return render_template('omc.html', omcs=omcs, contenedores=contenedores, dias_filtro=dias_filtro)
+        return render_template('omc.html', omcs=omcs, contenedores=contenedores, rango=rango)
     finally:
         conn.close()
 

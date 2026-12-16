@@ -74,6 +74,11 @@
     text-decoration: underline;
 }
 .btn-link-sm:hover { color: #1a5276; }
+
+.filtros-rango { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.filtros-rango label { display: block; font-size: .78rem; font-weight: 600; color: #555; margin-bottom: 3px; }
+.filtros-rango input { padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; }
+.filtros-rango .nota-rango { flex-basis: 100%; margin: 0; font-size: .82rem; color: #555; }
 </style>
 
 <div class="materiales-container">
@@ -82,6 +87,19 @@
         <button class="btn btn-primary" onclick="document.getElementById('modalCrear').classList.add('open')">
             <i class="fas fa-plus"></i> Nuevo Inventario
         </button>
+    </div>
+
+    <div class="filtros-rango">
+        <div>
+            <label for="filtroDesde">Desde</label>
+            <input type="date" id="filtroDesde" name="desde" value="{{ rango.desde_iso }}" data-filtro-fecha>
+        </div>
+        <div>
+            <label for="filtroHasta">Hasta</label>
+            <input type="date" id="filtroHasta" name="hasta" value="{{ rango.hasta_iso }}" data-filtro-fecha>
+        </div>
+        <p class="nota-rango"><i class="fas fa-info-circle"></i> Del {{ rango.desde_texto }} al {{ rango.hasta_texto }},
+            más los abiertos y los cerrados sin ajustar, de cualquier fecha.</p>
     </div>
 
     <div class="table-card">

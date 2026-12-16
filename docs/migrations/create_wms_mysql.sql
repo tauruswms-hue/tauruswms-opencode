@@ -468,6 +468,7 @@ CREATE INDEX `idx_omc_estado` ON `omc` (`estado`);
 CREATE INDEX `idx_omc_recepcion` ON `omc` (`id_recepcion`);
 CREATE INDEX `idx_omc_pedido` ON `omc` (`id_pedido`);
 CREATE INDEX `idx_omc_tenant` ON `omc` (`tenant_id`);
+CREATE INDEX `idx_omc_fecha` ON `omc` (`fecha_creacion`);
 
 -- --- omc_contenedores ---;
 CREATE TABLE `omc_contenedores` (
@@ -500,6 +501,7 @@ CREATE TABLE `inventarios_cabecera` (
     UNIQUE KEY `uk_inventarios_numero_tenant` (`numero`, `tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_inventarios_cab_tenant` ON `inventarios_cabecera` (`tenant_id`);
+CREATE INDEX `idx_inventarios_cab_fecha` ON `inventarios_cabecera` (`fecha_creacion`);
 
 -- --- inventarios_detalle ---;
 CREATE TABLE `inventarios_detalle` (

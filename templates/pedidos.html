@@ -96,13 +96,16 @@
         </div>
         <div>
             <label style="font-size: 0.72rem; font-weight: bold; display:block; margin-bottom:2px;">Desde</label>
-            <input type="date" id="filterDesde" style="width: 100%; padding: 3px 6px; font-size:0.82rem; border:1px solid #ccc; border-radius:3px;">
+            <input type="date" id="filterDesde" name="desde" value="{{ rango.desde_iso }}" data-filtro-fecha style="width: 100%; padding: 3px 6px; font-size:0.82rem; border:1px solid #ccc; border-radius:3px;">
         </div>
         <div>
             <label style="font-size: 0.72rem; font-weight: bold; display:block; margin-bottom:2px;">Hasta</label>
-            <input type="date" id="filterHasta" style="width: 100%; padding: 3px 6px; font-size:0.82rem; border:1px solid #ccc; border-radius:3px;">
+            <input type="date" id="filterHasta" name="hasta" value="{{ rango.hasta_iso }}" data-filtro-fecha style="width: 100%; padding: 3px 6px; font-size:0.82rem; border:1px solid #ccc; border-radius:3px;">
         </div>
     </div>
+    <p class="nota-rango" style="margin:0 0 8px; font-size:0.78rem; color:#555;">
+        <i class="fas fa-info-circle"></i> Del {{ rango.desde_texto }} al {{ rango.hasta_texto }}, más los que no están despachados ni anulados, de cualquier fecha.
+    </p>
 
     <!-- Grilla -->
     <div id="tablaPedidosCard" style="background: white; padding: 10px 16px 10px 16px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
@@ -335,27 +338,7 @@
             menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
         };
 
-        // ── Filtro Fechas ────────────────────────────────────────────────────
-        $.fn.dataTable.ext.search.push(function(settings, data) {
-            if (settings.nTable.id !== 'tablaPedidos') return true;
-            const min = $('#filterDesde').val();
-            const max = $('#filterHasta').val();
-            const date = data[2];
-            if (!min && !max) return true;
-            if (!min) return date <= max;
-            if (!max) return date >= min;
-            return date >= min && date <= max;
-        });
-
-        $('#filterDesde, #filterHasta').on('change', function() { table.draw(); });
-
-        const diasFiltro = {{ dias_filtro | default(30) }};
-        const hoy = new Date();
-        const desde = new Date(hoy);
-        desde.setDate(hoy.getDate() - diasFiltro);
-        const toISO = d => d.toISOString().split('T')[0];
-        document.getElementById('filterDesde').value = toISO(desde);
-        document.getElementById('filterHasta').value = toISO(hoy);
+        // El rango Desde/Hasta lo aplica el servidor (data-filtro-fecha, static/js/ui.js)
 
         table.draw();
     });

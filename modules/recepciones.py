@@ -22,9 +22,10 @@ from modules.batch_utils import (
     plantilla_xlsx,
 )
 from modules.context import get_tenant_filter
-from modules.db_config import _get_admin_connection, get_db_connection
+from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
 from modules.estados import exigir_estado, tomar_estado
+from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
@@ -466,10 +467,11 @@ def _numero_siguiente(cursor, tenant_id, anio):
 @recepciones_bp.route('/recepciones')
 def listar():
     tenant_id = get_tenant_filter()
+    rango = rango_listado(request.args, tenant_id)
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT r.*, p.razonsocial AS proveedor_nombre, p.codigo AS proveedor_codigo,
                        ur.codigo AS ubicacion_recep_codigo,
                        ud.codigo AS ubicacion_dest_codigo,
@@ -482,20 +484,12 @@ def listar():
                 JOIN ubicaciones ur ON r.id_ubicacion_recep = ur.id
                 LEFT JOIN ubicaciones ud ON r.id_ubicacion_destino = ud.id
                 WHERE (%s IS NULL OR r.tenant_id = %s)
+                  AND {condicion_rango('r.fecha_recepcion', 'r.estado', ('Confirmada', 'Anulada'))}
                 ORDER BY r.id_recepcion DESC
-            """, (tenant_id, tenant_id))
+            """, (tenant_id, tenant_id, *params_rango(rango)))
             recepciones = cursor.fetchall()
 
-        conn_admin = _get_admin_connection()
-        try:
-            with conn_admin.cursor() as cursor_admin:
-                cursor_admin.execute("SELECT dias_filtro_fechas FROM tenants WHERE id = %s", (tenant_id,))
-                param = cursor_admin.fetchone()
-                dias_filtro = param['dias_filtro_fechas'] if param else 30
-        finally:
-            conn_admin.close()
-
-        return render_template('recepciones.html', recepciones=recepciones, dias_filtro=dias_filtro)
+        return render_template('recepciones.html', recepciones=recepciones, rango=rango)
     finally:
         conn.close()
 

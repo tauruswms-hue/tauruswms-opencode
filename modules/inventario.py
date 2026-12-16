@@ -16,6 +16,7 @@ from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
 from modules.errores import error_interno
 from modules.estados import tomar_estado
+from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.omc import ROLES_CONFIRMAN, password_del_usuario_ok
 from modules.sql_dialect import execute_insert, in_clause_sql, limit_sql
 
@@ -38,10 +39,11 @@ def _siguiente_numero(cursor, tenant_id):
 @inventario_bp.route('/inventario')
 def listar():
     tenant_id = get_tenant_filter()
+    rango = rango_listado(request.args, tenant_id)
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT ic.*,
                        COUNT(id2.id)                                   AS total_lineas,
                        SUM(id2.stock_contado IS NOT NULL)              AS lineas_contadas,
@@ -50,9 +52,10 @@ def listar():
                 FROM inventarios_cabecera ic
                 LEFT JOIN inventarios_detalle id2 ON id2.id_inventario = ic.id
                 WHERE (%s IS NULL OR ic.tenant_id = %s)
+                  AND {condicion_rango('ic.fecha_creacion', 'ic.estado', ('Ajustado', 'Anulado'))}
                 GROUP BY ic.id
                 ORDER BY ic.id DESC
-            """, (tenant_id, tenant_id))
+            """, (tenant_id, tenant_id, *params_rango(rango)))
             inventarios = cursor.fetchall()
 
             cursor.execute("""
@@ -77,6 +80,7 @@ def listar():
 
         return render_template('inventario.html',
                                inventarios=inventarios,
+                               rango=rango,
                                ubicaciones=ubicaciones,
                                materiales=materiales)
     finally:

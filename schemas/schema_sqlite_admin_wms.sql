@@ -770,6 +770,7 @@ CREATE INDEX IF NOT EXISTS "idx_omc_estado" ON "omc" ("estado");
 CREATE INDEX IF NOT EXISTS "idx_omc_recepcion" ON "omc" ("id_recepcion");
 CREATE INDEX IF NOT EXISTS "idx_omc_pedido" ON "omc" ("id_pedido");
 CREATE INDEX IF NOT EXISTS "idx_omc_tenant" ON "omc" ("tenant_id");
+CREATE INDEX IF NOT EXISTS "idx_omc_fecha" ON "omc" ("fecha_creacion");
 
 -- --- omc_contenedores ---;
 CREATE TABLE IF NOT EXISTS "omc_contenedores" (
@@ -802,6 +803,7 @@ CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (
     UNIQUE ("numero", "tenant_id")
 );
 CREATE INDEX IF NOT EXISTS "idx_inventarios_cab_tenant" ON "inventarios_cabecera" ("tenant_id");
+CREATE INDEX IF NOT EXISTS "idx_inventarios_cab_fecha" ON "inventarios_cabecera" ("fecha_creacion");
 
 -- --- inventarios_detalle ---;
 CREATE TABLE IF NOT EXISTS "inventarios_detalle" (

@@ -284,7 +284,26 @@
         setTimeout(ajustarDataTables, 120);
     });
 
+    // Rango Desde/Hasta que filtra el servidor: <input type="date" name="desde|hasta" data-filtro-fecha>.
+    // Al cambiar una fecha se recarga el listado con ?desde=&hasta=, conservando los demás parámetros.
+    function iniciarFiltroFechas(root) {
+        (root || document).querySelectorAll('input[data-filtro-fecha]').forEach(function (input) {
+            if (input.dataset.filtroFechaListo) return;
+            input.dataset.filtroFechaListo = '1';
+            input.addEventListener('change', function () {
+                if (!input.value) return;
+                var url = new URL(window.location.href);
+                document.querySelectorAll('input[data-filtro-fecha]').forEach(function (campo) {
+                    if (campo.value) url.searchParams.set(campo.name, campo.value);
+                });
+                window.location.assign(url.toString());
+            });
+        });
+    }
+    UI.iniciarFiltroFechas = iniciarFiltroFechas;
+
     function iniciar() {
+        iniciarFiltroFechas(document);
         iniciarFlashes(document);
         observarModales();
         aplicarResponsive(document);
@@ -295,6 +314,7 @@
         // Los modales se inyectan tambi?n desde includes que llegan despu?s del script.
         document.addEventListener('DOMContentLoaded', function () {
             iniciarFlashes(document);
+            iniciarFiltroFechas(document);
             if (UI.observarModales) UI.observarModales();
             aplicarResponsive(document);
             ajustarDataTables();

@@ -28,8 +28,9 @@ from modules.batch_utils import (
     plantilla_xlsx,
 )
 from modules.context import get_tenant_filter
-from modules.db_config import _get_admin_connection, get_db_connection
+from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
+from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.sql_dialect import (
     cast_as_int,
     execute_insert,
@@ -228,10 +229,11 @@ def _renglon(cursor, id_material, cantidad, tipo_stock, tenant_id, renglones, ya
 def listar():
     tenant_id = get_tenant_filter()
     cliente_codigo = (request.args.get('cliente') or '').strip() or None
+    rango = rango_listado(request.args, tenant_id)
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            sql = """
+            sql = f"""
                 SELECT p.*, c.razonsocial as cliente_nombre, c.codigo as cliente_codigo,
                        r.nombre_ruta, t.razonsocial as transporte_nombre,
                        cp.nombre as clase_nombre
@@ -242,9 +244,10 @@ def listar():
                 LEFT JOIN clases_pedido cp ON p.id_clase = cp.id_clase
                 WHERE (%s IS NULL OR p.tenant_id = %s)
                   AND (%s IS NULL OR c.codigo = %s)
+                  AND {condicion_rango('p.fecha_pedido', 'p.estado', ('Despachado', 'Anulado'))}
                 ORDER BY p.id_pedido DESC
             """
-            cursor.execute(sql, (tenant_id, tenant_id, cliente_codigo, cliente_codigo))
+            cursor.execute(sql, (tenant_id, tenant_id, cliente_codigo, cliente_codigo, *params_rango(rango)))
             pedidos = cursor.fetchall()
             cursor.execute("SELECT id_ruta, nombre_ruta FROM rutas WHERE (%s IS NULL OR tenant_id = %s) ORDER BY nombre_ruta", (tenant_id, tenant_id))
             rutas = cursor.fetchall()
@@ -253,16 +256,7 @@ def listar():
             cursor.execute("SELECT id_transporte, id_ruta FROM transporte_rutas WHERE (%s IS NULL OR tenant_id = %s)", (tenant_id, tenant_id))
             transporte_rutas = cursor.fetchall()
 
-        conn_admin = _get_admin_connection()
-        try:
-            with conn_admin.cursor() as cursor_admin:
-                cursor_admin.execute("SELECT dias_filtro_fechas FROM tenants WHERE id = %s", (tenant_id,))
-                param = cursor_admin.fetchone()
-                dias_filtro = param['dias_filtro_fechas'] if param else 30
-        finally:
-            conn_admin.close()
-
-        return render_template('pedidos.html', pedidos=pedidos, dias_filtro=dias_filtro,
+        return render_template('pedidos.html', pedidos=pedidos, rango=rango,
                                rutas=rutas, transportes=transportes,
                                transporte_rutas=transporte_rutas,
                                cliente_filtro=cliente_codigo)

@@ -2450,3 +2450,11 @@ table { max-width: 100%; }
 /* Evitar overflow horizontal accidental */
 html, body { max-width: 100%; overflow-x: hidden; }
 .main-content { max-width: 100%; overflow-x: hidden; }
+
+/* Filtros de listados (recepciones, OMC): columnas que se acomodan solas al ancho */
+.filtros-listado {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.filtros-listado input,
+.filtros-listado select { box-sizing: border-box; max-width: 100%; }

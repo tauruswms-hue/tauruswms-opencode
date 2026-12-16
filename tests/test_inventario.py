@@ -209,3 +209,33 @@ def test_anular_y_cerrar_solo_desde_abierto(logged_client, wms, datos):
     logged_client.post(f'/inventario/{id_inv}/anular')
     assert _flashes(logged_client) == ['Solo se pueden anular inventarios en estado Abierto.']
     assert _inventario(conn, id_inv)[0]['estado'] == 'Anulado'
+
+
+@requires_db
+def test_el_listado_trae_el_rango_y_los_no_terminados(logged_client, wms, datos):
+    """Fuera del rango de fechas solo aparecen los inventarios que siguen abiertos o sin ajustar."""
+    conn, _ = wms
+    viejo_abierto, _ = _crear(logged_client, wms, datos)
+    viejo_anulado, _ = _crear(logged_client, wms, datos)
+    nuevo_anulado, _ = _crear(logged_client, wms, datos)
+    cur = conn.cursor()
+    cur.execute("UPDATE inventarios_cabecera SET fecha_creacion = '2020-03-10 10:00:00' WHERE id IN (%s, %s)",
+                (viejo_abierto, viejo_anulado))
+    cur.execute("UPDATE inventarios_cabecera SET estado = 'Anulado' WHERE id IN (%s, %s)",
+                (viejo_anulado, nuevo_anulado))
+    conn.commit()
+    numeros = {}
+    cur.execute("SELECT id, numero FROM inventarios_cabecera WHERE id IN (%s, %s, %s)",
+                (viejo_abierto, viejo_anulado, nuevo_anulado))
+    for r in cur.fetchall():
+        numeros[r['id']] = r['numero']
+
+    pagina = logged_client.get('/inventario').get_data(as_text=True)
+    assert f'>{numeros[viejo_abierto]}<' in pagina          # viejo pero abierto
+    assert f'>{numeros[nuevo_anulado]}<' in pagina          # terminado, dentro del rango
+    assert f'>{numeros[viejo_anulado]}<' not in pagina      # terminado y fuera del rango
+    assert 'más los abiertos y los cerrados sin ajustar' in pagina
+
+    pagina = logged_client.get('/inventario?desde=2020-03-01&hasta=2020-03-31').get_data(as_text=True)
+    assert f'>{numeros[viejo_anulado]}<' in pagina and f'>{numeros[nuevo_anulado]}<' not in pagina
+    assert 'value="2020-03-01"' in pagina and 'Del 01/03/2020 al 31/03/2020' in pagina

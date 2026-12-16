@@ -25,7 +25,7 @@
     </div>
 
     <!-- Filtros -->
-    <div style="background:#f8f9fa; padding:15px; border-radius:8px; margin-bottom:20px; display:grid; grid-template-columns:1.2fr 1.2fr 1fr 1fr 1fr; gap:15px; border:1px solid #e0e0e0;">
+    <div class="filtros-listado" style="background:#f8f9fa; padding:15px; border-radius:8px; margin-bottom:20px; gap:15px; border:1px solid #e0e0e0;">
 
         <!-- Número: texto libre -->
         <div>
@@ -74,13 +74,16 @@
 
         <div>
             <label style="font-size:0.8rem; font-weight:bold;">Desde:</label>
-            <input type="date" id="filtroDesde" style="width:100%; padding:5px; margin-top:3px;">
+            <input type="date" id="filtroDesde" name="desde" value="{{ rango.desde_iso }}" data-filtro-fecha style="width:100%; padding:5px; margin-top:3px;">
         </div>
         <div>
             <label style="font-size:0.8rem; font-weight:bold;">Hasta:</label>
-            <input type="date" id="filtroHasta" style="width:100%; padding:5px; margin-top:3px;">
+            <input type="date" id="filtroHasta" name="hasta" value="{{ rango.hasta_iso }}" data-filtro-fecha style="width:100%; padding:5px; margin-top:3px;">
         </div>
     </div>
+    <p class="nota-rango" style="margin:-8px 0 16px; font-size:0.82rem; color:#555;">
+        <i class="fas fa-info-circle"></i> Del {{ rango.desde_texto }} al {{ rango.hasta_texto }}, más las pendientes, de cualquier fecha.
+    </p>
 
     <!-- Tabla -->
     <div style="background:white; padding:20px; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
@@ -202,18 +205,7 @@ $(document).ready(function() {
         table.column(0).search(this.value).draw();
     });
 
-    // Filtro fechas
-    $.fn.dataTable.ext.search.push(function(settings, data) {
-        if (settings.nTable.id !== 'tablaOmc') return true;
-        const min = $('#filtroDesde').val(), max = $('#filtroHasta').val();
-        const raw = data[1].split(' ')[0].split('/');
-        if (raw.length < 3) return true;
-        const fecha = raw.reverse().join('-');
-        if (!min && !max) return true;
-        if (!min) return fecha <= max;
-        if (!max) return fecha >= min;
-        return fecha >= min && fecha <= max;
-    });
+    // El rango Desde/Hasta lo aplica el servidor (data-filtro-fecha, static/js/ui.js)
 
     // Filtro contenedor + estado (custom)
     $.fn.dataTable.ext.search.push(function(settings, data) {
@@ -230,8 +222,6 @@ $(document).ready(function() {
 
         return true;
     });
-
-    $('#filtroDesde, #filtroHasta').on('change', function() { table.draw(); });
 
     const totalConts  = document.querySelectorAll('.chkCont').length;
     const totalEstado = 3;
@@ -259,15 +249,6 @@ $(document).ready(function() {
         table.draw();
         document.getElementById('tablaOmc').scrollIntoView({ behavior:'smooth', block:'start' });
     };
-
-    // Rango de fechas por defecto
-    const diasFiltro = {{ dias_filtro | default(30) }};
-    const hoy = new Date();
-    const desde = new Date(hoy);
-    desde.setDate(hoy.getDate() - diasFiltro);
-    const toISO = d => d.toISOString().split('T')[0];
-    document.getElementById('filtroDesde').value = toISO(desde);
-    document.getElementById('filtroHasta').value = toISO(hoy);
 
     table.draw();
 });

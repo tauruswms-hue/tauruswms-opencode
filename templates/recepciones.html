@@ -39,7 +39,7 @@
     </div>
 
     <!-- Filtros -->
-    <div style="background:#f8f9fa; padding:15px; border-radius:8px; margin-bottom:20px; display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:15px; border:1px solid #e0e0e0;">
+    <div class="filtros-listado" style="background:#f8f9fa; padding:15px; border-radius:8px; margin-bottom:20px; gap:15px; border:1px solid #e0e0e0;">
         <div>
             <label style="font-size:0.8rem; font-weight:bold;">Proveedor:</label>
             <input type="text" id="filtroProveedor" placeholder="Nombre del proveedor..."
@@ -69,13 +69,16 @@
         </div>
         <div>
             <label style="font-size:0.8rem; font-weight:bold;">Desde:</label>
-            <input type="date" id="filtroDesde" style="width:100%; padding:5px; margin-top:3px;">
+            <input type="date" id="filtroDesde" name="desde" value="{{ rango.desde_iso }}" data-filtro-fecha style="width:100%; padding:5px; margin-top:3px;">
         </div>
         <div>
             <label style="font-size:0.8rem; font-weight:bold;">Hasta:</label>
-            <input type="date" id="filtroHasta" style="width:100%; padding:5px; margin-top:3px;">
+            <input type="date" id="filtroHasta" name="hasta" value="{{ rango.hasta_iso }}" data-filtro-fecha style="width:100%; padding:5px; margin-top:3px;">
         </div>
     </div>
+    <p class="nota-rango" style="margin:-8px 0 16px; font-size:0.82rem; color:#555;">
+        <i class="fas fa-info-circle"></i> Del {{ rango.desde_texto }} al {{ rango.hasta_texto }}, más las abiertas y cerradas sin confirmar, de cualquier fecha.
+    </p>
 
     <!-- Tabla -->
     <div style="background:white; padding:20px; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
@@ -231,25 +234,7 @@ $(document).ready(function() {
         document.getElementById('tablaRecepciones').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
-    $.fn.dataTable.ext.search.push(function(settings, data) {
-        if (settings.nTable.id !== 'tablaRecepciones') return true;
-        const min = $('#filtroDesde').val(), max = $('#filtroHasta').val();
-        const fecha = data[1].split(' ')[0].split('/').reverse().join('-'); // dd/mm/yyyy → yyyy-mm-dd
-        if (!min && !max) return true;
-        if (!min && fecha <= max) return true;
-        if (!max && fecha >= min) return true;
-        return fecha >= min && fecha <= max;
-    });
-    $('#filtroDesde, #filtroHasta').on('change', function() { table.draw(); });
-
-    // Aplicar rango de fechas por defecto según parámetro configurado
-    const diasFiltro = {{ dias_filtro | default(30) }};
-    const hoy = new Date();
-    const desde = new Date(hoy);
-    desde.setDate(hoy.getDate() - diasFiltro);
-    const toISO = d => d.toISOString().split('T')[0];
-    document.getElementById('filtroDesde').value = toISO(desde);
-    document.getElementById('filtroHasta').value = toISO(hoy);
+    // El rango Desde/Hasta lo aplica el servidor (data-filtro-fecha, static/js/ui.js)
 
     // Aplicar filtro de estado inicial (Abierta + Confirmada por defecto)
     table.draw();
