@@ -40,6 +40,21 @@ def _puede_confirmar():
     return session.get('rol', '').upper() in ROLES_CONFIRMAN
 
 
+def password_del_usuario_ok(password):
+    """Revalida la contraseña del usuario logueado (confirmar OMC, ajustar stock)."""
+    if not password:
+        return False
+    conn_admin = _get_admin_connection()
+    try:
+        with conn_admin.cursor() as cursor_admin:
+            cursor_admin.execute("SELECT password_hash FROM usuarios WHERE id = %s AND activo = 1",
+                                 (session.get('user_id'),))
+            user = cursor_admin.fetchone()
+    finally:
+        conn_admin.close()
+    return bool(user) and check_password_hash(user['password_hash'], password)
+
+
 def _id(valor):
     """Id entero de un formulario, o 0 si no es un id."""
     try:
@@ -592,18 +607,7 @@ def confirmar(id_omc):
         flash("Debe ingresar la contraseña de administrador.", "warning")
         return redirect(url_for('omc.ver', id_omc=id_omc))
 
-    conn_admin = _get_admin_connection()
-    try:
-        with conn_admin.cursor() as cursor_admin:
-            cursor_admin.execute(
-                "SELECT password_hash FROM usuarios WHERE id = %s AND activo = 1",
-                (session.get('user_id'),)
-            )
-            user = cursor_admin.fetchone()
-    finally:
-        conn_admin.close()
-
-    if not user or not check_password_hash(user['password_hash'], password):
+    if not password_del_usuario_ok(password):
         flash("Contraseña incorrecta.", "danger")
         return redirect(url_for('omc.ver', id_omc=id_omc))
 

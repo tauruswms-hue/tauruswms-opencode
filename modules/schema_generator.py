@@ -797,13 +797,16 @@ WMS_TABLES = [
             {"name": "id",               "type": "int",          "pk": True, "autoincrement": True},
             {"name": "numero",           "type": "varchar(20)",  "not_null": True},
             {"name": "descripcion",      "type": "varchar(200)"},
-            {"name": "estado",           "type": "enum('Abierto','Cerrado','Anulado')", "default": "'Abierto'"},
+            # Abierto -> Cerrado (conteo congelado) -> Ajustado (diferencias aplicadas al stock)
+            {"name": "estado",           "type": "enum('Abierto','Cerrado','Ajustado','Anulado')", "default": "'Abierto'"},
             {"name": "fecha_creacion",   "type": "datetime",     "default": "CURRENT_TIMESTAMP"},
             {"name": "usuario_creacion", "type": "varchar(100)"},
             {"name": "fecha_cierre",     "type": "datetime"},
             {"name": "usuario_cierre",   "type": "varchar(100)"},
             {"name": "fecha_anulacion",  "type": "datetime"},
             {"name": "usuario_anulacion","type": "varchar(100)"},
+            {"name": "fecha_ajuste",     "type": "datetime"},
+            {"name": "usuario_ajuste",   "type": "varchar(100)"},
             {"name": "tenant_id",        "type": "int"},
         ],
         "indexes": [
@@ -826,6 +829,9 @@ WMS_TABLES = [
             {"name": "stock_contado",  "type": "decimal(15,3)"},
             {"name": "fecha_conteo",   "type": "datetime"},
             {"name": "usuario_conteo", "type": "varchar(100)"},
+            # Al ajustar el stock: cantidad aplicada (NULL = no se ajustó) y qué pasó con la línea
+            {"name": "ajuste",           "type": "decimal(15,3)"},
+            {"name": "resultado_ajuste", "type": "varchar(200)"},
             {"name": "tenant_id",      "type": "int"},
         ],
         "indexes": [

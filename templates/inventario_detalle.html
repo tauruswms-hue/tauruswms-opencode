@@ -27,6 +27,28 @@
 .badge-abierto  { background: #d4edda; color: #155724; }
 .badge-cerrado  { background: #e2e3e5; color: #383d41; }
 .badge-anulado  { background: #f8d7da; color: #721c24; }
+.badge-ajustado { background: #d1ecf1; color: #0c5460; }
+
+.btn-ajustar-inv {
+    background: #2980b9; color: #fff; border: none; border-radius: 6px;
+    padding: 8px 16px; font-weight: 600; cursor: pointer;
+}
+.btn-ajustar-inv:hover { background: #21618c; }
+.aviso-ajuste {
+    background: #fff8e1; border-left: 4px solid #f0ad4e; border-radius: 6px;
+    padding: 10px 14px; margin-bottom: 16px; font-size: .88rem; color: #5a4a1a;
+}
+.resultado-omitida { color: #a94442; font-weight: 600; }
+.modal-overlay.inv-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+                           align-items: center; justify-content: center; }
+.modal-overlay.inv-modal.open { display: flex; }
+.inv-modal .modal-box { background: #fff; border-radius: 8px; padding: 22px 24px; width: 480px;
+                        max-width: min(100%, 96vw); box-sizing: border-box; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+.inv-modal .modal-box h3 { margin: 0 0 12px; font-size: 1.1rem; }
+.inv-modal .modal-box p { font-size: .9rem; color: #444; }
+.inv-modal .modal-box input[type=password] { width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 4px;
+                                              box-sizing: border-box; font-size: 1rem; }
+.inv-modal .modal-acciones { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
 
 .progress-bar-wrap { background: #e9ecef; border-radius: 6px; height: 8px; min-width: 140px; }
 .progress-bar-fill { background: #2980b9; border-radius: 6px; height: 8px; transition: width .3s; }
@@ -159,6 +181,13 @@
                       — {{ inventario.usuario_cierre or '-' }}</span>
             </div>
             {% endif %}
+            {% if inventario.fecha_ajuste %}
+            <div class="field">
+                <label>Stock ajustado</label>
+                <span>{{ inventario.fecha_ajuste.strftime('%d/%m/%Y %H:%M') }}
+                      — {{ inventario.usuario_ajuste or '-' }}</span>
+            </div>
+            {% endif %}
         </div>
 
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -175,11 +204,16 @@
             </form>
             <form method="POST"
                   action="{{ url_for('inventario.cerrar', id_inventario=inventario.id) }}"
-                  onsubmit="return confirm('¿Cerrar el inventario {{ inventario.numero }}? No podrá modificarse.')">
+                  onsubmit="return confirm('¿Cerrar el inventario {{ inventario.numero }}? El conteo queda congelado; el stock no cambia hasta que se ajuste.')">
                 <button type="submit" class="btn-cerrar-inv">
                     <i class="fas fa-lock"></i> Cerrar Inventario
                 </button>
             </form>
+            {% endif %}
+            {% if inventario.estado == 'Cerrado' and puede_ajustar %}
+            <button type="button" class="btn-ajustar-inv" onclick="abrirModalAjustar()">
+                <i class="fas fa-balance-scale"></i> Ajustar stock
+            </button>
             {% endif %}
             {% if inventario.fecha_anulacion %}
             <span style="font-size:.82rem; color:#721c24;">
@@ -189,6 +223,38 @@
             {% endif %}
         </div>
     </div>
+
+    {% if inventario.estado == 'Cerrado' %}
+    <div class="aviso-ajuste" role="status">
+        <i class="fas fa-info-circle"></i>
+        El conteo está cerrado y el stock todavía no cambió.
+        {% if puede_ajustar %}Revisá las diferencias y, si corresponde, usá <strong>Ajustar stock</strong>.
+        {% else %}Un administrador tiene que revisar las diferencias y ajustar el stock.{% endif %}
+    </div>
+    {% endif %}
+
+    {% if inventario.estado == 'Cerrado' and puede_ajustar %}
+    <div class="modal-overlay inv-modal" id="modalAjustar" role="dialog" aria-modal="true" aria-labelledby="tituloAjustar">
+        <div class="modal-box">
+            <h3 id="tituloAjustar"><i class="fas fa-balance-scale"></i> Ajustar stock</h3>
+            <p>Se aplica al stock la diferencia de las <strong>{{ con_diferencia }}</strong> línea(s) contadas con
+               diferencia. Las líneas no contadas no cambian.</p>
+            <p>Si el stock de una posición se movió después de crear el inventario, esa línea no se ajusta y queda
+               marcada para recontar.</p>
+            <form method="POST" action="{{ url_for('inventario.ajustar', id_inventario=inventario.id) }}">
+                <label for="password_admin" style="display:block; font-weight:600; margin:14px 0 5px;">
+                    <i class="fas fa-lock"></i> Contraseña de administrador
+                </label>
+                <input type="password" name="password_admin" id="password_admin" required
+                       autocomplete="current-password" placeholder="Ingrese su contraseña...">
+                <div class="modal-acciones">
+                    <button type="button" class="btn btn-sm" onclick="cerrarModalAjustar()">Cancelar</button>
+                    <button type="submit" class="btn-ajustar-inv"><i class="fas fa-check"></i> Ajustar stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Resumen dinámico -->
     <div class="resumen-bar" id="resumenBar">
@@ -206,11 +272,7 @@
         </div>
         <div class="resumen-item">
             <span class="r-label">Con diferencia</span>
-            <span class="r-val danger" id="rDiff">
-                {{ lineas | selectattr('stock_contado', 'ne', None)
-                          | selectattr('stock_contado', 'ne', 0)
-                          | list | length }}
-            </span>
+            <span class="r-val danger" id="rDiff">{{ con_diferencia }}</span>
         </div>
         <div class="resumen-item" style="margin-left:auto; align-self:center;">
             <span class="r-label">Progreso</span>
@@ -264,6 +326,9 @@
                     <th scope="col" class="text-right">Diferencia</th>
                     <th scope="col">Fecha Conteo</th>
                     <th scope="col">Usuario</th>
+                    {% if inventario.estado == 'Ajustado' %}
+                    <th scope="col">Resultado</th>
+                    {% endif %}
                     {% if inventario.estado == 'Abierto' %}
                     <th scope="col" class="no-sort text-center">Acción</th>
                     {% endif %}
@@ -316,6 +381,11 @@
                         {{ l.fecha_conteo.strftime('%d/%m/%Y %H:%M') if l.fecha_conteo else '—' }}
                     </td>
                     <td class="celda-usuario">{{ l.usuario_conteo or '—' }}</td>
+                    {% if inventario.estado == 'Ajustado' %}
+                    <td class="{{ 'resultado-omitida' if (l.resultado_ajuste or '').startswith('No se ajustó') else '' }}">
+                        {{ l.resultado_ajuste or '—' }}
+                    </td>
+                    {% endif %}
                     {% if inventario.estado == 'Abierto' %}
                     <td class="text-center">
                         <button class="btn-guardar-linea" data-id="{{ l.id }}" title="Guardar conteo">
@@ -344,8 +414,9 @@ $(document).ready(function () {
         pageLength: 50,
         order: [[0, 'asc']],
         scrollX: true,
+        autoWidth: false,
         columnDefs: [
-            { targets: [-1], orderable: false, searchable: false },
+            {% if inventario.estado == 'Abierto' %}{ targets: [-1], orderable: false, searchable: false },{% endif %}
             { targets: [5, 6, 7], className: 'text-right' }
         ]
     });
@@ -425,6 +496,19 @@ function guardarLinea(id, cantidad, $inp, $fila) {
         error: function () { showToast('Error de conexión.', true); }
     });
 }
+
+function abrirModalAjustar() {
+    document.getElementById('modalAjustar').classList.add('open');
+    setTimeout(function () { document.getElementById('password_admin').focus(); }, 100);
+}
+function cerrarModalAjustar() {
+    document.getElementById('modalAjustar').classList.remove('open');
+    document.getElementById('password_admin').value = '';
+}
+(function () {
+    var modal = document.getElementById('modalAjustar');
+    if (modal) modal.addEventListener('click', function (e) { if (e.target === this) cerrarModalAjustar(); });
+})();
 
 function fmtNum(n) { return parseFloat(n.toFixed(3)).toString(); }
 

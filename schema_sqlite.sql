@@ -796,6 +796,8 @@ CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (
     "usuario_cierre" TEXT,
     "fecha_anulacion" TEXT,
     "usuario_anulacion" TEXT,
+    "fecha_ajuste" TEXT,
+    "usuario_ajuste" TEXT,
     "tenant_id" INTEGER,
     UNIQUE ("numero", "tenant_id")
 );
@@ -814,6 +816,8 @@ CREATE TABLE IF NOT EXISTS "inventarios_detalle" (
     "stock_contado" REAL,
     "fecha_conteo" TEXT,
     "usuario_conteo" TEXT,
+    "ajuste" REAL,
+    "resultado_ajuste" TEXT,
     "tenant_id" INTEGER,
     FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE
 );

@@ -802,6 +802,8 @@ CREATE TABLE [inventarios_cabecera] (
     [usuario_cierre] NVARCHAR(100),
     [fecha_anulacion] DATETIME2,
     [usuario_anulacion] NVARCHAR(100),
+    [fecha_ajuste] DATETIME2,
+    [usuario_ajuste] NVARCHAR(100),
     [tenant_id] INT
 );
 CREATE INDEX [idx_inventarios_cab_tenant] ON [inventarios_cabecera] ([tenant_id]);
@@ -820,6 +822,8 @@ CREATE TABLE [inventarios_detalle] (
     [stock_contado] decimal(15,3),
     [fecha_conteo] DATETIME2,
     [usuario_conteo] NVARCHAR(100),
+    [ajuste] decimal(15,3),
+    [resultado_ajuste] NVARCHAR(200),
     [tenant_id] INT,
     CONSTRAINT [fk_inventarios_detalle_id_inventario] FOREIGN KEY ([id_inventario]) REFERENCES [inventarios_cabecera] ([id]) ON DELETE CASCADE
 );

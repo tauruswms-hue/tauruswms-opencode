@@ -11,8 +11,11 @@ from flask import (
     url_for,
 )
 
+from modules.auditoria import registrar_movimiento
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
+from modules.estados import tomar_estado
+from modules.omc import ROLES_CONFIRMAN, password_del_usuario_ok
 from modules.sql_dialect import execute_insert, in_clause_sql, limit_sql
 
 inventario_bp = Blueprint('inventario', __name__)
@@ -179,8 +182,11 @@ def ver_inventario(id_inventario):
             """, (id_inventario, tenant_id, tenant_id))
             lineas = cursor.fetchall()
 
+        con_diferencia = sum(1 for l in lineas
+                             if l['stock_contado'] is not None and l['stock_contado'] != l['stock_sistema'])
         return render_template('inventario_detalle.html',
-                               inventario=inventario, lineas=lineas)
+                               inventario=inventario, lineas=lineas, con_diferencia=con_diferencia,
+                               puede_ajustar=session.get('rol', '').upper() in ROLES_CONFIRMAN)
     finally:
         conn.close()
 
@@ -230,7 +236,17 @@ def guardar_conteo(id_linea):
                     usuario_conteo = %s
                 WHERE id = %s
                   AND (%s IS NULL OR tenant_id = %s)
+                  AND EXISTS (SELECT 1 FROM inventarios_cabecera ic
+                              WHERE ic.id = inventarios_detalle.id_inventario AND ic.estado = 'Abierto')
             """, (cantidad, ahora, usuario, id_linea, tenant_id, tenant_id))
+            if cursor.rowcount == 0:
+                # 0 filas también si se guardó el mismo valor en el mismo segundo: ver si de verdad se cerró
+                cursor.execute("""SELECT ic.estado FROM inventarios_detalle d
+                                  JOIN inventarios_cabecera ic ON ic.id = d.id_inventario WHERE d.id = %s""",
+                               (id_linea,))
+                if cursor.fetchone()['estado'] != 'Abierto':
+                    conn.rollback()
+                    return jsonify({'ok': False, 'error': 'El inventario está cerrado'}), 400
         conn.commit()
         return jsonify({
             'ok': True,
@@ -246,67 +262,155 @@ def guardar_conteo(id_linea):
         conn.close()
 
 
-# ── Anular inventario ─────────────────────────────────────────────────────────
+# ── Anular / cerrar ───────────────────────────────────────────────────────────
 
-@inventario_bp.route('/inventario/<int:id_inventario>/anular', methods=['POST'])
-def anular(id_inventario):
+def _cambiar_estado(id_inventario, desde, hasta, campos, mensaje_ok, mensaje_no):
+    """Anular o cerrar: solo desde `desde`, con el estado tomado en el mismo UPDATE."""
     tenant_id = get_tenant_filter()
     usuario = session.get('nombre', 'sistema')
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT estado FROM inventarios_cabecera WHERE id = %s AND (%s IS NULL OR tenant_id = %s)", 
-                (id_inventario, tenant_id, tenant_id)
-            )
-            row = cursor.fetchone()
-            if not row or row['estado'].upper() != 'ABIERTO':
-                flash('Solo se pueden anular inventarios en estado Abierto.', 'warning')
-                return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
-
-            cursor.execute("""
-                UPDATE inventarios_cabecera
-                SET estado = 'Anulado', fecha_anulacion = %s, usuario_anulacion = %s
-                WHERE id = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (datetime.datetime.now(), usuario, id_inventario, tenant_id, tenant_id))
-        conn.commit()
-        flash('Inventario anulado.', 'warning')
+            extras = {f'fecha_{campos}': datetime.datetime.now(), f'usuario_{campos}': usuario}
+            if tomar_estado(cursor, 'inventarios_cabecera', 'id', id_inventario, desde, hasta, tenant_id, **extras):
+                conn.commit()
+                flash(*mensaje_ok)
+            else:
+                conn.rollback()
+                flash(mensaje_no, 'warning')
     except Exception as e:
         conn.rollback()
-        flash(f'Error al anular inventario: {e!s}', 'danger')
+        flash(f'Error: {e!s}', 'danger')
     finally:
         conn.close()
     return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
 
 
-# ── Cerrar inventario ─────────────────────────────────────────────────────────
+@inventario_bp.route('/inventario/<int:id_inventario>/anular', methods=['POST'])
+def anular(id_inventario):
+    return _cambiar_estado(id_inventario, 'Abierto', 'Anulado', 'anulacion',
+                           ('Inventario anulado.', 'warning'),
+                           'Solo se pueden anular inventarios en estado Abierto.')
+
 
 @inventario_bp.route('/inventario/<int:id_inventario>/cerrar', methods=['POST'])
 def cerrar(id_inventario):
+    return _cambiar_estado(id_inventario, 'Abierto', 'Cerrado', 'cierre',
+                           ('Inventario cerrado: el conteo quedó congelado. Revisá las diferencias y, '
+                            'si corresponde, ajustá el stock.', 'success'),
+                           'El inventario no existe o ya está cerrado.')
+
+
+# ── Ajustar stock con las diferencias de un inventario cerrado ────────────────
+
+def _numero(valor):
+    return f'{float(valor):g}'
+
+
+def ajustar_lineas(conn, cursor, inventario, tenant_id, usuario, ahora):
+    """Aplica al stock la diferencia de cada línea contada. Devuelve (ajustadas, omitidas).
+
+    Una línea se ajusta solo si su posición sigue como estaba al crear el inventario
+    (mismo stock total y sin OMC en curso): si el stock se movió después, el conteo
+    ya no se puede comparar y la línea queda para un recuento. La condición va en el
+    mismo UPDATE, así un movimiento simultáneo no se pisa. Cada línea guarda el
+    resultado en `resultado_ajuste` y cada ajuste queda en el historial.
+    """
+    cursor.execute("""
+        SELECT id, id_ubicacion, id_material, id_contenedor, lote, tipo_stock,
+               stock_sistema, stock_contado
+        FROM inventarios_detalle
+        WHERE id_inventario = %s AND (%s IS NULL OR tenant_id = %s)
+        ORDER BY id
+    """, (inventario['id'], tenant_id, tenant_id))
+    ajustadas = omitidas = 0
+    for linea in cursor.fetchall():
+        ajuste = None
+        if linea['stock_contado'] is None:
+            resultado = 'No contada: no se ajustó.'
+        elif linea['stock_contado'] == linea['stock_sistema']:
+            resultado = 'Sin diferencia.'
+        else:
+            diferencia = linea['stock_contado'] - linea['stock_sistema']
+            cursor.execute("""
+                UPDATE stockcontable
+                SET StockTotal = StockTotal + %s, StockDisponible = StockDisponible + %s,
+                    UltimoMovimiento = %s, UsuarioUltimoMov = %s
+                WHERE Ubicacion = %s AND Material = %s AND IDContenedor = %s
+                  AND StockTotal = %s AND StockEntrando = 0 AND StockSaliendo = 0
+                  AND (%s IS NULL OR tenant_id = %s)
+            """, (diferencia, diferencia, ahora, usuario, linea['id_ubicacion'], linea['id_material'],
+                  linea['id_contenedor'], linea['stock_sistema'], tenant_id, tenant_id))
+            if cursor.rowcount == 1:
+                ajuste = diferencia
+                ajustadas += 1
+                resultado = f'Ajustada: {"+" if diferencia > 0 else ""}{_numero(diferencia)}.'
+                if linea['stock_contado'] == 0:
+                    cursor.execute("""
+                        DELETE FROM stockcontable
+                        WHERE Ubicacion = %s AND Material = %s AND IDContenedor = %s
+                          AND StockTotal = 0 AND StockDisponible = 0 AND StockEntrando = 0 AND StockSaliendo = 0
+                          AND (%s IS NULL OR tenant_id = %s)
+                    """, (linea['id_ubicacion'], linea['id_material'], linea['id_contenedor'], tenant_id, tenant_id))
+                registrar_movimiento(
+                    conn, tenant_id=tenant_id, accion='AJUSTE_INVENTARIO', usuario=usuario,
+                    modulo='inventario', id_ubicacion=linea['id_ubicacion'],
+                    id_material=linea['id_material'], id_contenedor=linea['id_contenedor'],
+                    lote=linea['lote'], tipo_stock=linea['tipo_stock'], cantidad=diferencia,
+                    detalle=(f"Inventario {inventario['numero']}: sistema {_numero(linea['stock_sistema'])}, "
+                             f"contado {_numero(linea['stock_contado'])}"))
+            else:
+                omitidas += 1
+                cursor.execute("""
+                    SELECT StockTotal, StockEntrando, StockSaliendo FROM stockcontable
+                    WHERE Ubicacion = %s AND Material = %s AND IDContenedor = %s
+                      AND (%s IS NULL OR tenant_id = %s)
+                """, (linea['id_ubicacion'], linea['id_material'], linea['id_contenedor'], tenant_id, tenant_id))
+                actual = cursor.fetchone()
+                if actual and (actual['StockEntrando'] or actual['StockSaliendo']):
+                    resultado = 'No se ajustó: el contenedor tiene una OMC en curso. Recontar.'
+                else:
+                    resultado = (f"No se ajustó: el stock cambió desde que se creó el inventario "
+                                 f"(era {_numero(linea['stock_sistema'])}, ahora "
+                                 f"{_numero(actual['StockTotal'] if actual else 0)}). Recontar.")
+        cursor.execute("UPDATE inventarios_detalle SET ajuste = %s, resultado_ajuste = %s WHERE id = %s",
+                       (ajuste, resultado, linea['id']))
+    return ajustadas, omitidas
+
+
+@inventario_bp.route('/inventario/<int:id_inventario>/ajustar', methods=['POST'])
+def ajustar(id_inventario):
+    if session.get('rol', '').upper() not in ROLES_CONFIRMAN:
+        flash('Solo un administrador puede ajustar el stock.', 'danger')
+        return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
+    if not password_del_usuario_ok(request.form.get('password_admin', '')):
+        flash('Contraseña incorrecta.', 'danger')
+        return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
+
     tenant_id = get_tenant_filter()
     usuario = session.get('nombre', 'sistema')
+    ahora = datetime.datetime.now()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT estado FROM inventarios_cabecera WHERE id = %s AND (%s IS NULL OR tenant_id = %s)", 
-                (id_inventario, tenant_id, tenant_id)
-            )
-            row = cursor.fetchone()
-            if not row or row['estado'].upper() != 'ABIERTO':
-                flash('El inventario no existe o ya está cerrado.', 'warning')
+            cursor.execute("SELECT id, numero FROM inventarios_cabecera WHERE id = %s AND (%s IS NULL OR tenant_id = %s)",
+                           (id_inventario, tenant_id, tenant_id))
+            inventario = cursor.fetchone()
+            # Cerrado -> Ajustado antes de tocar el stock: un doble envío no ajusta dos veces
+            if not inventario or not tomar_estado(cursor, 'inventarios_cabecera', 'id', id_inventario, 'Cerrado',
+                                                  'Ajustado', tenant_id, fecha_ajuste=ahora, usuario_ajuste=usuario):
+                conn.rollback()
+                flash('Solo se puede ajustar el stock de un inventario Cerrado que todavía no se ajustó.', 'warning')
                 return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
-
-            cursor.execute("""
-                UPDATE inventarios_cabecera
-                SET estado = 'Cerrado', fecha_cierre = %s, usuario_cierre = %s
-                WHERE id = %s AND (%s IS NULL OR tenant_id = %s)
-            """, (datetime.datetime.now(), usuario, id_inventario, tenant_id, tenant_id))
+            ajustadas, omitidas = ajustar_lineas(conn, cursor, inventario, tenant_id, usuario, ahora)
         conn.commit()
-        flash('Inventario cerrado correctamente.', 'success')
+        flash(f'Stock ajustado: {ajustadas} línea(s) con diferencia aplicada.', 'success')
+        if omitidas:
+            flash(f'{omitidas} línea(s) con diferencia no se ajustaron porque su stock cambió durante el inventario. '
+                  'El motivo figura en la columna Resultado; hay que recontarlas.', 'warning')
     except Exception as e:
         conn.rollback()
-        flash(f'Error al cerrar inventario: {e!s}', 'danger')
+        flash(f'Error al ajustar el stock (sin cambios guardados): {e!s}', 'danger')
     finally:
         conn.close()
     return redirect(url_for('inventario.detalle', id_inventario=id_inventario))

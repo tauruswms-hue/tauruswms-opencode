@@ -55,8 +55,8 @@ DEALLOCATE PREPARE stmt;
 
 SET @sql := IF((SELECT COUNT(*) FROM information_schema.columns
                 WHERE table_schema = DATABASE() AND table_name = 'inventarios_cabecera' AND column_name = 'estado'
-                  AND BINARY column_type <> 'enum(''Abierto'',''Cerrado'',''Anulado'')') > 0,
-               'ALTER TABLE inventarios_cabecera MODIFY COLUMN estado ENUM(''Abierto'',''Cerrado'',''Anulado'') NULL DEFAULT ''Abierto''',
+                  AND BINARY column_type <> 'enum(''Abierto'',''Cerrado'',''Ajustado'',''Anulado'')') > 0,
+               'ALTER TABLE inventarios_cabecera MODIFY COLUMN estado ENUM(''Abierto'',''Cerrado'',''Ajustado'',''Anulado'') NULL DEFAULT ''Abierto''',
                'SELECT 1');
 PREPARE stmt FROM @sql;
 EXECUTE stmt;

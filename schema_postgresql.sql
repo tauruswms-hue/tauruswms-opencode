@@ -791,13 +791,15 @@ CREATE TABLE "inventarios_cabecera" (
     "id" SERIAL,
     "numero" VARCHAR(20) NOT NULL,
     "descripcion" VARCHAR(200),
-    "estado" VARCHAR(50) DEFAULT 'Abierto' CHECK ("estado" IN ('Abierto','Cerrado','Anulado')),
+    "estado" VARCHAR(50) DEFAULT 'Abierto' CHECK ("estado" IN ('Abierto','Cerrado','Ajustado','Anulado')),
     "fecha_creacion" datetime DEFAULT CURRENT_TIMESTAMP,
     "usuario_creacion" VARCHAR(100),
     "fecha_cierre" datetime,
     "usuario_cierre" VARCHAR(100),
     "fecha_anulacion" datetime,
     "usuario_anulacion" VARCHAR(100),
+    "fecha_ajuste" datetime,
+    "usuario_ajuste" VARCHAR(100),
     "tenant_id" INTEGER
 );
 CREATE INDEX "idx_inventarios_cab_tenant" ON "inventarios_cabecera" ("tenant_id");
@@ -816,6 +818,8 @@ CREATE TABLE "inventarios_detalle" (
     "stock_contado" decimal(15,3),
     "fecha_conteo" datetime,
     "usuario_conteo" VARCHAR(100),
+    "ajuste" decimal(15,3),
+    "resultado_ajuste" VARCHAR(200),
     "tenant_id" INTEGER,
     CONSTRAINT "fk_inventarios_detalle_id_inventario" FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE
 );

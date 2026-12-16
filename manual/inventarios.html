@@ -12,7 +12,7 @@
     <main class="content">
         <p class="migas">Control y consultas</p>
         <h1>Inventarios</h1>
-        <p class="bajada">Contar físicamente el stock y registrar las diferencias encontradas.</p>
+        <p class="bajada">Contar físicamente el stock, revisar las diferencias y corregir el stock.</p>
 
         <h2>Cuándo se usa</h2>
         <p>Cuando se quiere comparar lo que dice el sistema con lo que realmente hay en el depósito: conteos parciales por zona, por material o un inventario general.</p>
@@ -35,15 +35,43 @@
         </ol>
         <p>El progreso del inventario muestra cuántas líneas se contaron de cuántas y cuántas presentan diferencias.</p>
 
-        <h2>Cerrar o anular</h2>
+        <h2>Cerrar, ajustar o anular</h2>
         <ul>
-            <li><strong>Cerrar Inventario</strong> deja el conteo como registro definitivo: ya no se puede modificar. Se usa cuando terminaste de revisar todas las diferencias.</li>
-            <li><strong>Anular</strong> descarta el inventario Abierto. Las cantidades contadas hasta ese momento no se aplican.</li>
+            <li><strong>Cerrar Inventario</strong> congela el conteo: ya no se puede modificar. Cerrar <strong>no
+                cambia el stock</strong>; deja las diferencias listas para revisar.</li>
+            <li><strong>Ajustar stock</strong> aparece en el inventario cerrado y solo lo puede usar un administrador,
+                con su contraseña. Aplica al stock la diferencia de cada línea contada y el inventario pasa a
+                <strong>Ajustado</strong>. Se hace una sola vez.</li>
+            <li><strong>Anular</strong> descarta el inventario Abierto. Las cantidades contadas no se aplican.</li>
         </ul>
         <div class="aviso atencion">
-            <p>Cerrar un inventario <strong>no corrige el stock automáticamente</strong>. Las diferencias quedan registradas para que el encargado analice la causa y decida cómo regularizarla. No cambies el stock contado por tu cuenta sin esa indicación.</p>
+            <p>Antes de ajustar, analizá la causa de cada diferencia (ver la tabla de abajo). El ajuste corrige el
+            stock, pero no explica por qué no coincidía.</p>
         </div>
-
+        <h2>Qué pasa con cada línea al ajustar</h2>
+        <p>Después del ajuste, la columna <strong>Resultado</strong> indica qué pasó con cada línea:</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Resultado</th><th>Qué significa</th></tr></thead>
+                <tbody>
+                    <tr><td>Ajustada</td><td>El stock de esa posición quedó igual a lo contado. Si se contó 0, la
+                        posición desaparece del stock.</td></tr>
+                    <tr><td>Sin diferencia</td><td>El conteo coincidía con el sistema: no hubo nada que cambiar.</td></tr>
+                    <tr><td>No contada</td><td>La línea quedó sin contar y su stock no cambió.</td></tr>
+                    <tr><td>No se ajustó: el stock cambió</td><td>Esa posición tuvo movimientos después de crear el
+                        inventario, así que lo contado ya no se puede comparar. Hay que recontarla en un inventario
+                        nuevo.</td></tr>
+                    <tr><td>No se ajustó: OMC en curso</td><td>El contenedor está en medio de un traslado. Confirmá o
+                        anulá la OMC y recontalo.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Cada ajuste queda en la <a href="reportes.html">auditoría de movimientos</a>, con el número de
+        inventario, lo que decía el sistema y lo contado.</p>
+        <div class="aviso">
+            <p>Para que el ajuste sea completo, conviene contar y ajustar en el mismo día, sin mover la mercadería
+            de las ubicaciones incluidas mientras dura el conteo.</p>
+        </div>
         <h2>Cómo leer las diferencias</h2>
         <div class="tabla-scroll">
             <table>

@@ -38,7 +38,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_wms_mysql.sql"><code>docs/migrations/create_wms_mysql.sql</code></a>
-        (529 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (533 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -530,13 +530,15 @@ CREATE TABLE `inventarios_cabecera` (
     `id` int AUTO_INCREMENT PRIMARY KEY,
     `numero` varchar(20) NOT NULL,
     `descripcion` varchar(200),
-    `estado` ENUM('Abierto','Cerrado','Anulado') DEFAULT 'Abierto',
+    `estado` ENUM('Abierto','Cerrado','Ajustado','Anulado') DEFAULT 'Abierto',
     `fecha_creacion` datetime DEFAULT CURRENT_TIMESTAMP,
     `usuario_creacion` varchar(100),
     `fecha_cierre` datetime,
     `usuario_cierre` varchar(100),
     `fecha_anulacion` datetime,
     `usuario_anulacion` varchar(100),
+    `fecha_ajuste` datetime,
+    `usuario_ajuste` varchar(100),
     `tenant_id` int,
     UNIQUE KEY `uk_inventarios_numero_tenant` (`numero`, `tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -555,6 +557,8 @@ CREATE TABLE `inventarios_detalle` (
     `stock_contado` decimal(15,3),
     `fecha_conteo` datetime,
     `usuario_conteo` varchar(100),
+    `ajuste` decimal(15,3),
+    `resultado_ajuste` varchar(200),
     `tenant_id` int,
     CONSTRAINT `fk_inventarios_detalle_id_inventario` FOREIGN KEY (`id_inventario`) REFERENCES `inventarios_cabecera` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
