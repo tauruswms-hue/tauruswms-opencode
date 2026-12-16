@@ -39,10 +39,10 @@ from functools import wraps
 
 from flask import Blueprint, g, jsonify, request
 
-from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
-from modules.estados import EstadoCambiado, tomar_estado
+from modules.estados import EstadoCambiado
+from modules.omc import confirmar_omc
 from modules.recepciones import (
     _cantidad,
     _material_del_proveedor,
@@ -969,70 +969,12 @@ def omcs_confirmar(numero):
             if not omc.get('id_recepcion') or omc.get('id_pedido'):
                 return _error('Solo se pueden confirmar OMCs de recepción por la API', 409)
 
-            ahora = datetime.datetime.now()
-            usuario = 'API'
-            # Tomar la OMC antes de mover stock: un reintento o una confirmación simultánea no la repite
-            if not tomar_estado(cursor, 'omc', 'id_omc', omc['id_omc'], 'Pendiente', 'Confirmada', tenant_id,
-                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+            try:
+                filas = confirmar_omc(conn, cursor, omc, tenant_id, 'API', modulo='api',
+                                      accion='API_CONFIRMAR_OMC')
+            except EstadoCambiado:
                 conn.rollback()
                 return _error(f'OMC "{numero}" ya fue procesada', 409)
-            # Una OMC de recepción puede llevar varios contenedores (uno por renglón elegido)
-            cursor.execute("""
-                SELECT id_contenedor, id_contenedor_destino, id_ubicacion_origen
-                FROM omc_contenedores WHERE id_omc = %s
-            """, (omc['id_omc'],))
-            contenedores = cursor.fetchall() or [{'id_contenedor': omc['id_contenedor'],
-                                                  'id_contenedor_destino': None,
-                                                  'id_ubicacion_origen': omc['id_ubicacion_origen']}]
-            filas = 0
-            for cont in contenedores:
-                cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
-                cursor.execute("""
-                    SELECT Ubicacion, Material, Lote, TipoStock,
-                           SUM(StockEntrando) AS cantidad
-                    FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                    GROUP BY Ubicacion, Material, Lote, TipoStock
-                """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                movimientos = cursor.fetchall()
-
-                # El contenedor deja la ubicación de origen (quedaba como StockSaliendo)
-                cursor.execute("""
-                    DELETE FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
-
-                cursor.execute("""
-                    UPDATE stockcontable
-                    SET StockTotal       = StockTotal + StockEntrando,
-                        StockDisponible  = StockDisponible + StockEntrando,
-                        StockEntrando    = 0,
-                        UltimaEntrada    = %s,
-                        UltimoMovimiento = %s,
-                        UsuarioUltimoMov = %s
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (ahora, ahora, usuario, cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                filas += cursor.rowcount
-
-                for mov in movimientos:
-                    registrar_movimiento(
-                        conn, tenant_id=tenant_id, accion='API_CONFIRMAR_OMC', usuario=usuario,
-                        modulo='api', id_ubicacion=mov['Ubicacion'], id_material=mov['Material'],
-                        id_contenedor=cont_dest, lote=mov['Lote'],
-                        tipo_stock=mov['TipoStock'], cantidad=mov['cantidad'],
-                        detalle=f"Stock pasó a Disponible (OMC {numero})")
-
-            cursor.execute("""
-                UPDATE recepciones_cabecera SET estado = 'Confirmada'
-                WHERE id_recepcion = %s AND estado = 'Cerrada'
-                  AND (%s IS NULL OR tenant_id = %s)
-                  AND NOT EXISTS (SELECT 1 FROM omc o2
-                                  WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
-                                    AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
-            """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
             conn.commit()
         return jsonify({'ok': True, 'numero': numero, 'filas_stock': filas})
     finally:

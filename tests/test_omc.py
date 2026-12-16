@@ -116,8 +116,9 @@ def _omc(conn, id_omc):
     return cur.fetchone()
 
 
-def _confirmar(client, id_omc, usuario):
-    client.post(f'/omc/confirmar/{id_omc}', data={'password_admin': usuario['password']})
+def _confirmar(client, id_omc, usuario, canal='web'):
+    url = f'/omc/confirmar/{id_omc}' if canal == 'web' else f'/movil/picking/{id_omc}/confirmar'
+    client.post(url, data={'password_admin': usuario['password']})
     return _flashes(client)
 
 
@@ -230,11 +231,12 @@ def test_si_otro_la_procesa_a_la_vez_el_stock_no_se_mueve_dos_veces(logged_clien
     Es lo que pasa con un doble clic o con la web y el móvil a la vez: los dos leen la OMC
     Pendiente. El segundo no tiene que mover el stock otra vez.
     """
+    import modules.estados as estados_mod
     import modules.omc as omc_mod
     from modules.db_config import get_db_connection
     cont = _poner(wms, datos, 'A', 10)
     id_omc, _ = _crear(logged_client, cont, datos['A'], datos['B'])
-    tomar_real = omc_mod.tomar_estado
+    tomar_real = estados_mod.tomar_estado
 
     def otro_usuario_primero(*args, **kwargs):
         otro = get_db_connection()
@@ -245,7 +247,8 @@ def test_si_otro_la_procesa_a_la_vez_el_stock_no_se_mueve_dos_veces(logged_clien
             otro.close()
         return tomar_real(*args, **kwargs)
 
-    monkeypatch.setattr(omc_mod, 'tomar_estado', otro_usuario_primero)
+    monkeypatch.setattr(estados_mod, 'tomar_estado', otro_usuario_primero)   # confirmar (exigir_estado)
+    monkeypatch.setattr(omc_mod, 'tomar_estado', otro_usuario_primero)       # anular
     if accion == 'confirmar':
         mensajes = _confirmar(logged_client, id_omc, usuario_wms)
     else:
@@ -300,12 +303,24 @@ def _estado_pedido(conn, id_pedido):
 
 
 @requires_db
-def test_lo_preparado_se_suma_al_renglon_de_su_tipo_de_stock(logged_client, wms, datos, usuario_wms):
-    """Con el material pedido en dos tipos de stock, lo preparado se sumaba a los dos renglones."""
+@pytest.mark.parametrize('canal', ['web', 'movil'])
+def test_lo_preparado_se_suma_al_renglon_de_su_tipo_de_stock(logged_client, wms, datos, usuario_wms, canal):
+    """Con el material pedido en dos tipos de stock, lo preparado se sumaba a los dos renglones.
+
+    La web ya lo hacía bien; el móvil tenía su propia copia de la confirmación y lo sumaba en los dos.
+    """
     id_pedido = _pedido(wms, datos, [(8, 'Libre Venta'), (8, 'Calidad')])
     id_omc = _omc_de_pedido(logged_client, wms, datos, id_pedido, 8, 'Libre Venta')
-    _confirmar(logged_client, id_omc, usuario_wms)
+    assert 'confirmada' in _confirmar(logged_client, id_omc, usuario_wms, canal)[0]
     assert _renglones(wms, id_pedido) == [('Libre Venta', 8.0), ('Calidad', 0.0)]
+    assert _estado_pedido(wms, id_pedido) == 'Preparado'
+    # el historial queda igual por cualquier canal: sale del origen y entra disponible al destino
+    cur = wms.cursor()
+    cur.execute("""SELECT modulo, id_ubicacion, cantidad FROM stock_movimientos
+                   WHERE id_material = %s AND accion = 'CONFIRMAR_OMC' ORDER BY id""", (datos['material'],))
+    assert [(r['modulo'], r['id_ubicacion'], float(r['cantidad'])) for r in cur.fetchall()] == [
+        ('omc' if canal == 'web' else 'movil', datos['A'], -8.0),
+        ('omc' if canal == 'web' else 'movil', datos['B'], 8.0)]
 
 
 @requires_db

@@ -16,7 +16,7 @@ from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
-from modules.estados import tomar_estado
+from modules.estados import EstadoCambiado, exigir_estado, tomar_estado
 from modules.sql_dialect import (
     cast_as_int,
     concat,
@@ -458,6 +458,128 @@ def ver(id_omc):
 # ============================================================================
 # CONFIRMAR OMC
 # ============================================================================
+def confirmar_omc(conn, cursor, omc, tenant_id, usuario, ahora=None, modulo='omc', accion='CONFIRMAR_OMC'):
+    """Confirma una OMC Pendiente: única implementación para la web, el móvil y la API.
+
+    - Toma la OMC (Pendiente -> Confirmada) antes de mover stock; si otro la procesó
+      a la vez lanza EstadoCambiado y no se toca nada.
+    - Cada contenedor deja su ubicación de origen y lo que estaba Entrando en el
+      destino pasa a Disponible. Queda en el historial la salida y la entrada.
+    - Si vino de una recepción, la recepción pasa a Confirmada cuando no le quedan
+      otras OMC pendientes.
+    - Si vino de un pedido, suma lo preparado al renglón del mismo material y tipo
+      de stock, y el pedido pasa a Preparado cuando todas sus OMC están confirmadas.
+
+    Devuelve cuántas filas de stock pasaron a Disponible. No hace commit.
+    """
+    ahora = ahora or datetime.now()
+    exigir_estado(cursor, 'omc', 'id_omc', omc['id_omc'], 'Pendiente', 'Confirmada', tenant_id,
+                  mensaje='La OMC ya fue procesada por otro usuario.',
+                  fecha_confirmacion=ahora, usuario_confirmacion=usuario)
+    # OMC anteriores a omc_contenedores: el contenedor está en la cabecera
+    contenedores = _get_contenedores_omc(cursor, omc['id_omc'], tenant_id) or (
+        [{'id_contenedor': omc['id_contenedor'], 'id_contenedor_destino': None,
+          'id_ubicacion_origen': omc['id_ubicacion_origen']}] if omc.get('id_contenedor') else [])
+    destino = omc['id_ubicacion_destino']
+    filas = 0
+    preparados = []
+    for cont in contenedores:
+        cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
+        origen = cont['id_ubicacion_origen']
+
+        cursor.execute("""
+            SELECT Material, Lote, TipoStock, StockSaliendo AS cantidad
+            FROM stockcontable
+            WHERE IDContenedor = %s AND Ubicacion = %s AND StockSaliendo > 0
+              AND (%s IS NULL OR tenant_id = %s)
+        """, (cont['id_contenedor'], origen, tenant_id, tenant_id))
+        origen_salientes = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT Material, Lote, TipoStock, SUM(StockEntrando) AS cantidad
+            FROM stockcontable
+            WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
+              AND (%s IS NULL OR tenant_id = %s)
+            GROUP BY Material, Lote, TipoStock
+        """, (cont_dest, destino, tenant_id, tenant_id))
+        destino_entrantes = cursor.fetchall()
+        preparados.extend(destino_entrantes)
+
+        # El contenedor deja la ubicación de origen
+        cursor.execute("""
+            DELETE FROM stockcontable
+            WHERE IDContenedor = %s AND Ubicacion = %s
+              AND (%s IS NULL OR tenant_id = %s)
+        """, (cont['id_contenedor'], origen, tenant_id, tenant_id))
+
+        # Lo que estaba entrando en el destino pasa a disponible
+        cursor.execute("""
+            UPDATE stockcontable
+            SET StockTotal       = StockTotal       + StockEntrando,
+                StockDisponible  = StockDisponible  + StockEntrando,
+                StockEntrando    = 0,
+                UltimaEntrada    = %s,
+                UltimoMovimiento = %s,
+                UsuarioUltimoMov = %s
+            WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
+              AND (%s IS NULL OR tenant_id = %s)
+        """, (ahora, ahora, usuario, cont_dest, destino, tenant_id, tenant_id))
+        filas += cursor.rowcount
+
+        for rec in origen_salientes:
+            registrar_movimiento(
+                conn, tenant_id=tenant_id, accion=accion, usuario=usuario,
+                modulo=modulo, id_ubicacion=origen,
+                id_material=rec['Material'], id_contenedor=cont['id_contenedor'],
+                lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=-rec['cantidad'],
+                detalle=f"Stock sale del origen al confirmar OMC {omc['numero']}")
+        for rec in destino_entrantes:
+            registrar_movimiento(
+                conn, tenant_id=tenant_id, accion=accion, usuario=usuario,
+                modulo=modulo, id_ubicacion=destino,
+                id_material=rec['Material'], id_contenedor=cont_dest,
+                lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=rec['cantidad'],
+                detalle=f"Stock pasó a Disponible en destino (OMC {omc['numero']})")
+
+    if omc.get('id_recepcion'):
+        cursor.execute("""
+            UPDATE recepciones_cabecera
+            SET estado = 'Confirmada'
+            WHERE id_recepcion = %s AND estado = 'Cerrada'
+              AND (%s IS NULL OR tenant_id = %s)
+              AND NOT EXISTS (SELECT 1 FROM omc o2
+                              WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
+                                AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
+        """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
+
+    if omc.get('id_pedido'):
+        for mat in preparados:
+            # Solo el renglón del mismo tipo de stock: con el material pedido en dos tipos,
+            # lo preparado se sumaba a los dos renglones
+            cursor.execute("""
+                UPDATE pedidos_detalle
+                SET Cantidad_preparada = Cantidad_preparada + %s
+                WHERE id_pedido = %s AND id_material = %s AND LOWER(tipo_stock) = LOWER(%s)
+                  AND (%s IS NULL OR tenant_id = %s)
+            """, (mat['cantidad'], omc['id_pedido'], mat['Material'], mat['TipoStock'], tenant_id, tenant_id))
+
+        cursor.execute("""
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN estado = 'Confirmada' THEN 1 ELSE 0 END) AS confirmadas
+            FROM omc
+            WHERE id_pedido = %s AND estado != 'Anulada'
+              AND (%s IS NULL OR tenant_id = %s)
+        """, (omc['id_pedido'], tenant_id, tenant_id))
+        counts = cursor.fetchone()
+        if counts and counts['total'] > 0 and counts['total'] == counts['confirmadas']:
+            cursor.execute("""
+                UPDATE pedidos_cabecera SET estado = 'Preparado'
+                WHERE id_pedido = %s AND estado NOT IN ('Preparado', 'Despachado', 'Anulado')
+                  AND (%s IS NULL OR tenant_id = %s)
+            """, (omc['id_pedido'], tenant_id, tenant_id))
+    return filas
+
+
 @omc_bp.route('/omc/confirmar/<int:id_omc>', methods=['POST'])
 def confirmar(id_omc):
     tenant_id = get_tenant_filter()
@@ -497,126 +619,12 @@ def confirmar(id_omc):
                 flash("La OMC no existe o no está en estado Pendiente.", "danger")
                 return redirect(url_for('omc.listar'))
 
-            ahora    = datetime.now()
-            usuario  = session.get('nombre', 'sistema')
-            # Tomar la OMC antes de mover stock: si otro la confirmó o anuló a la vez, no se mueve dos veces
-            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Confirmada', tenant_id,
-                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+            try:
+                filas = confirmar_omc(conn, cursor, omc, tenant_id, session.get('nombre', 'sistema'))
+            except EstadoCambiado as e:
                 conn.rollback()
-                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                flash(str(e), "danger")
                 return redirect(url_for('omc.ver', id_omc=id_omc))
-            contenedores = _get_contenedores_omc(cursor, id_omc, tenant_id)
-
-            # Capturar materiales para Cantidad_preparada ANTES de mover el stock
-            materiales_confirmados = []
-            if omc.get('id_pedido'):
-                for cont in contenedores:
-                    cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
-                    cursor.execute("""
-                        SELECT Material, TipoStock, StockEntrando AS cantidad
-                        FROM stockcontable
-                        WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                    materiales_confirmados.extend(cursor.fetchall())
-
-            filas = 0
-            for cont in contenedores:
-                cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
-
-                cursor.execute("""
-                    SELECT Material, Lote, TipoStock, StockSaliendo AS cantidad
-                    FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockSaliendo > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
-                origen_salientes = cursor.fetchall()
-
-                cursor.execute("""
-                    SELECT Ubicacion, Material, Lote, TipoStock,
-                           SUM(StockEntrando) AS cantidad
-                    FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                    GROUP BY Ubicacion, Material, Lote, TipoStock
-                """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                destino_entrantes = cursor.fetchall()
-
-                # Eliminar contenedor de la ubicación origen
-                cursor.execute("""
-                    DELETE FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
-
-                # Convertir StockEntrando en disponible en destino
-                cursor.execute("""
-                    UPDATE stockcontable
-                    SET StockTotal       = StockTotal       + StockEntrando,
-                        StockDisponible  = StockDisponible  + StockEntrando,
-                        StockEntrando    = 0,
-                        UltimaEntrada    = %s,
-                        UltimoMovimiento = %s,
-                        UsuarioUltimoMov = %s
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (ahora, ahora, usuario, cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                filas += cursor.rowcount
-
-                for rec in origen_salientes:
-                    registrar_movimiento(
-                        conn, tenant_id=tenant_id, accion='CONFIRMAR_OMC', usuario=usuario,
-                        modulo='omc', id_ubicacion=cont['id_ubicacion_origen'],
-                        id_material=rec['Material'], id_contenedor=cont['id_contenedor'],
-                        lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=-rec['cantidad'],
-                        detalle=f"Stock sale del origen al confirmar OMC {omc['numero']}")
-                for rec in destino_entrantes:
-                    registrar_movimiento(
-                        conn, tenant_id=tenant_id, accion='CONFIRMAR_OMC', usuario=usuario,
-                        modulo='omc', id_ubicacion=rec['Ubicacion'],
-                        id_material=rec['Material'], id_contenedor=cont_dest,
-                        lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=rec['cantidad'],
-                        detalle=f"Stock pasó a Disponible en destino (OMC {omc['numero']})")
-
-            # Si vino de una recepción
-            if omc['id_recepcion']:
-                cursor.execute("""
-                    UPDATE recepciones_cabecera
-                    SET estado = 'Confirmada'
-                    WHERE id_recepcion = %s AND estado = 'Cerrada'
-                      AND (%s IS NULL OR tenant_id = %s)
-                      AND NOT EXISTS (SELECT 1 FROM omc o2
-                                      WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
-                                        AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
-                """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
-
-            # Si vino de un pedido: actualizar Cantidad_preparada y verificar si está completo
-            if omc.get('id_pedido'):
-                for mat in materiales_confirmados:
-                    # Solo el renglón del mismo tipo de stock: con el material pedido en dos tipos,
-                    # lo preparado se sumaba a los dos renglones
-                    cursor.execute("""
-                        UPDATE pedidos_detalle
-                        SET Cantidad_preparada = Cantidad_preparada + %s
-                        WHERE id_pedido = %s AND id_material = %s AND LOWER(tipo_stock) = LOWER(%s)
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (mat['cantidad'], omc['id_pedido'], mat['Material'], mat['TipoStock'], tenant_id, tenant_id))
-
-                cursor.execute("""
-                    SELECT COUNT(*) AS total,
-                           SUM(CASE WHEN estado = 'Confirmada' THEN 1 ELSE 0 END) AS confirmadas
-                    FROM omc
-                    WHERE id_pedido = %s AND estado != 'Anulada'
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (omc['id_pedido'], tenant_id, tenant_id))
-                counts = cursor.fetchone()
-                if counts and counts['total'] > 0 and counts['total'] == counts['confirmadas']:
-                    cursor.execute("""
-                        UPDATE pedidos_cabecera SET estado = 'Preparado'
-                        WHERE id_pedido = %s AND estado NOT IN ('Preparado', 'Despachado', 'Anulado')
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (omc['id_pedido'], tenant_id, tenant_id))
-
             conn.commit()
             flash(f"OMC {omc['numero']} confirmada. {filas} registro(s) de stock pasaron a Disponible.", "success")
 

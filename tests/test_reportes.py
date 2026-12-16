@@ -211,10 +211,11 @@ def test_auditoria_flujo_api(client, tenant_api, datos_auditoria):
             filas = cur.fetchall()
             acciones = [f['accion'] for f in filas]
             assert acciones.count('API_RECEPCION') == 2
-            assert acciones.count('API_CONFIRMAR_OMC') == 1
+            # la confirmación por API deja lo mismo que la web: sale de recepción y entra al destino
+            assert acciones.count('API_CONFIRMAR_OMC') == 2
 
             for f in filas:
-                if f['accion'] == 'API_RECEPCION':
+                if f['accion'] in ('API_RECEPCION', 'API_CONFIRMAR_OMC'):
                     # origen (ubicacion_recep) negativo, destino positivo
                     if f['id_ubicacion'] == datos_auditoria['id_ubic_recep']:
                         assert float(f['cantidad']) == -40

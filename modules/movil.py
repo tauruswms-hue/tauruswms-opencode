@@ -12,11 +12,11 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from modules.auditoria import registrar_movimiento
 from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
-from modules.estados import tomar_estado
+from modules.estados import EstadoCambiado
+from modules.omc import confirmar_omc
 from modules.recepciones import (
     MODOS_CIERRE,
     cerrar_en_almacenamiento,
@@ -544,126 +544,13 @@ def picking_confirmar(id_omc):
                 flash("La OMC no existe o no está en estado Pendiente.", "danger")
                 return redirect(url_for('movil.picking_listar'))
 
-            ahora = datetime.datetime.now()
-            usuario = session.get('nombre', 'sistema')
-            # Tomar la OMC antes de mover stock: si otro la confirmó o anuló a la vez, no se mueve dos veces
-            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Confirmada', tenant_id,
-                                fecha_confirmacion=ahora, usuario_confirmacion=usuario):
+            try:
+                filas = confirmar_omc(conn, cursor, omc, tenant_id, session.get('nombre', 'sistema'),
+                                      modulo='movil')
+            except EstadoCambiado as e:
                 conn.rollback()
-                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                flash(str(e), "danger")
                 return redirect(url_for('movil.picking_listar'))
-
-            cursor.execute("""
-                SELECT oc.id_contenedor, oc.id_contenedor_destino, oc.id_ubicacion_origen,
-                       u.codigo AS origen_codigo
-                FROM omc_contenedores oc
-                JOIN ubicaciones u ON oc.id_ubicacion_origen = u.id
-                WHERE oc.id_omc = %s AND (%s IS NULL OR u.tenant_id = %s)
-                ORDER BY oc.id
-            """, (id_omc, tenant_id, tenant_id))
-            contenedores = cursor.fetchall()
-
-            materiales_confirmados = []
-            if omc.get('id_pedido'):
-                for cont in contenedores:
-                    cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
-                    cursor.execute("""
-                        SELECT Material, StockEntrando AS cantidad
-                        FROM stockcontable
-                        WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                    materiales_confirmados.extend(cursor.fetchall())
-
-            filas = 0
-            for cont in contenedores:
-                cont_dest = cont.get('id_contenedor_destino') or cont['id_contenedor']
-
-                cursor.execute("""
-                    SELECT Material, Lote, TipoStock, StockSaliendo AS cantidad
-                    FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockSaliendo > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
-                origen_salientes = cursor.fetchall()
-
-                cursor.execute("""
-                    SELECT Ubicacion, Material, Lote, TipoStock,
-                           SUM(StockEntrando) AS cantidad
-                    FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                    GROUP BY Ubicacion, Material, Lote, TipoStock
-                """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                destino_entrantes = cursor.fetchall()
-
-                cursor.execute("""
-                    DELETE FROM stockcontable
-                    WHERE IDContenedor = %s AND Ubicacion = %s
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
-                cursor.execute("""
-                    UPDATE stockcontable
-                    SET StockTotal       = StockTotal       + StockEntrando,
-                        StockDisponible  = StockDisponible  + StockEntrando,
-                        StockEntrando    = 0,
-                        UltimaEntrada    = %s,
-                        UltimoMovimiento = %s,
-                        UsuarioUltimoMov = %s
-                    WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (ahora, ahora, usuario, cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
-                filas += cursor.rowcount
-
-                for rec in origen_salientes:
-                    registrar_movimiento(
-                        conn, tenant_id=tenant_id, accion='CONFIRMAR_OMC', usuario=usuario,
-                        modulo='movil', id_ubicacion=cont['id_ubicacion_origen'],
-                        id_material=rec['Material'], id_contenedor=cont['id_contenedor'],
-                        lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=-rec['cantidad'],
-                        detalle=f"Stock sale del origen al confirmar OMC {omc['numero']}")
-                for rec in destino_entrantes:
-                    registrar_movimiento(
-                        conn, tenant_id=tenant_id, accion='CONFIRMAR_OMC', usuario=usuario,
-                        modulo='movil', id_ubicacion=rec['Ubicacion'],
-                        id_material=rec['Material'], id_contenedor=cont_dest,
-                        lote=rec['Lote'], tipo_stock=rec['TipoStock'], cantidad=rec['cantidad'],
-                        detalle=f"Stock pasó a Disponible en destino (OMC {omc['numero']})")
-
-            if omc['id_recepcion']:
-                cursor.execute("""
-                    UPDATE recepciones_cabecera
-                    SET estado = 'Confirmada'
-                    WHERE id_recepcion = %s AND estado = 'Cerrada'
-                      AND (%s IS NULL OR tenant_id = %s)
-                      AND NOT EXISTS (SELECT 1 FROM omc o2
-                                      WHERE o2.id_recepcion = recepciones_cabecera.id_recepcion
-                                        AND o2.estado = 'Pendiente' AND o2.id_omc <> %s)
-                """, (omc['id_recepcion'], tenant_id, tenant_id, omc['id_omc']))
-
-            if omc.get('id_pedido'):
-                for mat in materiales_confirmados:
-                    cursor.execute("""
-                        UPDATE pedidos_detalle
-                        SET Cantidad_preparada = Cantidad_preparada + %s
-                        WHERE id_pedido = %s AND id_material = %s
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (mat['cantidad'], omc['id_pedido'], mat['Material'], tenant_id, tenant_id))
-                cursor.execute("""
-                    SELECT COUNT(*) AS total,
-                           SUM(CASE WHEN estado = 'Confirmada' THEN 1 ELSE 0 END) AS confirmadas
-                    FROM omc
-                    WHERE id_pedido = %s AND estado != 'Anulada'
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (omc['id_pedido'], tenant_id, tenant_id))
-                counts = cursor.fetchone()
-                if counts and counts['total'] > 0 and counts['total'] == counts['confirmadas']:
-                    cursor.execute("""
-                        UPDATE pedidos_cabecera SET estado = 'Preparado'
-                        WHERE id_pedido = %s AND estado NOT IN ('Preparado', 'Despachado', 'Anulado')
-                          AND (%s IS NULL OR tenant_id = %s)
-                    """, (omc['id_pedido'], tenant_id, tenant_id))
-
             conn.commit()
             flash(f"OMC {omc['numero']} confirmada. {filas} registro(s) de stock pasaron a Disponible.", "success")
             return redirect(url_for('movil.picking_listar'))
