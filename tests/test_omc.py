@@ -1,6 +1,7 @@
 """OMC: alta, confirmación, modificación y anulación, con sus efectos sobre el stock y los pedidos."""
 
 import re
+import threading
 import uuid
 
 import pytest
@@ -232,7 +233,6 @@ def test_si_otro_la_procesa_a_la_vez_el_stock_no_se_mueve_dos_veces(logged_clien
     Pendiente. El segundo no tiene que mover el stock otra vez.
     """
     import modules.estados as estados_mod
-    import modules.omc as omc_mod
     from modules.db_config import get_db_connection
     cont = _poner(wms, datos, 'A', 10)
     id_omc, _ = _crear(logged_client, cont, datos['A'], datos['B'])
@@ -247,8 +247,7 @@ def test_si_otro_la_procesa_a_la_vez_el_stock_no_se_mueve_dos_veces(logged_clien
             otro.close()
         return tomar_real(*args, **kwargs)
 
-    monkeypatch.setattr(estados_mod, 'tomar_estado', otro_usuario_primero)   # confirmar (exigir_estado)
-    monkeypatch.setattr(omc_mod, 'tomar_estado', otro_usuario_primero)       # anular
+    monkeypatch.setattr(estados_mod, 'tomar_estado', otro_usuario_primero)   # confirmar y anular (exigir_estado)
     if accion == 'confirmar':
         mensajes = _confirmar(logged_client, id_omc, usuario_wms)
     else:
@@ -346,3 +345,85 @@ def test_anular_la_omc_de_un_pedido_lo_devuelve_a_pendiente(logged_client, wms, 
     _flashes(logged_client)
     assert _estado_pedido(wms, otro) == 'Preparado'
     assert _renglones(wms, otro) == [('Libre Venta', 4.0)]
+
+
+# --- Concurrencia con dos conexiones reales ---
+
+def _en_paralelo(conn, accion):
+    """Corre `accion(conn)` y commit en otro hilo; devuelve (hilo, resultado)."""
+    resultado = {}
+
+    def correr():
+        try:
+            accion(conn)
+            conn.commit()
+            resultado['ok'] = True
+        except Exception as e:
+            conn.rollback()
+            resultado['error'] = e
+
+    hilo = threading.Thread(target=correr)
+    hilo.start()
+    hilo.join(0.5)
+    return hilo, resultado
+
+
+def _omc_tal_como_la_leyo_la_ruta(conn, id_omc):
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM omc WHERE id_omc = %s", (id_omc,))
+    return cur.fetchone()
+
+
+@requires_db
+def test_confirmar_mientras_otro_cambia_el_destino(logged_client, wms, datos):
+    """La confirmación usa el destino vigente, no el que leyó antes de que otro lo modificara."""
+    from modules.db_config import get_db_connection
+    from modules.omc import _omc_bloqueada, confirmar_omc
+    cont = _poner(wms, datos, 'A', 10)
+    id_omc, _ = _crear(logged_client, cont, datos['A'], datos['B'])
+    modifica, confirma = get_db_connection(), get_db_connection()
+    try:
+        omc_vieja = _omc_tal_como_la_leyo_la_ruta(confirma, id_omc)          # destino B
+        # Otro usuario está modificando: tiene la OMC bloqueada y movió lo entrante de B a C
+        cur = modifica.cursor()
+        _omc_bloqueada(cur, id_omc, datos['tenant'])
+        cur.execute("UPDATE omc SET id_ubicacion_destino = %s WHERE id_omc = %s", (datos['C'], id_omc))
+        cur.execute("UPDATE stockcontable SET Ubicacion = %s WHERE IDContenedor = %s AND Ubicacion = %s",
+                    (datos['C'], cont, datos['B']))
+        hilo, resultado = _en_paralelo(confirma, lambda c: confirmar_omc(c, c.cursor(), omc_vieja, datos['tenant'], 'test'))
+        assert hilo.is_alive()                                               # espera a la modificación
+        modifica.commit()
+        hilo.join(10)
+        assert resultado == {'ok': True}, resultado
+    finally:
+        for c in (modifica, confirma):
+            c.rollback()
+            c.close()
+    # el stock quedó disponible en C, el destino nuevo; con el destino viejo se perdía
+    assert _stock(wms, datos) == {('C', cont): (10, 10, 0, 0)}
+
+
+@requires_db
+def test_dos_omc_del_mismo_pedido_confirmadas_a_la_vez(logged_client, wms, datos):
+    """Cada una veía a la otra Pendiente y ninguna pasaba el pedido a Preparado."""
+    from modules.db_config import get_db_connection
+    from modules.omc import confirmar_omc
+    id_pedido = _pedido(wms, datos, [(10, 'Libre Venta')])
+    primera = _omc_de_pedido(logged_client, wms, datos, id_pedido, 4)
+    segunda = _omc_de_pedido(logged_client, wms, datos, id_pedido, 6)
+    a, b = get_db_connection(), get_db_connection()
+    try:
+        omc_a = _omc_tal_como_la_leyo_la_ruta(a, primera)
+        omc_b = _omc_tal_como_la_leyo_la_ruta(b, segunda)                    # B ya tiene su foto
+        confirmar_omc(a, a.cursor(), omc_a, datos['tenant'], 'test')          # A confirma y no hizo commit
+        hilo, resultado = _en_paralelo(b, lambda c: confirmar_omc(c, c.cursor(), omc_b, datos['tenant'], 'test'))
+        assert hilo.is_alive()                                               # B espera al pedido
+        a.commit()
+        hilo.join(10)
+        assert resultado == {'ok': True}, resultado
+    finally:
+        for c in (a, b):
+            c.rollback()
+            c.close()
+    assert _estado_pedido(wms, id_pedido) == 'Preparado'
+    assert _renglones(wms, id_pedido) == [('Libre Venta', 10.0)]

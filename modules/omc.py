@@ -17,7 +17,7 @@ from modules.batch_utils import DatoInvalido
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
-from modules.estados import EstadoCambiado, exigir_estado, tomar_estado
+from modules.estados import EstadoCambiado, exigir_estado
 from modules.filtro_fechas import condicion_rango, params_rango, rango_listado
 from modules.numeracion import insertar_numerado
 from modules.sql_dialect import (
@@ -202,6 +202,35 @@ def _get_contenedores_omc(cursor, id_omc, tenant_id=None):
         ORDER BY oc.id
     """, (id_omc, tenant_id, tenant_id))
     return cursor.fetchall()
+
+
+def _omc_bloqueada(cursor, id_omc, tenant_id):
+    """La OMC leída con bloqueo: lo último confirmado, y nadie la cambia hasta el commit."""
+    cursor.execute("SELECT * FROM omc WHERE id_omc = %s AND (%s IS NULL OR tenant_id = %s) FOR UPDATE",
+                   (id_omc, tenant_id, tenant_id))
+    return cursor.fetchone()
+
+
+def _tomar_omc(cursor, omc, hasta, tenant_id, mensaje, **extras):
+    """Pasa la OMC de Pendiente a `hasta` y la devuelve releída con bloqueo.
+
+    Confirmar y anular arrancan acá. Primero se bloquean la recepción y el
+    pedido de origen (siempre en ese orden): así dos OMC del mismo documento se
+    procesan de a una y la cuenta de "¿quedan pendientes?" ve lo que hizo la
+    otra. Después se toma el estado (EstadoCambiado si otro la procesó) y se
+    relee la OMC, porque el destino pudo cambiar (modificar) desde que la
+    leyó la ruta. Las lecturas de stock que siguen van con FOR UPDATE: una
+    lectura común vería la foto del inicio de la transacción.
+    """
+    if omc.get('id_recepcion'):
+        cursor.execute("SELECT id_recepcion FROM recepciones_cabecera WHERE id_recepcion = %s FOR UPDATE",
+                       (omc['id_recepcion'],))
+    if omc.get('id_pedido'):
+        cursor.execute("SELECT id_pedido FROM pedidos_cabecera WHERE id_pedido = %s FOR UPDATE",
+                       (omc['id_pedido'],))
+    exigir_estado(cursor, 'omc', 'id_omc', omc['id_omc'], 'Pendiente', hasta, tenant_id,
+                  mensaje=mensaje, **extras)
+    return _omc_bloqueada(cursor, omc['id_omc'], tenant_id)
 
 
 # ============================================================================
@@ -487,9 +516,8 @@ def confirmar_omc(conn, cursor, omc, tenant_id, usuario, ahora=None, modulo='omc
     Devuelve cuántas filas de stock pasaron a Disponible. No hace commit.
     """
     ahora = ahora or datetime.now()
-    exigir_estado(cursor, 'omc', 'id_omc', omc['id_omc'], 'Pendiente', 'Confirmada', tenant_id,
-                  mensaje='La OMC ya fue procesada por otro usuario.',
-                  fecha_confirmacion=ahora, usuario_confirmacion=usuario)
+    omc = _tomar_omc(cursor, omc, 'Confirmada', tenant_id, 'La OMC ya fue procesada por otro usuario.',
+                     fecha_confirmacion=ahora, usuario_confirmacion=usuario)
     # OMC anteriores a omc_contenedores: el contenedor está en la cabecera
     contenedores = _get_contenedores_omc(cursor, omc['id_omc'], tenant_id) or (
         [{'id_contenedor': omc['id_contenedor'], 'id_contenedor_destino': None,
@@ -506,6 +534,7 @@ def confirmar_omc(conn, cursor, omc, tenant_id, usuario, ahora=None, modulo='omc
             FROM stockcontable
             WHERE IDContenedor = %s AND Ubicacion = %s AND StockSaliendo > 0
               AND (%s IS NULL OR tenant_id = %s)
+            FOR UPDATE
         """, (cont['id_contenedor'], origen, tenant_id, tenant_id))
         origen_salientes = cursor.fetchall()
 
@@ -515,6 +544,7 @@ def confirmar_omc(conn, cursor, omc, tenant_id, usuario, ahora=None, modulo='omc
             WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
               AND (%s IS NULL OR tenant_id = %s)
             GROUP BY Material, Lote, TipoStock
+            FOR UPDATE
         """, (cont_dest, destino, tenant_id, tenant_id))
         destino_entrantes = cursor.fetchall()
         preparados.extend(destino_entrantes)
@@ -583,6 +613,7 @@ def confirmar_omc(conn, cursor, omc, tenant_id, usuario, ahora=None, modulo='omc
             FROM omc
             WHERE id_pedido = %s AND estado != 'Anulada'
               AND (%s IS NULL OR tenant_id = %s)
+            FOR UPDATE
         """, (omc['id_pedido'], tenant_id, tenant_id))
         counts = cursor.fetchone()
         if counts and counts['total'] > 0 and counts['total'] == counts['confirmadas']:
@@ -657,12 +688,11 @@ def modificar(id_omc):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT * FROM omc WHERE id_omc = %s AND estado = 'Pendiente' AND (%s IS NULL OR tenant_id = %s)",
-                (id_omc, tenant_id, tenant_id)
-            )
-            omc = cursor.fetchone()
-            if not omc:
+            # Con bloqueo y antes de cualquier otra lectura: si otro la está confirmando o
+            # anulando, se espera; después se ve el estado real y el stock vigente
+            omc = _omc_bloqueada(cursor, id_omc, tenant_id)
+            if not omc or omc['estado'] != 'Pendiente':
+                conn.rollback()
                 flash("La OMC no existe o no está en estado Pendiente.", "danger")
                 return redirect(url_for('omc.listar'))
 
@@ -687,6 +717,7 @@ def modificar(id_omc):
                     FROM stockcontable
                     WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
                       AND (%s IS NULL OR tenant_id = %s)
+                    FOR UPDATE
                 """, (cont_dest, old_destino, tenant_id, tenant_id))
                 dest_entrantes = cursor.fetchall()
 
@@ -752,10 +783,12 @@ def anular(id_omc):
 
             ahora        = datetime.now()
             usuario      = session.get('nombre', 'sistema')
-            if not tomar_estado(cursor, 'omc', 'id_omc', id_omc, 'Pendiente', 'Anulada', tenant_id,
-                                fecha_anulacion=ahora, usuario_anulacion=usuario):
+            try:
+                omc = _tomar_omc(cursor, omc, 'Anulada', tenant_id, 'La OMC ya fue procesada por otro usuario.',
+                                 fecha_anulacion=ahora, usuario_anulacion=usuario)
+            except EstadoCambiado as e:
                 conn.rollback()
-                flash("La OMC ya fue procesada por otro usuario.", "danger")
+                flash(str(e), "danger")
                 return redirect(url_for('omc.ver', id_omc=id_omc))
             contenedores = _get_contenedores_omc(cursor, id_omc, tenant_id)
 
@@ -767,6 +800,7 @@ def anular(id_omc):
                     FROM stockcontable
                     WHERE IDContenedor = %s AND Ubicacion = %s AND StockEntrando > 0
                       AND (%s IS NULL OR tenant_id = %s)
+                    FOR UPDATE
                 """, (cont_dest, omc['id_ubicacion_destino'], tenant_id, tenant_id))
                 dest_entrantes = cursor.fetchall()
 
@@ -775,6 +809,7 @@ def anular(id_omc):
                     FROM stockcontable
                     WHERE IDContenedor = %s AND Ubicacion = %s AND StockSaliendo > 0
                       AND (%s IS NULL OR tenant_id = %s)
+                    FOR UPDATE
                 """, (cont['id_contenedor'], cont['id_ubicacion_origen'], tenant_id, tenant_id))
                 origen_salientes = cursor.fetchall()
 
@@ -840,7 +875,7 @@ def anular(id_omc):
             if omc.get('id_pedido'):
                 cursor.execute("""SELECT SUM(CASE WHEN estado = 'Pendiente'  THEN 1 ELSE 0 END) AS pendientes,
                                          SUM(CASE WHEN estado = 'Confirmada' THEN 1 ELSE 0 END) AS confirmadas
-                                  FROM omc WHERE id_pedido = %s""", (omc['id_pedido'],))
+                                  FROM omc WHERE id_pedido = %s FOR UPDATE""", (omc['id_pedido'],))
                 quedan = cursor.fetchone()
                 if not (quedan['pendientes'] or 0):
                     nuevo_estado = 'Preparado' if (quedan['confirmadas'] or 0) else 'Pendiente'
