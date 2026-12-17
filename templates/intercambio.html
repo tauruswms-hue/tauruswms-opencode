@@ -85,7 +85,7 @@
             </div>
         </div>
         <div class="table-responsive" style="overflow-x:auto;">
-            <table class="display cell-border hover stripe" style="width:100%;">
+            <table class="display cell-border hover stripe" style="width:100%;" data-vacio="No hay registros para mostrar.">
                 <thead>
                     <tr>
                         <th scope="col">ID</th>
@@ -140,8 +140,6 @@
                             {% endif %}
                         </td>
                     </tr>
-                    {% else %}
-                    <tr><td colspan="12" style="text-align:center; color:#999;">No hay registros para mostrar.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -151,7 +149,7 @@
     <div class="int-card">
         <h5 style="margin:0 0 12px 0;"><i class="fas fa-history"></i> Historial de ejecuciones</h5>
         <div class="table-responsive">
-            <table class="table table-sm table-hover" style="width:100%;">
+            <table class="table table-sm table-hover" style="width:100%;" data-vacio="Sin ejecuciones aún.">
                 <thead>
                     <tr>
                         <th scope="col">Fecha</th>
@@ -180,8 +178,6 @@
                         <td>{{ l.usuario or '-' }}</td>
                         <td style="max-width:350px;"><small>{{ l.detalle or '-' }}</small></td>
                     </tr>
-                    {% else %}
-                    <tr><td colspan="7" style="text-align:center; color:#999;">Sin ejecuciones aún.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -192,10 +188,15 @@
 <script src="{{ url_for('static', filename='vendor/datatables/js/jquery.dataTables.min.js') }}"></script>
 <script>
 $(document).ready(function() {
-    $('.table-responsive table').DataTable({
-        pageLength: 15,
-        order: [[0, 'desc']],
-        language: DataTablesEs
+    // Sin filas "vacías" con colspan en el tbody: DataTables no las admite
+    // (avisa "Incorrect column count"); el texto sale de data-vacio.
+    $('.table-responsive table').each(function() {
+        $(this).DataTable({
+            pageLength: 15,
+            lengthMenu: [15, 25, 50, 100],
+            order: [[0, 'desc']],
+            language: $.extend({}, DataTablesEs, { emptyTable: $(this).data('vacio') })
+        });
     });
 });
 </script>
