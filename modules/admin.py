@@ -1445,7 +1445,7 @@ def parametros_editar(tenant_id):
             SELECT id, nombre, razon_social, cuit, direccion, telefono, email,
                    nombredelalmacen, metodosdepicking, metodo_picking_default,
                    bajostock, dias_filtro_fechas, proveedor_api_ia, api_key, modelo_api_ia,
-                   contexto, prompt, api_token
+                   contexto, prompt, api_token, dias_aviso_vencimiento, bloquear_vencidos
             FROM tenants WHERE id = %s
         """, (tenant_id,))
         tenant_actual = cursor_admin.fetchone()
@@ -1462,6 +1462,9 @@ def parametros_editar(tenant_id):
             try:
                 bajostock = float(d.get('bajostock') or 0)
                 dias_filtro = int(d.get('dias_filtro_fechas') or 30)
+                dias_vencimiento = int(d.get('dias_aviso_vencimiento') or 30)
+                if not 0 <= dias_vencimiento <= 3650:
+                    raise ValueError
             except (TypeError, ValueError):
                 flash('Los valores numéricos de los parámetros no son válidos.', 'danger')
                 return redirect(url_for('admin.parametros_editar', tenant_id=tenant_id))
@@ -1487,6 +1490,8 @@ def parametros_editar(tenant_id):
                     metodo_picking_default = %s,
                     bajostock = %s,
                     dias_filtro_fechas = %s,
+                    dias_aviso_vencimiento = %s,
+                    bloquear_vencidos = %s,
                     proveedor_api_ia = %s,
                     api_key = %s,
                     modelo_api_ia = %s,
@@ -1505,6 +1510,8 @@ def parametros_editar(tenant_id):
                 metodo_default,
                 bajostock,
                 dias_filtro,
+                dias_vencimiento,
+                bool(d.get('bloquear_vencidos')),
                 d.get('proveedor_api_ia', ''),
                 d.get('api_key') or tenant_actual['api_key'] or '',
                 d.get('modelo_api_ia', ''),
@@ -1532,6 +1539,8 @@ def parametros_editar(tenant_id):
             'metodo_picking_default': tenant_actual.get('metodo_picking_default') or 'libre',
             'bajostock': tenant_actual.get('bajostock') or 0,
             'dias_filtro_fechas': tenant_actual.get('dias_filtro_fechas') or 30,
+            'dias_aviso_vencimiento': tenant_actual.get('dias_aviso_vencimiento'),
+            'bloquear_vencidos': bool(tenant_actual.get('bloquear_vencidos')),
             'proveedor_api_ia': tenant_actual.get('proveedor_api_ia') or '',
             'api_key': '',
             'api_key_configurada': bool(tenant_actual.get('api_key')),

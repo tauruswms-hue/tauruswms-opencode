@@ -211,6 +211,22 @@ type C:\taurus\logs\respaldo.log</code></pre>
         <p>Cada empresa puede tener su propia frecuencia (cada hora, una vez por día, solo manual) en su ficha del panel
             admin: la tarea saltea a las que no les toca. Programarla al menos tan seguido como la frecuencia más corta.</p>
 
+        <h2>14. Bloqueo de stock vencido</h2>
+        <p>Crear otra tarea, diaria y apenas pasada la medianoche, que pasa a Bloqueado el stock vencido de las empresas que
+            lo tienen encendido en sus parámetros (lo está por defecto). También se puede hacer a mano desde Reportes &gt;
+            Vencimientos.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Campo</th><th>Valor</th></tr></thead>
+                <tbody>
+                    <tr><td>Programa</td><td><code>C:\taurus\app\.venv\Scripts\python.exe</code></td></tr>
+                    <tr><td>Argumentos</td><td><code>bloquear_vencidos.py</code></td></tr>
+                    <tr><td>Iniciar en</td><td><code>C:\taurus\app</code></td></tr>
+                    <tr><td>Repetir</td><td>Una vez por día (por ejemplo, 00:15)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <h2>Problemas frecuentes</h2>
         <div class="tabla-scroll">
             <table>

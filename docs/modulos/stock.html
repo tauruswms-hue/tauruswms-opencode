@@ -45,6 +45,26 @@
         el tipo de stock, el lote y el vencimiento (<code>POST /stockcontable/editar/&lt;id&gt;</code>). La edición está
         bloqueada si el contenedor tiene una OMC pendiente, y se registra en el historial como <code>AJUSTE</code>.</p>
 
+        <h2>Vencimientos</h2>
+        <p><code>modules/vencimientos.py</code> controla el stock Libre Venta y Calidad con vencimiento. Un lote está
+        vencido cuando su <code>FechaVencimiento</code> es anterior a hoy (el día del vencimiento todavía se usa).</p>
+        <ul>
+            <li><strong>Aviso</strong>: la pestaña Vencimientos de <a href="reportes.html">Reportes</a> (exportable) y un aviso
+                en el inicio, para quien ve Reportes, listan lo vencido sin bloquear y lo que vence en los próximos
+                <code>tenants.dias_aviso_vencimiento</code> días (30 por defecto; parámetros de la empresa en el panel).</li>
+            <li><strong>Bloqueo</strong>: <code>bloquear()</code> pasa esas posiciones a <code>Bloqueado</code> con
+                <code>SELECT ... FOR UPDATE</code> (como la reserva de contenedores) y registra
+                <code>BLOQUEO_VENCIDO</code> en <code>stock_movimientos</code>, sin cantidad: el stock no entra ni sale, así que
+                tampoco se publica en la salida de Intercambio. Una posición con <code>StockEntrando</code> o
+                <code>StockSaliendo</code> (OMC en curso) se saltea y se informa.</li>
+            <li><strong>Cuándo</strong>: con el botón <strong>Bloquear vencidos</strong> de esa pestaña
+                (<code>POST /stockcontable/editar/bloquear-vencidos</code>, mismo permiso que editar una posición) y con la
+                tarea programada <code>bloquear_vencidos.py</code> (diaria, <code>--tenant &lt;id&gt;</code> opcional), que solo
+                actúa en las empresas activas con <code>tenants.bloquear_vencidos</code> encendido (por defecto, sí).</li>
+        </ul>
+        <p>El método de picking FEFO se guarda en el material, pero la preparación todavía no ordena por vencimiento: el
+        bloqueo es lo que evita que se despache stock vencido.</p>
+
         <h2>Movimientos</h2>
         <p>Al elegir uno o varios materiales se muestra el historial de <code>stock_movimientos</code> de esos materiales.
         Se puede acotar con <strong>Desde</strong> y <strong>Hasta</strong>; sin rango se muestran los últimos 500

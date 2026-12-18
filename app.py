@@ -30,6 +30,7 @@ from modules.bootstrap import configurar_logging
 configurar_logging()
 logger = logging.getLogger(__name__)
 
+from modules import vencimientos
 from modules.api import api_bp
 from modules.bootstrap import (
     almacen_limites,
@@ -447,7 +448,25 @@ def index():
                            stock_por_tipo_ubi=stock_por_tipo_ubi,
                            recepciones_abiertas=recepciones_abiertas,
                            omc_pendientes=omc_pendientes,
-                           aviso_intercambio=_aviso_intercambio(tenant_id))
+                           aviso_intercambio=_aviso_intercambio(tenant_id),
+                           aviso_vencimientos=_aviso_vencimientos(tenant_id))
+
+
+def _aviso_vencimientos(tenant_id):
+    """Stock vencido sin bloquear y lotes próximos a vencer, para quien puede ver Reportes."""
+    if not tenant_id or not tiene_permiso_ruta('/reportes'):
+        return None
+    try:
+        dias = vencimientos.parametros(tenant_id)['dias']
+        conn = get_db_connection()
+        try:
+            res = vencimientos.resumen(conn, tenant_id, dias)
+        finally:
+            conn.close()
+    except Exception:
+        logger.warning('No se pudo leer el aviso de vencimientos', exc_info=True)
+        return None
+    return res if res['vencidos'] or res['proximos'] else None
 
 
 def _aviso_intercambio(tenant_id):

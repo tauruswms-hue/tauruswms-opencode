@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from flask import Blueprint, render_template, request
 
+from modules import vencimientos
 from modules.batch_utils import export_csv, export_json, export_xlsx
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
@@ -287,6 +288,7 @@ def listar():
     desde = _parse_fecha(request.args.get('desde'))
     hasta = _parse_fecha(request.args.get('hasta'))
 
+    dias_vencimiento = vencimientos.parametros(tenant_id)['dias'] if tenant_id else vencimientos.DIAS_AVISO_DEFECTO
     conn = get_db_connection()
     try:
         filtros = {'accion': accion, 'id_ubicacion': id_ubicacion, 'id_material': id_material,
@@ -301,6 +303,8 @@ def listar():
             recepciones=_recepciones(conn, tenant_id),
             pedidos=_pedidos(conn, tenant_id),
             reposicion=sugerencia_reposicion(conn, tenant_id),
+            vencimientos=vencimientos.listar(conn, tenant_id, dias_vencimiento),
+            dias_vencimiento=dias_vencimiento,
             filtros=filtros,
             acciones=_acciones_disponibles(conn, tenant_id),
             ubicaciones=_ubicaciones_catalog(conn, tenant_id),
@@ -347,6 +351,12 @@ def exportar(tipo, formato):
                         'total_items', 'total_unidades']
             filas = _pedidos(conn, tenant_id)
             nombre_archivo = 'pedidos'
+        elif tipo == 'vencimientos':
+            columnas = ['material_codigo', 'material_nombre', 'ubicacion_codigo', 'IDContenedor', 'Lote', 'TipoStock',
+                        'FechaVencimiento', 'situacion', 'StockTotal', 'StockDisponible', 'StockSaliendo']
+            dias = vencimientos.parametros(tenant_id)['dias'] if tenant_id else vencimientos.DIAS_AVISO_DEFECTO
+            filas = vencimientos.listar(conn, tenant_id, dias)
+            nombre_archivo = 'vencimientos'
         elif tipo == 'reposicion':
             columnas = ['codigo', 'nombre', 'unidad', 'situacion', 'disponible', 'entrando', 'por_recibir',
                         'proyectado', 'stock_minimo', 'stock_reposicion', 'stock_maximo', 'sugerido',

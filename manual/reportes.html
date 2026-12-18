@@ -24,10 +24,20 @@
                     <tr><td>Auditoría de movimientos</td><td>Seguir cada entrada, salida y cambio de stock, con fecha y usuario.</td></tr>
                     <tr><td>Recepciones</td><td>Revisar las recepciones y su estado.</td></tr>
                     <tr><td>Pedidos</td><td>Revisar los pedidos, su estado y su avance.</td></tr>
+                    <tr><td>Vencimientos</td><td>Ver qué lotes están vencidos o por vencer, y bloquear los vencidos.</td></tr>
                     <tr><td>Reposición</td><td>Saber qué materiales hay que pedir y cuánto.</td></tr>
                 </tbody>
             </table>
         </div>
+
+        <h2>Lotes vencidos y por vencer</h2>
+        <p>La pestaña <strong>Vencimientos</strong> lista el stock Libre Venta y Calidad que ya venció o que vence en los próximos días (la cantidad de días la define el administrador; habitualmente 30). Lo vencido aparece en rojo. Si hay algo vencido o por vencer, la pantalla de inicio también lo avisa.</p>
+        <ul>
+            <li>Un lote vence al terminar el día indicado: ese día todavía se puede usar.</li>
+            <li>Lo vencido se pasa a <strong>Bloqueado</strong> solo, todos los días, para que no se despache. Si hace falta antes, apretá <strong>Bloquear vencidos</strong> (aparece si tenés permiso para editar el stock).</li>
+            <li>Un contenedor con un movimiento en curso no se bloquea hasta que ese movimiento se confirme o se anule; la pantalla lo marca como «OMC en curso».</li>
+            <li>Lo bloqueado deja de aparecer en la lista y queda registrado en los movimientos del stock.</li>
+        </ul>
 
         <h2>Qué reponer</h2>
         <p>La pestaña <strong>Reposición</strong> lista los materiales que llegaron a su punto de reposición, con la cantidad sugerida para pedir. Usa los valores de stock mínimo, de reposición y máximo de la ficha de cada material: un material sin mínimo ni punto de reposición no aparece.</p>

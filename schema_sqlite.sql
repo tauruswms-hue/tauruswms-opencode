@@ -62,7 +62,9 @@ CREATE TABLE IF NOT EXISTS "tenants" (
     "api_token" TEXT,
     "sesion_version" INTEGER NOT NULL DEFAULT 0,
     "intercambio_frecuencia_min" INTEGER,
-    "intercambio_ultima_corrida" TEXT
+    "intercambio_ultima_corrida" TEXT,
+    "dias_aviso_vencimiento" INTEGER NOT NULL DEFAULT 30,
+    "bloquear_vencidos" INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX IF NOT EXISTS "idx_activo" ON "tenants" ("activo");

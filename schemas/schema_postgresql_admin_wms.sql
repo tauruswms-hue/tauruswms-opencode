@@ -63,7 +63,9 @@ CREATE TABLE "tenants" (
     "api_token" VARCHAR(255),
     "sesion_version" INTEGER NOT NULL DEFAULT 0,
     "intercambio_frecuencia_min" INTEGER,
-    "intercambio_ultima_corrida" datetime
+    "intercambio_ultima_corrida" datetime,
+    "dias_aviso_vencimiento" INTEGER NOT NULL DEFAULT 30,
+    "bloquear_vencidos" BOOLEAN NOT NULL DEFAULT TRUE
 );
 CREATE INDEX "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX "idx_activo" ON "tenants" ("activo");

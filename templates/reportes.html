@@ -53,6 +53,8 @@
 .tab-btn:hover { background: #edf2f7; }
 .tab-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
 
+.export-btns form { display: inline; margin: 0; }
+.btn-bloquear { cursor: pointer; color: #9b2c2c; border-color: #feb2b2; }
 .reposicion-ayuda { margin: 0 0 10px; color: #718096; font-size: .85rem; }
 
 .tab-panel { display: none; }
@@ -73,7 +75,7 @@
     margin-bottom: 12px;
 }
 .card-toolbar h2 { margin: 0; font-size: 1.05rem; color: #2d3748; }
-.export-btns { display: flex; gap: 6px; }
+.export-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .btn-export {
     padding: 5px 12px;
     border: 1px solid #2b6cb0;
@@ -169,6 +171,8 @@
     <button type="button" class="tab-btn" data-tab="tab-movimientos">Auditoría de movimientos</button>
     <button type="button" class="tab-btn" data-tab="tab-recepciones">Recepciones</button>
     <button type="button" class="tab-btn" data-tab="tab-pedidos">Pedidos</button>
+    {% set vencidos = vencimientos|selectattr('vencido')|list %}
+    <button type="button" class="tab-btn" data-tab="tab-vencimientos">Vencimientos{% if vencimientos %} ({{ vencimientos|length }}){% endif %}</button>
     <button type="button" class="tab-btn" data-tab="tab-reposicion">Reposición{% if reposicion %} ({{ reposicion|length }}){% endif %}</button>
 </div>
 
@@ -413,6 +417,60 @@
     </div>
 </div>
 
+{# Vencimientos #}
+<div class="tab-panel" id="tab-vencimientos">
+    <div class="card tabla-card">
+        <div class="card-toolbar">
+            <h2><i class="fas fa-hourglass-end"></i> Vencimientos</h2>
+            <div class="export-btns">
+                {% if vencidos and tiene_permiso_ruta('/stockcontable/editar/bloquear-vencidos') %}
+                <form method="POST" action="{{ url_for('stockcontable.bloquear_vencidos') }}"
+                      onsubmit="return confirm('¿Pasar a Bloqueado el stock vencido ({{ vencidos|length }} posición(es))?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-export btn-bloquear"><i class="fas fa-lock"></i> Bloquear vencidos</button>
+                </form>
+                {% endif %}
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='vencimientos', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='vencimientos', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+            </div>
+        </div>
+        <p class="reposicion-ayuda">Stock Libre Venta y Calidad vencido o que vence en los próximos {{ dias_vencimiento }} días (lo define el administrador). Un lote vence al terminar el día indicado. Lo bloqueado ya no se lista.</p>
+        <table id="tabla-vencimientos" class="display" style="width:100%">
+            <thead>
+                <tr>
+                    <th scope="col">Material</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Ubicación</th>
+                    <th scope="col">Contenedor</th>
+                    <th scope="col">Lote</th>
+                    <th scope="col">Tipo Stock</th>
+                    <th scope="col">Vence</th>
+                    <th scope="col">Situación</th>
+                    <th scope="col" class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in vencimientos %}
+                <tr>
+                    <td>{{ v.material_codigo }}</td>
+                    <td>{{ v.material_nombre or '' }}</td>
+                    <td>{{ v.ubicacion_codigo or '' }}</td>
+                    <td>{{ v.IDContenedor }}</td>
+                    <td>{{ v.Lote }}</td>
+                    <td>{{ v.TipoStock }}</td>
+                    <td data-order="{{ v.FechaVencimiento.strftime('%Y-%m-%d') }}">{{ v.FechaVencimiento.strftime('%d/%m/%Y') }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-danger' if v.vencido else 'badge-warning' }}">{{ v.situacion }}</span>
+                        {% if v.en_omc %}<span class="badge badge-secondary" title="Tiene una OMC en curso">OMC en curso</span>{% endif %}
+                    </td>
+                    <td class="text-right mono">{{ cant(v.StockTotal) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 {# Sugerencia de reposición #}
 <div class="tab-panel" id="tab-reposicion">
     <div class="card tabla-card">
@@ -478,6 +536,7 @@ $(document).ready(function() {
         '#tabla-movimientos': [[0, 'desc']],
         '#tabla-recepciones': [[2, 'desc']],
         '#tabla-pedidos': [[2, 'desc']],
+        '#tabla-vencimientos': [[6, 'asc']],
         '#tabla-reposicion': []   // ya viene ordenada por urgencia
     };
     Object.keys(order_map).forEach(function(sel) {

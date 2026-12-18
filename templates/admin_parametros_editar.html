@@ -173,6 +173,19 @@
                                     <label class="form-label">Días Filtro Fechas</label>
                                     <input type="number" class="form-control" name="dias_filtro_fechas" value="{{ param.dias_filtro_fechas or 30 }}" min="1">
                                 </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label" for="dias_aviso_vencimiento">Días de aviso de vencimiento</label>
+                                    <input type="number" class="form-control" id="dias_aviso_vencimiento" name="dias_aviso_vencimiento"
+                                           value="{{ 30 if param.dias_aviso_vencimiento is none else param.dias_aviso_vencimiento }}" min="0" max="3650">
+                                    <div class="form-text">Los lotes que vencen en esos días se avisan en el inicio y en Reportes.</div>
+                                </div>
+                                <div class="col-md-8 mb-3 d-flex align-items-center">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="bloquear_vencidos" name="bloquear_vencidos" value="1" {{ 'checked' if param.bloquear_vencidos }}>
+                                        <label class="form-check-label" for="bloquear_vencidos">Bloquear el stock vencido automáticamente
+                                            <span class="d-block form-text">La tarea programada <code>bloquear_vencidos.py</code> pasa a Bloqueado el stock Libre Venta y Calidad con vencimiento anterior a hoy.</span></label>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

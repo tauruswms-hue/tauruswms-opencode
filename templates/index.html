@@ -16,14 +16,26 @@
     </div>
 
     {% if aviso_intercambio %}
-    <div class="alert alert-warning aviso-intercambio" role="status">
+    <div class="alert alert-warning aviso-inicio aviso-intercambio" role="status">
         <i class="fas fa-exchange-alt" aria-hidden="true"></i>
         <span>
             <strong>Intercambio:</strong>
             {% if aviso_intercambio.errores %}{{ aviso_intercambio.errores }} registro(s) del sistema de gestión con error{% endif %}{% if aviso_intercambio.errores and aviso_intercambio.demorados %}; {% endif %}
             {% if aviso_intercambio.demorados %}{{ aviso_intercambio.demorados }} pendiente(s) sin procesar hace más de una hora{% endif %}.
         </span>
-        <a href="{{ url_for('intercambio.listar', estado='error' if aviso_intercambio.errores else 'pendiente') }}" class="aviso-intercambio-enlace">Revisar</a>
+        <a href="{{ url_for('intercambio.listar', estado='error' if aviso_intercambio.errores else 'pendiente') }}" class="aviso-inicio-enlace">Revisar</a>
+    </div>
+    {% endif %}
+
+    {% if aviso_vencimientos %}
+    <div class="alert alert-warning aviso-inicio aviso-vencimientos" role="status">
+        <i class="fas fa-hourglass-end" aria-hidden="true"></i>
+        <span>
+            <strong>Vencimientos:</strong>
+            {% if aviso_vencimientos.vencidos %}{{ aviso_vencimientos.vencidos }} posición(es) con stock vencido sin bloquear{% endif %}{% if aviso_vencimientos.vencidos and aviso_vencimientos.proximos %}; {% endif %}
+            {% if aviso_vencimientos.proximos %}{{ aviso_vencimientos.proximos }} vencen en los próximos {{ aviso_vencimientos.dias }} días{% endif %}.
+        </span>
+        <a href="{{ url_for('reportes.listar', _anchor='vencimientos') }}" class="aviso-inicio-enlace">Revisar</a>
     </div>
     {% endif %}
 

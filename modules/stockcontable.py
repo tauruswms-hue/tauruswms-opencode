@@ -1,7 +1,7 @@
 ﻿import datetime
 import math
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 
 from modules.auditoria import registrar_movimiento
 from modules.batch_utils import (
@@ -390,6 +390,27 @@ def editar(stock_id):
         return jsonify({'ok': False, 'error': error_interno('No se pudo guardar', e)}), 500
     finally:
         conn.close()
+
+@stockcontable_bp.route('/stockcontable/editar/bloquear-vencidos', methods=['POST'])
+def bloquear_vencidos():
+    """Pasa a Bloqueado el stock vencido de la empresa (mismo permiso que editar una posición)."""
+    from modules.vencimientos import bloquear
+    conn = get_db_connection()
+    try:
+        res = bloquear(conn, get_tenant_filter(), session.get('nombre', 'sistema'))
+        if res['bloqueados']:
+            flash(f"Se bloquearon {res['bloqueados']} posición(es) con stock vencido.", 'success')
+        elif not res['en_omc']:
+            flash('No hay stock vencido para bloquear.', 'info')
+        if res['en_omc']:
+            flash(f"{res['en_omc']} posición(es) vencidas tienen una OMC en curso: confirmala o anulala "
+                  'y volvé a bloquear.', 'warning')
+    except Exception as e:
+        flash(error_interno('No se pudo bloquear el stock vencido', e), 'error')
+    finally:
+        conn.close()
+    return redirect(url_for('reportes.listar', _anchor='vencimientos'))
+
 
 # ── Batch ─────────────────────────────────────────────────────────────────────
 _CAMPOS_EXPORT = ['ubicacion_codigo', 'ubicacion_descripcion', 'material_codigo', 'material_nombre',

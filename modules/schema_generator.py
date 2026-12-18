@@ -101,6 +101,9 @@ ADMIN_TABLES = [
             {"name": "sesion_version",    "type": "int", "not_null": True, "default": 0},
             {"name": "intercambio_frecuencia_min", "type": "int"},
             {"name": "intercambio_ultima_corrida", "type": "datetime"},
+            # Vencimientos: aviso con N días de anticipación y bloqueo de lo vencido (modules/vencimientos.py)
+            {"name": "dias_aviso_vencimiento", "type": "int", "not_null": True, "default": 30},
+            {"name": "bloquear_vencidos", "type": "boolean", "not_null": True, "default": True},
         ],
         "indexes": [
             {"columns": ["codigo"],  "name": "idx_codigo"},
