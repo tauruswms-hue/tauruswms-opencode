@@ -12,17 +12,15 @@
                     <h4><i class="fas fa-info-circle"></i> Datos Generales</h4>
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Código Único *</label>
+                            <label for="form_codigo">Código Único *</label>
                             <input type="text" name="codigo" id="form_codigo" required maxlength="{{ largos.codigo }}">
                         </div>
-                        <div class="form-group">
-                            <label>Descripción</label>
+                        <div class="form-group ubic-ancho-2">
+                            <label for="form_descipcion">Descripción</label>
                             <input type="text" name="descipcion" id="form_descipcion" maxlength="{{ largos.descipcion }}">
                         </div>
-                    </div>
-                    <div class="form-row">
                         <div class="form-group">
-                            <label>Tipo de Ubicación</label>
+                            <label for="form_tipo">Tipo de Ubicación</label>
                             <select name="tipoubicacion" id="form_tipo">
                                 <option value="" data-operacion="">Seleccione...</option>
                                 {% for t in tipos %}
@@ -30,8 +28,10 @@
                                 {% endfor %}
                             </select>
                         </div>
+                    </div>
+                    <div class="form-row">
                         <div class="form-group">
-                            <label>Zona</label>
+                            <label for="form_zona">Zona</label>
                             <select name="id_zona" id="form_zona">
                                 <option value="">Sin zona</option>
                                 {% for z in zonas %}
@@ -40,23 +40,18 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Orden de Picking <small style="color:#888;">(en la zona)</small></label>
+                            <label for="form_orden_picking" title="Orden de recorrido dentro de la zona">Orden de Picking <small style="color:#888;">(en la zona)</small></label>
                             <input type="number" name="orden_picking" id="form_orden_picking"
                                    min="0" step="1" value="0" required>
                         </div>
-                    </div>
-                    <div class="form-row">
                         <div class="form-group">
-                            <label title="Estructura física: rack, mezzanine, VLM, carrusel, piso...">Tipo de Almacenamiento</label>
+                            <label for="form_tipo_almacenamiento" title="Es la estructura donde está la posición (rack, mezzanine, VLM, carrusel, piso...). No define el uso: eso es el Tipo de Ubicación.">Tipo de Almacenamiento <i class="fas fa-question-circle" style="color:#aaa;"></i></label>
                             <select name="id_tipo_almacenamiento" id="form_tipo_almacenamiento">
                                 <option value="">Sin definir</option>
                                 {% for ta in tipos_almacenamiento %}
                                 <option value="{{ ta.id }}"{% if not ta.activo %} data-inactivo="1"{% endif %}>{{ ta.codigo }} — {{ ta.nombre }}{% if not ta.activo %} (inactivo){% endif %}</option>
                                 {% endfor %}
                             </select>
-                            <small style="color:#888; display:block; margin-top:4px;">
-                                Es la estructura donde está la posición. No define el uso: eso es el Tipo de Ubicación.
-                            </small>
                         </div>
                     </div>
                 </div>
@@ -64,10 +59,10 @@
                 <div class="form-section" id="grupo-picking-coordenadas">
                     <h4><i class="fas fa-map-marker-alt"></i> Coordenadas</h4>
                     <div class="form-row">
-                        <div class="form-group"><label>Eje A</label><input type="text" name="coordenadaA" id="form_coorA" maxlength="{{ largos.coordenada }}"></div>
-                        <div class="form-group"><label>Eje B</label><input type="text" name="coordenadaB" id="form_coorB" maxlength="{{ largos.coordenada }}"></div>
-                        <div class="form-group"><label>Eje C</label><input type="text" name="coordenadaC" id="form_coorC" maxlength="{{ largos.coordenada }}"></div>
-                        <div class="form-group"><label>Optativo D</label><input type="text" name="coordenadaD" id="form_coorD" maxlength="{{ largos.coordenada }}"></div>
+                        <div class="form-group"><label for="form_coorA">Eje A</label><input type="text" name="coordenadaA" id="form_coorA" maxlength="{{ largos.coordenada }}"></div>
+                        <div class="form-group"><label for="form_coorB">Eje B</label><input type="text" name="coordenadaB" id="form_coorB" maxlength="{{ largos.coordenada }}"></div>
+                        <div class="form-group"><label for="form_coorC">Eje C</label><input type="text" name="coordenadaC" id="form_coorC" maxlength="{{ largos.coordenada }}"></div>
+                        <div class="form-group"><label for="form_coorD">Optativo D</label><input type="text" name="coordenadaD" id="form_coorD" maxlength="{{ largos.coordenada }}"></div>
                     </div>
                 </div>
 

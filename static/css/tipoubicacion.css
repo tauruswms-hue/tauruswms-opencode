@@ -44,3 +44,37 @@
 .capacidad-limites .form-group > label:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .capacidad-limites .capacidad-ayuda { margin-top: 6px; min-height: 20px; font-size: 0.8rem; color: #6b7280; display: flex; align-items: center; }
 .capacidad-limites label.capacidad-ayuda { color: #333; }
+
+/* Ubicaciones: el formulario entra en una pantalla de notebook (1366x768) sin scroll */
+#modalUbicaciones .modal-card { max-width: 860px; }
+#modalUbicaciones .modal-header { padding: 10px 22px; }
+#modalUbicaciones .modal-scroll-body { padding: 10px 22px 4px; }
+#modalUbicaciones .form-section { margin: 0 0 6px; }
+#modalUbicaciones .form-section h4 { margin: 0 0 6px; font-size: 0.92rem; color: #1a365d; }
+#modalUbicaciones .form-row { gap: 12px; margin-bottom: 8px; }
+#modalUbicaciones .form-group label { margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modalUbicaciones .form-group input, #modalUbicaciones .form-group select { padding: 7px 9px; }
+#modalUbicaciones .form-group.ubic-ancho-2 { flex: 2; }
+#modalUbicaciones .check-options { min-height: 36px; }
+#modalUbicaciones .capacidad-limites .capacidad-ayuda { margin-top: 3px; min-height: 18px; }
+#modalUbicaciones .modal-footer { padding: 10px 22px; }
+#modalUbicaciones .modal-footer button { padding: 9px 22px; }
+@media (max-width: 768px) {
+    /* Tablet y celular: dos campos por renglón (la base global apila todo en una columna) */
+    #modalUbicaciones .modal-card { max-height: calc(100vh - 20px); }
+    #modalUbicaciones .modal-header { padding: 8px 14px; }
+    #modalUbicaciones .modal-header h3 { font-size: 1rem; }
+    #modalUbicaciones .modal-scroll-body { padding: 8px 14px 2px; }
+    #modalUbicaciones .form-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 6px; }
+    #modalUbicaciones .form-row > * { width: auto !important; max-width: none !important; flex: none !important; min-width: 0; }
+    #modalUbicaciones .form-group label { font-size: 0.75rem; }
+    #modalUbicaciones .form-group input, #modalUbicaciones .form-group select { padding: 6px 7px; font-size: 0.9rem; }
+    #modalUbicaciones .form-section h4 { margin-bottom: 4px; font-size: 0.85rem; }
+    #modalUbicaciones .check-options { min-height: 32px; gap: 12px; }
+    #modalUbicaciones .modal-footer { padding: 8px 14px; }
+}
+@media (max-width: 480px) {
+    /* Celular: las cuatro coordenadas en un renglón y sin la línea "0 = sin límite" (queda como title del campo) */
+    #modalUbicaciones #grupo-picking-coordenadas .form-row { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #modalUbicaciones small.capacidad-ayuda { display: none; }
+}
