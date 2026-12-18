@@ -2,8 +2,8 @@
 procesar_intercambio.py — Script para ejecutar el proceso de intercambio WMS.
 
 Lee los registros 'pendiente' de la base de intercambio (intercambio_*: rutas,
-transportes, asignaciones ruta<->transporte, clientes, materiales, recepciones y
-pedidos) y los aplica sobre las tablas operativas del WMS. Despues publica la
+transportes, asignaciones ruta<->transporte, clientes, proveedores, materiales,
+asignaciones material<->proveedor, recepciones y pedidos) y los aplica sobre las tablas operativas del WMS. Despues publica la
 salida hacia el sistema de gestion (intercambio_salida_*: recepciones cerradas,
 pedidos preparados / despachados / anulados y ajustes de stock). Para programar:
 

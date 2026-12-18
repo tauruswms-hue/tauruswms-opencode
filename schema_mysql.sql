@@ -1005,6 +1005,50 @@ CREATE INDEX `idx_int_ped_tenant` ON `intercambio_pedidos` (`tenant_codigo`);
 CREATE INDEX `idx_int_ped_estado` ON `intercambio_pedidos` (`estado`);
 CREATE INDEX `idx_int_ped_nro` ON `intercambio_pedidos` (`nro_pedido`);
 
+-- --- intercambio_proveedores ---;
+CREATE TABLE `intercambio_proveedores` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `codigo` varchar(50) NOT NULL,
+    `razonsocial` varchar(200) NOT NULL,
+    `cuit` varchar(50),
+    `direccion` varchar(500),
+    `telefono` varchar(50),
+    `email` varchar(100),
+    `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `accion` varchar(20) NOT NULL DEFAULT 'alta',
+    `estado` ENUM('pendiente','procesado','error') NOT NULL DEFAULT 'pendiente',
+    `intentos` int NOT NULL DEFAULT 0,
+    `error_mensaje` text,
+    `id_proveedor_wms` int,
+    `fecha_carga` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_procesado` datetime,
+    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_prov_tenant` ON `intercambio_proveedores` (`tenant_codigo`);
+CREATE INDEX `idx_int_prov_estado` ON `intercambio_proveedores` (`estado`);
+CREATE INDEX `idx_int_prov_codigo` ON `intercambio_proveedores` (`codigo`);
+
+-- --- intercambio_material_proveedor ---;
+CREATE TABLE `intercambio_material_proveedor` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `material_codigo` varchar(100) NOT NULL,
+    `proveedor_codigo` varchar(50) NOT NULL,
+    `codigo_referencia_prov` varchar(100),
+    `es_habitual` TINYINT(1) NOT NULL DEFAULT FALSE,
+    `accion` varchar(20) NOT NULL DEFAULT 'alta',
+    `estado` ENUM('pendiente','procesado','error') NOT NULL DEFAULT 'pendiente',
+    `intentos` int NOT NULL DEFAULT 0,
+    `error_mensaje` text,
+    `fecha_carga` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_procesado` datetime,
+    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_matprov_tenant` ON `intercambio_material_proveedor` (`tenant_codigo`);
+CREATE INDEX `idx_int_matprov_estado` ON `intercambio_material_proveedor` (`estado`);
+CREATE INDEX `idx_int_matprov_ref` ON `intercambio_material_proveedor` (`material_codigo`, `proveedor_codigo`);
+
 -- --- intercambio_recepciones ---;
 CREATE TABLE `intercambio_recepciones` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

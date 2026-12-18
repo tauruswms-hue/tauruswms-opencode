@@ -44,11 +44,14 @@
                     <tr><td>3</td><td><code>intercambio_transporte_rutas</code></td><td><code>transporte_rutas</code></td>
                         <td><code>transporte_codigo</code> + <code>ruta_nombre</code></td><td>Elimina la asignación.</td></tr>
                     <tr><td>4</td><td><code>intercambio_clientes</code></td><td><code>clientes</code></td><td><code>codigo</code></td><td>Desactiva.</td></tr>
-                    <tr><td>5</td><td><code>intercambio_materiales</code></td><td><code>materiales</code></td><td><code>codigo</code></td><td>Desactiva.</td></tr>
-                    <tr><td>6</td><td><code>intercambio_recepciones</code></td><td><code>recepciones_cabecera</code> +
+                    <tr><td>5</td><td><code>intercambio_proveedores</code></td><td><code>proveedores</code></td><td><code>codigo</code></td><td>Desactiva: no se ofrece en recepciones nuevas.</td></tr>
+                    <tr><td>6</td><td><code>intercambio_materiales</code></td><td><code>materiales</code></td><td><code>codigo</code></td><td>Desactiva.</td></tr>
+                    <tr><td>7</td><td><code>intercambio_material_proveedor</code></td><td><code>material_proveedor</code></td>
+                        <td><code>material_codigo</code> + <code>proveedor_codigo</code></td><td>Quita la asignación: el material ya no se puede recibir de ese proveedor.</td></tr>
+                    <tr><td>8</td><td><code>intercambio_recepciones</code></td><td><code>recepciones_cabecera</code> +
                         <code>recepciones_detalle</code></td><td><code>proveedor_codigo</code> +
                         <code>referencia_externa</code></td><td>Anula la recepción solo si sigue <code>Abierta</code>.</td></tr>
-                    <tr><td>7</td><td><code>intercambio_pedidos</code></td><td><code>pedidos_cabecera</code> + <code>pedidos_detalle</code></td>
+                    <tr><td>9</td><td><code>intercambio_pedidos</code></td><td><code>pedidos_cabecera</code> + <code>pedidos_detalle</code></td>
                         <td><code>nro_pedido</code></td><td>Borra el pedido solo si sigue <code>Pendiente</code>.</td></tr>
                 </tbody>
             </table>
@@ -57,6 +60,10 @@
         <h3>Referencias entre módulos</h3>
         <ul>
             <li>Clientes: <code>ruta_nombre</code> y <code>transporte_codigo</code>.</li>
+            <li>Material-proveedor: <code>material_codigo</code> y <code>proveedor_codigo</code>. Lleva
+                <code>codigo_referencia_prov</code> (el código del material en el proveedor, que una recepción puede usar
+                como <code>material_codigo</code> de un ítem) y <code>es_habitual</code>: un material tiene un solo
+                proveedor habitual, así que marcar uno le quita la marca a los demás.</li>
             <li>Recepciones: <code>proveedor_codigo</code>, <code>ubicacion_recep_codigo</code>,
                 <code>ubicacion_destino_codigo</code> y, en cada ítem, <code>material_codigo</code>.</li>
             <li>Pedidos: <code>cliente_codigo</code>, <code>ruta_nombre</code>, <code>transporte_codigo</code> y

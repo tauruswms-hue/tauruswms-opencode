@@ -1002,6 +1002,50 @@ CREATE INDEX IF NOT EXISTS "idx_int_ped_tenant" ON "intercambio_pedidos" ("tenan
 CREATE INDEX IF NOT EXISTS "idx_int_ped_estado" ON "intercambio_pedidos" ("estado");
 CREATE INDEX IF NOT EXISTS "idx_int_ped_nro" ON "intercambio_pedidos" ("nro_pedido");
 
+-- --- intercambio_proveedores ---;
+CREATE TABLE IF NOT EXISTS "intercambio_proveedores" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "codigo" TEXT NOT NULL,
+    "razonsocial" TEXT NOT NULL,
+    "cuit" TEXT,
+    "direccion" TEXT,
+    "telefono" TEXT,
+    "email" TEXT,
+    "activo" INTEGER NOT NULL DEFAULT 1,
+    "accion" TEXT NOT NULL DEFAULT 'alta',
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "error_mensaje" text,
+    "id_proveedor_wms" INTEGER,
+    "fecha_carga" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_procesado" TEXT,
+    "updated_at" TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS "idx_int_prov_tenant" ON "intercambio_proveedores" ("tenant_codigo");
+CREATE INDEX IF NOT EXISTS "idx_int_prov_estado" ON "intercambio_proveedores" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_prov_codigo" ON "intercambio_proveedores" ("codigo");
+
+-- --- intercambio_material_proveedor ---;
+CREATE TABLE IF NOT EXISTS "intercambio_material_proveedor" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "material_codigo" TEXT NOT NULL,
+    "proveedor_codigo" TEXT NOT NULL,
+    "codigo_referencia_prov" TEXT,
+    "es_habitual" INTEGER NOT NULL DEFAULT 0,
+    "accion" TEXT NOT NULL DEFAULT 'alta',
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "error_mensaje" text,
+    "fecha_carga" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_procesado" TEXT,
+    "updated_at" TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS "idx_int_matprov_tenant" ON "intercambio_material_proveedor" ("tenant_codigo");
+CREATE INDEX IF NOT EXISTS "idx_int_matprov_estado" ON "intercambio_material_proveedor" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_matprov_ref" ON "intercambio_material_proveedor" ("material_codigo", "proveedor_codigo");
+
 -- --- intercambio_recepciones ---;
 CREATE TABLE IF NOT EXISTS "intercambio_recepciones" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,

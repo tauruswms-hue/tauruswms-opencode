@@ -168,6 +168,8 @@ BASES = [
             'intercambio_transportes': ('id_transporte_wms', 'transportes.id_transporte'),
             'intercambio_transporte_rutas': (None, 'transporte_rutas'),
             'intercambio_clientes': ('id_cliente_wms', 'clientes.id_cliente'),
+            'intercambio_proveedores': ('id_proveedor_wms', 'proveedores.id'),
+            'intercambio_material_proveedor': (None, 'material_proveedor'),
             'intercambio_pedidos': ('id_pedido_wms', 'pedidos_cabecera.id_pedido'),
             'intercambio_recepciones': ('id_recepcion_wms', 'recepciones_cabecera.id_recepcion'),
             'intercambio_salida_recepciones': ('id_recepcion_wms', 'recepciones_cabecera.id_recepcion'),

@@ -27,6 +27,7 @@ from modules.db_config import (
 from modules.intercambio import (
     MODULOS,
     mensajes_salida,
+    normalizar_registro,
     procesar_intercambio,
     reintentar_todo,
 )
@@ -1230,26 +1231,9 @@ def intercambio():
                 f"SELECT * FROM {conf['tabla']} WHERE estado = 'error' "
                 f"ORDER BY id DESC {limit_sql(100)}")
             for row in cursor_int.fetchall():
-                row = dict(row)
-                if m == 'transporte_rutas':
-                    referencia = (row.get('transporte_codigo') or '') + ' -> ' + (row.get('ruta_nombre') or '')
-                    nombre = row.get('observaciones') or ''
-                elif m == 'rutas':
-                    referencia = row.get('nombre_ruta')
-                    nombre = row.get('descripcion') or ''
-                else:
-                    referencia = row.get('codigo')
-                    nombre = row.get('nombre') or row.get('razonsocial') or ''
-                errores.append({
-                    'modulo': m,
-                    'modulo_nombre': conf['nombre'],
-                    'id': row.get('id'),
-                    'tenant_codigo': row.get('tenant_codigo'),
-                    'referencia': referencia,
-                    'nombre': nombre,
-                    'intentos': row.get('intentos'),
-                    'error_mensaje': row.get('error_mensaje'),
-                })
+                fila = normalizar_registro(m, dict(row))
+                fila['nombre'] = fila['nombre'] or ''
+                errores.append(fila)
         errores.sort(key=lambda r: (r.get('id') or 0), reverse=True)
         errores = errores[:100]
 

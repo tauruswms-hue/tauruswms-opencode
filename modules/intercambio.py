@@ -11,6 +11,9 @@ Modulos soportados (ver MODULOS):
 - transportes:  intercambio_transportes       -> wms.transportes
 - transporte_rutas: intercambio_transporte_rutas -> wms.transporte_rutas (asignacion)
 - clientes:     intercambio_clientes          -> wms.clientes
+- proveedores:  intercambio_proveedores       -> wms.proveedores
+- material_proveedor: intercambio_material_proveedor -> wms.material_proveedor (asignacion,
+                con codigo del material en el proveedor y habitual)
 - recepciones:  intercambio_recepciones       -> wms.recepciones_cabecera + recepciones_detalle
                 (remitos / OC anunciados; clave proveedor_codigo + referencia_externa)
 - pedidos:      intercambio_pedidos           -> wms.pedidos_cabecera + pedidos_detalle
@@ -43,6 +46,7 @@ from modules.errores import error_interno
 from modules.estados import tomar_estado
 from modules.intercambio_salida import publicar_salida, resumen_salida
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
+from modules.proveedores import _validar as validar_proveedor
 from modules.recepciones import crear_cabecera_recepcion, recepcion_con_referencia, referencia_externa
 from modules.sql_dialect import execute_insert, in_clause_sql, set_engine
 
@@ -536,6 +540,107 @@ def _contacto_de_intercambio(cursor_wms, cliente_id, contacto_nombre, tenant_id)
                        (cliente_id, contacto_nombre[:100], tenant_id))
 
 
+def _aplicar_registro_proveedor(reg, conn_wms, cursor_wms, cursor_admin):
+    """Aplica un registro de intercambio_proveedores (upsert por codigo; baja = desactivar).
+
+    Valida igual que la pantalla de Proveedores (largos, email, CUIT).
+    """
+    tenant_codigo = (reg.get('tenant_codigo') or '').strip()
+    if not tenant_codigo:
+        raise ValueError('Falta tenant_codigo')
+    codigo = (reg.get('codigo') or '').strip()
+    if not codigo:
+        raise ValueError('Falta codigo del proveedor')
+    tenant_id = _obtener_tenant_id(tenant_codigo, cursor_admin)
+    if not tenant_id:
+        raise ValueError(f"Tenant '{tenant_codigo}' no encontrado en taurus_admin")
+
+    accion = (reg.get('accion') or 'alta').strip().lower()
+    cursor_wms.execute("SELECT id FROM proveedores WHERE codigo = %s AND tenant_id = %s", (codigo, tenant_id))
+    fila = cursor_wms.fetchone()
+    proveedor_id = fila['id'] if fila else None
+
+    if accion == 'baja':
+        # Como en la pantalla: queda inactivo (no se ofrece en recepciones nuevas) y conserva su historia
+        if proveedor_id:
+            cursor_wms.execute("UPDATE proveedores SET activo = %s WHERE id = %s", (False, proveedor_id))
+        return True, 'baja aplicada', proveedor_id
+
+    datos = validar_proveedor(reg)
+    activo = _valor_bool(reg.get('activo'))
+    valores = (datos['razonsocial'], datos['cuit'], datos['direccion'], datos['telefono'], datos['email'], activo)
+    if proveedor_id:
+        cursor_wms.execute("""UPDATE proveedores SET razonsocial = %s, cuit = %s, direccion = %s, telefono = %s,
+                              email = %s, activo = %s WHERE id = %s""", (*valores, proveedor_id))
+        return True, 'actualizado', proveedor_id
+    proveedor_id = execute_insert(cursor_wms, """
+        INSERT INTO proveedores (razonsocial, cuit, direccion, telefono, email, activo, codigo, tenant_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+    """, (*valores, codigo, tenant_id))
+    return True, 'insertado', proveedor_id
+
+
+REFERENCIA_PROVEEDOR_MAX = 100   # largo de material_proveedor.codigo_referencia_prov
+
+
+def _aplicar_registro_material_proveedor(reg, conn_wms, cursor_wms, cursor_admin):
+    """Aplica un registro de intercambio_material_proveedor.
+
+    Alta / modificación: asigna el material al proveedor (o actualiza la asignación) con el
+    código del material en el proveedor. Un material tiene un solo proveedor habitual: marcar
+    uno le quita la marca a los demás, como en la pantalla de Materiales. Baja: quita la
+    asignación (el material deja de poder recibirse de ese proveedor).
+    """
+    tenant_codigo = (reg.get('tenant_codigo') or '').strip()
+    material_codigo = (reg.get('material_codigo') or '').strip()
+    proveedor_codigo = (reg.get('proveedor_codigo') or '').strip()
+    if not tenant_codigo:
+        raise ValueError('Falta tenant_codigo')
+    if not material_codigo or not proveedor_codigo:
+        raise ValueError('Faltan material_codigo o proveedor_codigo')
+    tenant_id = _obtener_tenant_id(tenant_codigo, cursor_admin)
+    if not tenant_id:
+        raise ValueError(f"Tenant '{tenant_codigo}' no encontrado en taurus_admin")
+
+    cursor_wms.execute("SELECT id FROM materiales WHERE codigo = %s AND tenant_id = %s", (material_codigo, tenant_id))
+    material = cursor_wms.fetchone()
+    if not material:
+        raise ValueError(f"Material '{material_codigo}' no encontrado en el WMS")
+    cursor_wms.execute("SELECT id FROM proveedores WHERE codigo = %s AND tenant_id = %s",
+                       (proveedor_codigo, tenant_id))
+    proveedor = cursor_wms.fetchone()
+    if not proveedor:
+        raise ValueError(f"Proveedor '{proveedor_codigo}' no encontrado en el WMS")
+    id_material, id_proveedor = material['id'], proveedor['id']
+
+    accion = (reg.get('accion') or 'alta').strip().lower()
+    if accion == 'baja':
+        cursor_wms.execute("DELETE FROM material_proveedor WHERE id_material = %s AND id_proveedor = %s",
+                           (id_material, id_proveedor))
+        return True, 'baja aplicada', None
+
+    referencia = str(reg.get('codigo_referencia_prov') or '').strip() or None
+    if referencia and len(referencia) > REFERENCIA_PROVEEDOR_MAX:
+        raise ValueError(f'codigo_referencia_prov: admite hasta {REFERENCIA_PROVEEDOR_MAX} caracteres '
+                         f'(tiene {len(referencia)})')
+    habitual = _valor_bool(reg.get('es_habitual')) if reg.get('es_habitual') is not None else False
+    if habitual:
+        cursor_wms.execute("UPDATE material_proveedor SET es_habitual = %s WHERE id_material = %s AND id_proveedor <> %s",
+                           (False, id_material, id_proveedor))
+    cursor_wms.execute("UPDATE material_proveedor SET codigo_referencia_prov = %s, es_habitual = %s "
+                       "WHERE id_material = %s AND id_proveedor = %s", (referencia, habitual, id_material, id_proveedor))
+    if cursor_wms.rowcount:
+        return True, 'actualizado', None
+    cursor_wms.execute("SELECT 1 FROM material_proveedor WHERE id_material = %s AND id_proveedor = %s",
+                       (id_material, id_proveedor))
+    if cursor_wms.fetchone():   # ya estaba igual (MySQL no cuenta las filas sin cambios)
+        return True, 'sin cambios', None
+    cursor_wms.execute("""INSERT INTO material_proveedor (id_material, id_proveedor, codigo_referencia_prov,
+                          es_habitual, tenant_id) VALUES (%s, %s, %s, %s, %s)""",
+                       (id_material, id_proveedor, referencia, habitual, tenant_id))
+    return True, 'insertado', None
+
+
 def _parse_items_pedido(items_json, tenant_id, cursor_wms):
     """Parsea items_json de un pedido y resuelve cada material a su id en el WMS.
 
@@ -818,11 +923,23 @@ MODULOS = {
         'id_wms': 'id_cliente_wms',
         'aplicar': _aplicar_registro_cliente,
     },
+    'proveedores': {
+        'nombre': 'Proveedores',
+        'tabla': 'intercambio_proveedores',
+        'id_wms': 'id_proveedor_wms',
+        'aplicar': _aplicar_registro_proveedor,
+    },
     'materiales': {
         'nombre': 'Materiales',
         'tabla': 'intercambio_materiales',
         'id_wms': 'id_material_wms',
         'aplicar': _aplicar_registro_material,
+    },
+    'material_proveedor': {
+        'nombre': 'Material-Proveedor',
+        'tabla': 'intercambio_material_proveedor',
+        'id_wms': None,
+        'aplicar': _aplicar_registro_material_proveedor,
     },
     'recepciones': {
         'nombre': 'Recepciones',
@@ -839,13 +956,16 @@ MODULOS = {
 }
 
 # Orden de procesamiento: primero lo que otros modulos referencian.
-ORDEN_PROCESO = ['rutas', 'transportes', 'transporte_rutas', 'clientes', 'materiales', 'recepciones', 'pedidos']
+ORDEN_PROCESO = ['rutas', 'transportes', 'transporte_rutas', 'clientes', 'proveedores', 'materiales',
+                 'material_proveedor', 'recepciones', 'pedidos']
 
 
 def _referencia_registro(modulo, reg):
     """Devuelve una referencia corta del registro para la lista de errores."""
     if modulo == 'transporte_rutas':
         return f"{reg.get('transporte_codigo')} -> {reg.get('ruta_nombre')}"
+    if modulo == 'material_proveedor':
+        return f"{reg.get('material_codigo')} -> {reg.get('proveedor_codigo')}"
     if modulo == 'pedidos':
         return (reg.get('nro_pedido') or '')
     if modulo == 'recepciones':
@@ -1054,6 +1174,22 @@ def procesar_intercambio_clientes(tenant_id=None, conn_int=None, conn_wms=None,
         'clientes', tenant_id, conn_int, conn_wms, conn_admin, usuario)
 
 
+def procesar_intercambio_proveedores(tenant_id=None, conn_int=None, conn_wms=None,
+                                     conn_admin=None, usuario=None):
+    """Lee registros 'pendiente' de intercambio_proveedores y los aplica en el WMS."""
+    return _procesar_tabla_intercambio(
+        'intercambio_proveedores', 'id_proveedor_wms', _aplicar_registro_proveedor,
+        'proveedores', tenant_id, conn_int, conn_wms, conn_admin, usuario)
+
+
+def procesar_intercambio_material_proveedor(tenant_id=None, conn_int=None, conn_wms=None,
+                                            conn_admin=None, usuario=None):
+    """Lee registros 'pendiente' de intercambio_material_proveedor y los aplica en el WMS."""
+    return _procesar_tabla_intercambio(
+        'intercambio_material_proveedor', None, _aplicar_registro_material_proveedor,
+        'material_proveedor', tenant_id, conn_int, conn_wms, conn_admin, usuario)
+
+
 def procesar_intercambio_recepciones(tenant_id=None, conn_int=None, conn_wms=None,
                                      conn_admin=None, usuario=None):
     """Lee registros 'pendiente' de intercambio_recepciones y los aplica en el WMS."""
@@ -1227,11 +1363,15 @@ def _condicion_tenant(cursor_admin, tenant_id):
     return "tenant_codigo = %s", [tenant_codigo]
 
 
-def _normalizar_registro(modulo, reg):
+def normalizar_registro(modulo, reg):
     """Convierte una fila de una tabla de intercambio a una vista comun para la UI."""
     if modulo == 'transporte_rutas':
         referencia = (reg.get('transporte_codigo') or '') + ' -> ' + (reg.get('ruta_nombre') or '')
         nombre = (reg.get('observaciones') or '') or None
+    elif modulo == 'material_proveedor':
+        referencia = (reg.get('material_codigo') or '') + ' -> ' + (reg.get('proveedor_codigo') or '')
+        nombre = ' '.join(x for x in (reg.get('codigo_referencia_prov'),
+                                      'habitual' if reg.get('es_habitual') else None) if x) or None
     elif modulo == 'rutas':
         referencia = reg.get('nombre_ruta')
         nombre = reg.get('descripcion')
@@ -1300,7 +1440,7 @@ def listar():
                 f"SELECT * FROM {conf['tabla']} WHERE {where} "
                 f"ORDER BY id DESC LIMIT %s", params)
             for row in cursor_int.fetchall():
-                registros.append(_normalizar_registro(m, dict(row)))
+                registros.append(normalizar_registro(m, dict(row)))
 
         registros.sort(key=lambda r: r['fecha_carga'] or datetime.datetime.min, reverse=True)
         registros = registros[:300]

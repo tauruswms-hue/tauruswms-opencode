@@ -1011,6 +1011,50 @@ CREATE INDEX [idx_int_ped_tenant] ON [intercambio_pedidos] ([tenant_codigo]);
 CREATE INDEX [idx_int_ped_estado] ON [intercambio_pedidos] ([estado]);
 CREATE INDEX [idx_int_ped_nro] ON [intercambio_pedidos] ([nro_pedido]);
 
+-- --- intercambio_proveedores ---;
+CREATE TABLE [intercambio_proveedores] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [codigo] NVARCHAR(50) NOT NULL,
+    [razonsocial] NVARCHAR(200) NOT NULL,
+    [cuit] NVARCHAR(50),
+    [direccion] NVARCHAR(500),
+    [telefono] NVARCHAR(50),
+    [email] NVARCHAR(100),
+    [activo] BIT NOT NULL DEFAULT 1,
+    [accion] NVARCHAR(20) NOT NULL DEFAULT 'alta',
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [intentos] INT NOT NULL DEFAULT 0,
+    [error_mensaje] NVARCHAR(MAX),
+    [id_proveedor_wms] INT,
+    [fecha_carga] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_procesado] DATETIME2,
+    [updated_at] DATETIME2 NOT NULL DEFAULT GETDATE()
+);
+CREATE INDEX [idx_int_prov_tenant] ON [intercambio_proveedores] ([tenant_codigo]);
+CREATE INDEX [idx_int_prov_estado] ON [intercambio_proveedores] ([estado]);
+CREATE INDEX [idx_int_prov_codigo] ON [intercambio_proveedores] ([codigo]);
+
+-- --- intercambio_material_proveedor ---;
+CREATE TABLE [intercambio_material_proveedor] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [material_codigo] NVARCHAR(100) NOT NULL,
+    [proveedor_codigo] NVARCHAR(50) NOT NULL,
+    [codigo_referencia_prov] NVARCHAR(100),
+    [es_habitual] BIT NOT NULL DEFAULT 0,
+    [accion] NVARCHAR(20) NOT NULL DEFAULT 'alta',
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [intentos] INT NOT NULL DEFAULT 0,
+    [error_mensaje] NVARCHAR(MAX),
+    [fecha_carga] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_procesado] DATETIME2,
+    [updated_at] DATETIME2 NOT NULL DEFAULT GETDATE()
+);
+CREATE INDEX [idx_int_matprov_tenant] ON [intercambio_material_proveedor] ([tenant_codigo]);
+CREATE INDEX [idx_int_matprov_estado] ON [intercambio_material_proveedor] ([estado]);
+CREATE INDEX [idx_int_matprov_ref] ON [intercambio_material_proveedor] ([material_codigo], [proveedor_codigo]);
+
 -- --- intercambio_recepciones ---;
 CREATE TABLE [intercambio_recepciones] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

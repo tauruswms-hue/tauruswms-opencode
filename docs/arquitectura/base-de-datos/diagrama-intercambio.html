@@ -15,14 +15,14 @@
         <h1>Diagrama de taurus_intercambio</h1>
         <p class="bajada">Tablas de la interfase con sistemas externos.</p>
 
-        <p>11 tablas, sin relaciones entre ellas. El script completo, con todas las columnas, está en
+        <p>13 tablas, sin relaciones entre ellas. El script completo, con todas las columnas, está en
         <a href="../../inicio/base-de-datos/taurus-intercambio.html">taurus_intercambio</a>.</p>
 
         <h2>Diagrama</h2>
         <p>Cada caja es una tabla, con su clave primaria (<strong>PK</strong>) y la cantidad de columnas restantes.
         No hay líneas porque estas tablas no se relacionan entre sí.</p>
         <div class="diagrama ancho">
-<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 782 390" width="782" height="390" role="img" aria-label="Diagrama de tablas y relaciones de taurus_intercambio">
+<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 782 486" width="782" height="486" role="img" aria-label="Diagrama de tablas y relaciones de taurus_intercambio">
 <defs></defs>
 <g class="tabla">
 <rect class="caja" x="16" y="16" width="230" height="70" rx="5"/>
@@ -75,7 +75,7 @@
 <g class="tabla">
 <rect class="caja" x="16" y="208" width="230" height="70" rx="5"/>
 <path class="titulo" d="M16,234 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="225">intercambio_recepciones</text>
+<text class="nombre" x="26" y="225">intercambio_proveedores</text>
 <text class="col" x="26" y="248">id</text>
 <text class="marca" x="232" y="248" text-anchor="end">PK</text>
 <text class="resto" x="26" y="267">+ 16 columnas más</text>
@@ -83,34 +83,50 @@
 <g class="tabla">
 <rect class="caja" x="276" y="208" width="230" height="70" rx="5"/>
 <path class="titulo" d="M276,234 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="286" y="225">intercambio_salida_recepciones</text>
+<text class="nombre" x="286" y="225">intercambio_material_proveedor</text>
 <text class="col" x="286" y="248">id</text>
 <text class="marca" x="492" y="248" text-anchor="end">PK</text>
-<text class="resto" x="286" y="267">+ 11 columnas más</text>
+<text class="resto" x="286" y="267">+ 12 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="536" y="208" width="230" height="70" rx="5"/>
 <path class="titulo" d="M536,234 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="546" y="225">intercambio_salida_pedidos</text>
+<text class="nombre" x="546" y="225">intercambio_recepciones</text>
 <text class="col" x="546" y="248">id</text>
 <text class="marca" x="752" y="248" text-anchor="end">PK</text>
-<text class="resto" x="546" y="267">+ 11 columnas más</text>
+<text class="resto" x="546" y="267">+ 16 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="16" y="304" width="230" height="70" rx="5"/>
 <path class="titulo" d="M16,330 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="321">intercambio_salida_stock</text>
+<text class="nombre" x="26" y="321">intercambio_salida_recepciones</text>
 <text class="col" x="26" y="344">id</text>
 <text class="marca" x="232" y="344" text-anchor="end">PK</text>
-<text class="resto" x="26" y="363">+ 15 columnas más</text>
+<text class="resto" x="26" y="363">+ 11 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="276" y="304" width="230" height="70" rx="5"/>
 <path class="titulo" d="M276,330 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="286" y="321">intercambio_log</text>
+<text class="nombre" x="286" y="321">intercambio_salida_pedidos</text>
 <text class="col" x="286" y="344">id</text>
 <text class="marca" x="492" y="344" text-anchor="end">PK</text>
-<text class="resto" x="286" y="363">+ 8 columnas más</text>
+<text class="resto" x="286" y="363">+ 11 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="536" y="304" width="230" height="70" rx="5"/>
+<path class="titulo" d="M536,330 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="546" y="321">intercambio_salida_stock</text>
+<text class="col" x="546" y="344">id</text>
+<text class="marca" x="752" y="344" text-anchor="end">PK</text>
+<text class="resto" x="546" y="363">+ 15 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="16" y="400" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,426 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="417">intercambio_log</text>
+<text class="col" x="26" y="440">id</text>
+<text class="marca" x="232" y="440" text-anchor="end">PK</text>
+<text class="resto" x="26" y="459">+ 8 columnas más</text>
 </g>
 </svg>
         </div>
@@ -127,6 +143,8 @@
                     <tr><td><code>intercambio_transportes</code></td><td><code>transportes.id_transporte</code></td><td><code>id_transporte_wms</code></td></tr>
                     <tr><td><code>intercambio_transporte_rutas</code></td><td><code>transporte_rutas</code></td><td>—</td></tr>
                     <tr><td><code>intercambio_clientes</code></td><td><code>clientes.id_cliente</code></td><td><code>id_cliente_wms</code></td></tr>
+                    <tr><td><code>intercambio_proveedores</code></td><td><code>proveedores.id</code></td><td><code>id_proveedor_wms</code></td></tr>
+                    <tr><td><code>intercambio_material_proveedor</code></td><td><code>material_proveedor</code></td><td>—</td></tr>
                     <tr><td><code>intercambio_pedidos</code></td><td><code>pedidos_cabecera.id_pedido</code></td><td><code>id_pedido_wms</code></td></tr>
                     <tr><td><code>intercambio_recepciones</code></td><td><code>recepciones_cabecera.id_recepcion</code></td><td><code>id_recepcion_wms</code></td></tr>
                     <tr><td><code>intercambio_salida_recepciones</code></td><td><code>recepciones_cabecera.id_recepcion</code></td><td><code>id_recepcion_wms</code></td></tr>

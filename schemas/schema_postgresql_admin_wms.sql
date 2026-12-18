@@ -1005,6 +1005,50 @@ CREATE INDEX "idx_int_ped_tenant" ON "intercambio_pedidos" ("tenant_codigo");
 CREATE INDEX "idx_int_ped_estado" ON "intercambio_pedidos" ("estado");
 CREATE INDEX "idx_int_ped_nro" ON "intercambio_pedidos" ("nro_pedido");
 
+-- --- intercambio_proveedores ---;
+CREATE TABLE "intercambio_proveedores" (
+    "id" SERIAL,
+    "tenant_codigo" VARCHAR(20) NOT NULL,
+    "codigo" VARCHAR(50) NOT NULL,
+    "razonsocial" VARCHAR(200) NOT NULL,
+    "cuit" VARCHAR(50),
+    "direccion" VARCHAR(500),
+    "telefono" VARCHAR(50),
+    "email" VARCHAR(100),
+    "activo" BOOLEAN NOT NULL DEFAULT TRUE,
+    "accion" VARCHAR(20) NOT NULL DEFAULT 'alta',
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK ("estado" IN ('pendiente','procesado','error')),
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "error_mensaje" text,
+    "id_proveedor_wms" INTEGER,
+    "fecha_carga" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_procesado" datetime,
+    "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "idx_int_prov_tenant" ON "intercambio_proveedores" ("tenant_codigo");
+CREATE INDEX "idx_int_prov_estado" ON "intercambio_proveedores" ("estado");
+CREATE INDEX "idx_int_prov_codigo" ON "intercambio_proveedores" ("codigo");
+
+-- --- intercambio_material_proveedor ---;
+CREATE TABLE "intercambio_material_proveedor" (
+    "id" SERIAL,
+    "tenant_codigo" VARCHAR(20) NOT NULL,
+    "material_codigo" VARCHAR(100) NOT NULL,
+    "proveedor_codigo" VARCHAR(50) NOT NULL,
+    "codigo_referencia_prov" VARCHAR(100),
+    "es_habitual" BOOLEAN NOT NULL DEFAULT FALSE,
+    "accion" VARCHAR(20) NOT NULL DEFAULT 'alta',
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK ("estado" IN ('pendiente','procesado','error')),
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "error_mensaje" text,
+    "fecha_carga" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_procesado" datetime,
+    "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "idx_int_matprov_tenant" ON "intercambio_material_proveedor" ("tenant_codigo");
+CREATE INDEX "idx_int_matprov_estado" ON "intercambio_material_proveedor" ("estado");
+CREATE INDEX "idx_int_matprov_ref" ON "intercambio_material_proveedor" ("material_codigo", "proveedor_codigo");
+
 -- --- intercambio_recepciones ---;
 CREATE TABLE "intercambio_recepciones" (
     "id" SERIAL,
