@@ -83,6 +83,31 @@
                         </p>
                     </div>
                 </div>
+
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-puzzle-piece me-2"></i>Módulos habilitados</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">Los que se apagan dejan de estar disponibles para todos los usuarios de la empresa, sea cual sea su rol.</p>
+                        <form method="POST" action="{{ url_for('admin.tenants_modulos', encoded_id=tenant.id|encode_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            {% for m in modulos %}
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" role="switch" id="modulo_{{ m.clave }}"
+                                       name="modulo_{{ m.clave }}" value="1" {{ 'checked' if m.habilitado }}>
+                                <label class="form-check-label" for="modulo_{{ m.clave }}">
+                                    <strong>{{ m.nombre }}</strong>
+                                    <span class="d-block text-muted small">{{ m.descripcion }}</span>
+                                </label>
+                            </div>
+                            {% endfor %}
+                            <button type="submit" class="btn btn-primary btn-sm mt-2">
+                                <i class="fas fa-save"></i> Guardar módulos
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
             
             <div class="col-md-8">

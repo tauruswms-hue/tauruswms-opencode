@@ -11,6 +11,7 @@ from flask import (
     Flask,
     abort,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -63,6 +64,7 @@ from modules.errores import error_archivo, error_interno
 from modules.intercambio import intercambio_bp
 from modules.inventario import inventario_bp
 from modules.materiales import materiales_bp
+from modules.modulos_empresa import mensaje_deshabilitado, modulo_de_ruta, modulos_deshabilitados
 from modules.movil import movil_bp
 from modules.navegacion import (
     MAX_FAVORITOS,
@@ -275,7 +277,12 @@ def verificar_permiso_ruta(ruta, rol):
 
 
 def tiene_permiso_ruta(path_objetivo):
-    """Indica si el usuario actual tiene permiso sobre una ruta (para la UI)."""
+    """Indica si el usuario actual tiene permiso sobre una ruta (para la UI).
+
+    Un módulo opcional deshabilitado para la empresa no se ofrece a nadie (ni a SUPERADMIN).
+    """
+    if modulo_de_ruta(path_objetivo) in getattr(g, 'modulos_off', ()):
+        return False
     rol = session.get('rol')
     if not rol:
         return False
@@ -759,6 +766,8 @@ def _sesion_no_vigente():
             WHERE u.id = %s
         """, (session['user_id'],))
         usuario = cursor.fetchone()
+        # Módulos opcionales deshabilitados para la empresa: los usan el control de abajo y el menú
+        g.modulos_off = modulos_deshabilitados(cursor, session.get('tenant_id'))
         cursor.close()
     finally:
         conn.close()
@@ -808,6 +817,12 @@ def verificar_autenticacion_y_permisos():
         session.clear()
         flash(motivo, 'error')
         return redirect(url_for('login'))
+
+    # Módulo opcional deshabilitado para la empresa (panel admin, ficha de la empresa)
+    modulo = modulo_de_ruta(request.path)
+    if modulo in g.modulos_off:
+        flash(mensaje_deshabilitado(modulo), 'error')
+        return redirect(url_for('index'))
 
     # Verificar permisos por rol (aplica a todos los tenants, de forma global).
     # Se recalculan las rutas permitidas en cada request para que los cambios

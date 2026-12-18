@@ -31,6 +31,7 @@ from modules.intercambio import (
     procesar_intercambio,
     reintentar_todo,
 )
+from modules.modulos_empresa import MODULOS_OPCIONALES, guardar_modulos, modulos_deshabilitados
 from modules.passwords import validar_password
 from modules.permisos_cache import (
     VERSION_CLAVE,
@@ -335,12 +336,53 @@ def tenants_ver(encoded_id):
         cursor.execute("SELECT nombre FROM roles WHERE activo = 1 ORDER BY nombre")
         roles = cursor.fetchall()
 
+        apagados = modulos_deshabilitados(cursor, tenant_id)
+        modulos = [{'clave': k, 'nombre': m['nombre'], 'descripcion': m['descripcion'], 'habilitado': k not in apagados}
+                   for k, m in MODULOS_OPCIONALES.items()]
+
         cursor.close()
     finally:
         conn.close()
     
     log_audit('ACCESS', 'tenants', {'id': tenant_id})
-    return render_template('admin_tenant_detail.html', tenant=tenant, usuarios=usuarios, roles=roles)
+    return render_template('admin_tenant_detail.html', tenant=tenant, usuarios=usuarios, roles=roles,
+                           modulos=modulos)
+
+
+@admin_bp.route('/tenants/modulos/<encoded_id>', methods=['POST'])
+@superadmin_required
+def tenants_modulos(encoded_id):
+    """Habilita o deshabilita los módulos opcionales de la empresa (los no marcados quedan deshabilitados)."""
+    tenant_id = decode_id(encoded_id)
+    if tenant_id is None:
+        flash('ID inválido', 'danger')
+        return redirect(url_for('admin.tenants'))
+    habilitados = {k for k in MODULOS_OPCIONALES if request.form.get('modulo_' + k)}
+    conn = _get_admin_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM tenants WHERE id = %s", (tenant_id,))
+        if not cursor.fetchone():
+            flash('La empresa no existe.', 'danger')
+            return redirect(url_for('admin.tenants'))
+        guardar_modulos(cursor, tenant_id, habilitados)
+        conn.commit()
+        cursor.close()
+        apagados = sorted(set(MODULOS_OPCIONALES) - habilitados)
+        log_audit('UPDATE', 'tenants', {'id': tenant_id, 'modulos_deshabilitados': apagados})
+        if apagados:
+            nombres = ', '.join(MODULOS_OPCIONALES[k]['nombre'] for k in apagados)
+            flash(f'Módulos guardados. Deshabilitados para esta empresa: {nombres}.', 'success')
+        else:
+            flash('Módulos guardados: la empresa tiene todos los módulos habilitados.', 'success')
+    except Exception:
+        conn.rollback()
+        logging.exception('Error al guardar los módulos de la empresa')
+        flash('No se pudieron guardar los módulos. Intente nuevamente.', 'danger')
+        log_audit('ERROR', 'tenants', {'accion': 'modulos'})
+    finally:
+        conn.close()
+    return redirect(url_for('admin.tenants_ver', encoded_id=encoded_id))
 
 
 @admin_bp.route('/tenants/guardar', methods=['POST'])

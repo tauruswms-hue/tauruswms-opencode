@@ -24,7 +24,8 @@
                 aplicarla toma la fila con <code>SELECT ... FOR UPDATE</code> y la saltea si ya no está pendiente: si el
                 botón y la tarea programada corren a la vez, cada registro se aplica una sola vez.</li>
             <li>Un registro de una empresa inactiva queda en error («está inactiva: no se aplican sus
-                registros»), igual que uno con un <code>tenant_codigo</code> que no existe.</li>
+                registros»), igual que uno con un <code>tenant_codigo</code> que no existe o de una empresa que no
+                tiene habilitado el módulo Intercambio (panel admin, ficha del tenant).</li>
             <li>Si un registro falla, queda con <code>estado = 'error'</code> y el motivo en
                 <code>error_mensaje</code> (hasta 2000 caracteres). El resto continúa.</li>
             <li>La columna <code>id_&lt;entidad&gt;_wms</code> guarda el ID resultante en el WMS.</li>

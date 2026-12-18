@@ -15,7 +15,7 @@
         <h1>Diagrama de taurus_admin</h1>
         <p class="bajada">Tablas de la base administrativa y cómo se relacionan: usuarios, tenants, roles y auditoría.</p>
 
-        <p>7 tablas, 1 relación declarada como clave foránea y 3 relaciones lógicas. El script completo, con todas las columnas, está en
+        <p>8 tablas, 2 relaciones declaradas como clave foránea y 3 relaciones lógicas. El script completo, con todas las columnas, está en
         <a href="../../inicio/base-de-datos/taurus-admin.html">taurus_admin</a>.</p>
 
         <h2>Cómo leer los diagramas</h2>
@@ -34,69 +34,80 @@
 
         <h2>Diagrama</h2>
         <div class="diagrama ancho">
-<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 473" width="576" height="473" role="img" aria-label="Diagrama de tablas y relaciones de taurus_admin">
+<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 588" width="576" height="588" role="img" aria-label="Diagrama de tablas y relaciones de taurus_admin">
 <defs><marker id="flecha-admin-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-admin-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-admin-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker></defs>
-<path class="rel c0" d="M246,70 C288,70.5 288,89.5 330,89.5" marker-start="url(#flecha-admin-0)"><title>usuarios.tenant_id → tenants.id</title></path>
-<path class="rel c2 logica" d="M246,282 C288,281.5 288,70.5 330,70.5" marker-start="url(#flecha-admin-2)"><title>usuarios.rol → roles.nombre (sin clave foránea declarada)</title></path>
-<path class="rel c2 logica" d="M246,282 C288,281.5 288,300.5 330,300.5" marker-start="url(#flecha-admin-2)"><title>roles_rutas.rol → roles.nombre (sin clave foránea declarada)</title></path>
-<path class="rel c1 logica" d="M246,166 C288,166.5 288,204.5 330,204.5" marker-start="url(#flecha-admin-1)"><title>audit_logs.usuario_id → admin_usuarios.id (sin clave foránea declarada)</title></path>
+<path class="rel c0" d="M246,128 C288,128.0 288,204.5 330,204.5" marker-start="url(#flecha-admin-0)"><title>usuarios.tenant_id → tenants.id</title></path>
+<path class="rel c0" d="M246,128 C288,128.0 288,70.5 330,70.5" marker-start="url(#flecha-admin-0)"><title>tenant_modulos.tenant_id → tenants.id</title></path>
+<path class="rel c1 logica" d="M246,243 C288,243.0 288,185.5 330,185.5" marker-start="url(#flecha-admin-1)"><title>usuarios.rol → roles.nombre (sin clave foránea declarada)</title></path>
+<path class="rel c1 logica" d="M246,243 C288,243.0 288,300.5 330,300.5" marker-start="url(#flecha-admin-1)"><title>roles_rutas.rol → roles.nombre (sin clave foránea declarada)</title></path>
+<path class="rel c2 logica" d="M246,339 C288,339.0 288,415.5 330,415.5" marker-start="url(#flecha-admin-2)"><title>audit_logs.usuario_id → admin_usuarios.id (sin clave foránea declarada)</title></path>
 <g class="tabla">
-<rect class="caja" x="16" y="131" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,157 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="148">admin_usuarios</text>
-<rect class="franja c1" x="240" y="160" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="171">id</text>
-<text class="marca" x="232" y="171" text-anchor="end">PK</text>
-<text class="resto" x="26" y="190">+ 9 columnas más</text>
+<rect class="caja" x="16" y="304" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,330 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="320">admin_usuarios</text>
+<rect class="franja c2" x="240" y="332" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="344">id</text>
+<text class="marca" x="232" y="344" text-anchor="end">PK</text>
+<text class="resto" x="26" y="362">+ 9 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="227" width="230" height="89" rx="5"/>
-<path class="titulo" d="M16,253 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="244">roles</text>
-<rect class="franja c2" x="240" y="256" width="4" height="57" rx="2"/>
-<text class="col" x="26" y="267">id</text>
-<text class="marca" x="232" y="267" text-anchor="end">PK</text>
-<text class="col" x="26" y="286">nombre</text>
-<text class="resto" x="26" y="305">+ 4 columnas más</text>
+<rect class="caja" x="16" y="188" width="230" height="89" rx="5"/>
+<path class="titulo" d="M16,214 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="206">roles</text>
+<rect class="franja c1" x="240" y="218" width="4" height="57" rx="2"/>
+<text class="col" x="26" y="228">id</text>
+<text class="marca" x="232" y="228" text-anchor="end">PK</text>
+<text class="col" x="26" y="248">nombre</text>
+<text class="resto" x="26" y="266">+ 4 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="35" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,61 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="52">tenants</text>
-<rect class="franja c0" x="240" y="64" width="4" height="38" rx="2"/>
-<text class="col" x="26" y="75">id</text>
-<text class="marca" x="232" y="75" text-anchor="end">PK</text>
-<text class="resto" x="26" y="94">+ 21 columnas más</text>
+<rect class="caja" x="16" y="92" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,118 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="110">tenants</text>
+<rect class="franja c0" x="240" y="122" width="4" height="38" rx="2"/>
+<text class="col" x="26" y="132">id</text>
+<text class="marca" x="232" y="132" text-anchor="end">PK</text>
+<text class="resto" x="26" y="152">+ 21 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="16" width="230" height="108" rx="5"/>
+<rect class="caja" x="330" y="131" width="230" height="108" rx="5"/>
+<path class="titulo" d="M330,157 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="148">usuarios</text>
+<text class="col" x="340" y="171">id</text>
+<text class="marca" x="546" y="171" text-anchor="end">PK</text>
+<text class="col" x="340" y="190">rol</text>
+<text class="marca" x="546" y="190" text-anchor="end">REF</text>
+<text class="col" x="340" y="209">tenant_id</text>
+<text class="marca" x="546" y="209" text-anchor="end">FK</text>
+<text class="resto" x="340" y="228">+ 9 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="330" y="16" width="230" height="89" rx="5"/>
 <path class="titulo" d="M330,42 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="33">usuarios</text>
+<text class="nombre" x="340" y="33">tenant_modulos</text>
 <text class="col" x="340" y="56">id</text>
 <text class="marca" x="546" y="56" text-anchor="end">PK</text>
-<text class="col" x="340" y="75">rol</text>
-<text class="marca" x="546" y="75" text-anchor="end">REF</text>
-<text class="col" x="340" y="94">tenant_id</text>
-<text class="marca" x="546" y="94" text-anchor="end">FK</text>
-<text class="resto" x="340" y="113">+ 9 columnas más</text>
+<text class="col" x="340" y="75">tenant_id</text>
+<text class="marca" x="546" y="75" text-anchor="end">FK</text>
+<text class="resto" x="340" y="94">+ 3 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="16" y="387" width="230" height="70" rx="5"/>
-<path class="titulo" d="M16,413 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="26" y="404">configuracion</text>
-<text class="col" x="26" y="427">id</text>
-<text class="marca" x="232" y="427" text-anchor="end">PK</text>
-<text class="resto" x="26" y="446">+ 4 columnas más</text>
+<rect class="caja" x="16" y="502" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,528 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="519">configuracion</text>
+<text class="col" x="26" y="542">id</text>
+<text class="marca" x="232" y="542" text-anchor="end">PK</text>
+<text class="resto" x="26" y="561">+ 4 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="150" width="230" height="89" rx="5"/>
-<path class="titulo" d="M330,176 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="167">audit_logs</text>
-<text class="col" x="340" y="190">id</text>
-<text class="marca" x="546" y="190" text-anchor="end">PK</text>
-<text class="col" x="340" y="209">usuario_id</text>
-<text class="marca" x="546" y="209" text-anchor="end">REF</text>
-<text class="resto" x="340" y="228">+ 7 columnas más</text>
+<rect class="caja" x="330" y="361" width="230" height="89" rx="5"/>
+<path class="titulo" d="M330,387 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="378">audit_logs</text>
+<text class="col" x="340" y="401">id</text>
+<text class="marca" x="546" y="401" text-anchor="end">PK</text>
+<text class="col" x="340" y="420">usuario_id</text>
+<text class="marca" x="546" y="420" text-anchor="end">REF</text>
+<text class="resto" x="340" y="439">+ 7 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="330" y="265" width="230" height="70" rx="5"/>
@@ -119,6 +130,7 @@
                 <tbody>
                     <tr><td><code>audit_logs.usuario_id</code></td><td><code>admin_usuarios.id</code></td><td>Lógica (sin clave foránea)</td></tr>
                     <tr><td><code>roles_rutas.rol</code></td><td><code>roles.nombre</code></td><td>Lógica (sin clave foránea)</td></tr>
+                    <tr><td><code>tenant_modulos.tenant_id</code></td><td><code>tenants.id</code></td><td>Clave foránea</td></tr>
                     <tr><td><code>usuarios.rol</code></td><td><code>roles.nombre</code></td><td>Lógica (sin clave foránea)</td></tr>
                     <tr><td><code>usuarios.tenant_id</code></td><td><code>tenants.id</code></td><td>Clave foránea</td></tr>
                 </tbody>

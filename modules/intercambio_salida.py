@@ -59,11 +59,17 @@ def _json(filas):
 
 
 def _tenants(cursor_admin, tenant_id):
+    """Empresas a publicar: las que tienen habilitado Intercambio (las otras quedan sin publicar)."""
     if tenant_id is None:
         cursor_admin.execute("SELECT id, codigo FROM tenants")
     else:
         cursor_admin.execute("SELECT id, codigo FROM tenants WHERE id = %s", (tenant_id,))
-    return {f['id']: f['codigo'] for f in cursor_admin.fetchall()}
+    empresas = {f['id']: f['codigo'] for f in cursor_admin.fetchall()}
+    cursor_admin.execute("SELECT tenant_id FROM tenant_modulos WHERE modulo = 'intercambio' AND habilitado = %s",
+                         (False,))
+    for fila in cursor_admin.fetchall():
+        empresas.pop(fila['tenant_id'], None)
+    return empresas
 
 
 def _insertar(cursor_int, tabla, fila):
@@ -266,11 +272,10 @@ def publicar_salida(tenant_id=None, conn_int=None, conn_wms=None, conn_admin=Non
     try:
         cursor_int = conn_int.cursor()
         cursor_wms = conn_wms.cursor()
-        tenants = _tenants(conn_admin.cursor(), tenant_id)
-        if tenant_id is not None and not tenants:
-            return res
-        for publicar in (_publicar_recepciones, _publicar_pedidos, _publicar_stock):
-            publicar(cursor_wms, cursor_int, conn_int, conn_wms, tenants, tenant_id, res)
+        # Empresa por empresa: una sin Intercambio habilitado no se toca (ni ocupa el cupo de la corrida)
+        for id_empresa, codigo in _tenants(conn_admin.cursor(), tenant_id).items():
+            for publicar in (_publicar_recepciones, _publicar_pedidos, _publicar_stock):
+                publicar(cursor_wms, cursor_int, conn_int, conn_wms, {id_empresa: codigo}, id_empresa, res)
     finally:
         for conn, cerrar_conn in zip((conn_int, conn_wms, conn_admin), cerrar, strict=True):
             if cerrar_conn:

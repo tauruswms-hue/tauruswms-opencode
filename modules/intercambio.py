@@ -45,6 +45,7 @@ from modules.db_config import (
 from modules.errores import error_interno
 from modules.estados import tomar_estado
 from modules.intercambio_salida import publicar_salida, resumen_salida
+from modules.modulos_empresa import modulo_habilitado
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
 from modules.proveedores import _validar as validar_proveedor
 from modules.recepciones import crear_cabecera_recepcion, recepcion_con_referencia, referencia_externa
@@ -87,6 +88,8 @@ def _obtener_tenant_id(tenant_codigo, cursor_admin):
     row = cursor_admin.fetchone()
     if row and not row['activo']:
         raise ValueError(f"La empresa '{tenant_codigo}' está inactiva: no se aplican sus registros")
+    if row and not modulo_habilitado(cursor_admin, row['id'], 'intercambio'):
+        raise ValueError(f"La empresa '{tenant_codigo}' no tiene habilitado Intercambio: no se aplican sus registros")
     return row['id'] if row else None
 
 

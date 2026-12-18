@@ -84,6 +84,17 @@ CREATE TABLE "usuarios" (
 CREATE INDEX "idx_tenant" ON "usuarios" ("tenant_id");
 CREATE INDEX "idx_rol" ON "usuarios" ("rol");
 
+-- --- tenant_modulos ---;
+CREATE TABLE "tenant_modulos" (
+    "id" SERIAL,
+    "tenant_id" INTEGER NOT NULL,
+    "modulo" VARCHAR(30) NOT NULL,
+    "habilitado" BOOLEAN NOT NULL DEFAULT TRUE,
+    "updated_at" datetime DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "fk_tenant_modulos_tenant_id" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX "uk_tenant_modulo" ON "tenant_modulos" ("tenant_id", "modulo");
+
 -- --- configuracion ---;
 CREATE TABLE "configuracion" (
     "id" SERIAL,

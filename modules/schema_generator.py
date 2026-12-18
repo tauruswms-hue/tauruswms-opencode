@@ -129,6 +129,24 @@ ADMIN_TABLES = [
         ],
     },
     {
+        # Módulos opcionales por empresa (MODULOS_OPCIONALES en modules/modulos_empresa.py).
+        # Sin fila = habilitado.
+        "name": "tenant_modulos",
+        "columns": [
+            {"name": "id",         "type": "int",         "pk": True, "autoincrement": True},
+            {"name": "tenant_id",  "type": "int",         "not_null": True},
+            {"name": "modulo",     "type": "varchar(30)", "not_null": True},
+            {"name": "habilitado", "type": "boolean",     "not_null": True, "default": True},
+            {"name": "updated_at", "type": "datetime",    "default": "CURRENT_TIMESTAMP_ON_UPDATE"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_id", "modulo"], "name": "uk_tenant_modulo", "unique": True},
+        ],
+        "foreign_keys": [
+            {"columns": ["tenant_id"], "ref_table": "tenants", "ref_columns": ["id"], "on_delete": "CASCADE"},
+        ],
+    },
+    {
         "name": "configuracion",
         "columns": [
             {"name": "id",          "type": "int",          "pk": True, "autoincrement": True},

@@ -40,6 +40,9 @@
                 hecho en el panel se aplica en el próximo request, sin esperar a que venza la sesión.</li>
             <li>Recalcula las rutas permitidas del rol y las deja en <code>session['rutas_permitidas']</code>, por
                 lo que un cambio hecho en el panel se aplica sin volver a iniciar sesión.</li>
+            <li>Si la ruta pertenece a un módulo opcional que la empresa tiene apagado (Intercambio, App móvil,
+                Reportes; ver <a href="../administracion/panel-admin.html">panel admin</a>), se bloquea para todos,
+                también para SUPERADMIN, y no aparece en el menú.</li>
             <li>Si la ruta pedida está en el catálogo y el rol no la tiene, se bloquea.</li>
         </ol>
         <p>La consulta a <code>taurus_admin</code> se cachea por par (rol, versión) en

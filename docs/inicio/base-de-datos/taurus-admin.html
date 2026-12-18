@@ -26,8 +26,8 @@
         <h2>Ejecutar</h2>
         <p>Ejecutar el script <code>docs/migrations/create_admin_mysql.sql</code> en el servidor MySQL.</p>
 
-        <h2>Tablas (7)</h2>
-        <p><code>admin_usuarios</code>, <code>roles</code>, <code>tenants</code>, <code>usuarios</code>, <code>configuracion</code>, <code>audit_logs</code>, <code>roles_rutas</code></p>
+        <h2>Tablas (8)</h2>
+        <p><code>admin_usuarios</code>, <code>roles</code>, <code>tenants</code>, <code>usuarios</code>, <code>tenant_modulos</code>, <code>configuracion</code>, <code>audit_logs</code>, <code>roles_rutas</code></p>
 
         <h2>Datos iniciales</h2>
         <p>El script no crea usuarios ni tenants. Solo carga lo que la aplicación necesita para funcionar:</p>
@@ -45,7 +45,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_admin_mysql.sql"><code>docs/migrations/create_admin_mysql.sql</code></a>
-        (303 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (314 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -133,6 +133,17 @@ CREATE TABLE `usuarios` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_tenant` ON `usuarios` (`tenant_id`);
 CREATE INDEX `idx_rol` ON `usuarios` (`rol`);
+
+-- --- tenant_modulos ---;
+CREATE TABLE `tenant_modulos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_id` int NOT NULL,
+    `modulo` varchar(30) NOT NULL,
+    `habilitado` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_tenant_modulo` (`tenant_id`, `modulo`),
+    CONSTRAINT `fk_tenant_modulos_tenant_id` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --- configuracion ---;
 CREATE TABLE `configuracion` (

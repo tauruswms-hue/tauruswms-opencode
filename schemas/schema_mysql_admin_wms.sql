@@ -84,6 +84,17 @@ CREATE TABLE `usuarios` (
 CREATE INDEX `idx_tenant` ON `usuarios` (`tenant_id`);
 CREATE INDEX `idx_rol` ON `usuarios` (`rol`);
 
+-- --- tenant_modulos ---;
+CREATE TABLE `tenant_modulos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_id` int NOT NULL,
+    `modulo` varchar(30) NOT NULL,
+    `habilitado` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_tenant_modulo` (`tenant_id`, `modulo`),
+    CONSTRAINT `fk_tenant_modulos_tenant_id` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- --- configuracion ---;
 CREATE TABLE `configuracion` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

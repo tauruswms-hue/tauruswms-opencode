@@ -44,6 +44,7 @@ from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado
+from modules.modulos_empresa import mensaje_deshabilitado, modulo_habilitado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     _cantidad,
@@ -150,6 +151,7 @@ def _requiere_token(f):
                 (_hash_token(token),)
             )
             tenant = cursor.fetchone()
+            api_habilitada = tenant is not None and modulo_habilitado(cursor, tenant['id'], 'api')
             cursor.close()
             conn.close()
         except Exception as e:
@@ -158,6 +160,8 @@ def _requiere_token(f):
             return _error('Token inválido', 401)
         if not tenant['activo']:
             return _error('El tenant está desactivado', 403)
+        if not api_habilitada:
+            return _error(mensaje_deshabilitado('api'), 403)
         g.tenant_id = tenant['id']
         g.tenant_codigo = tenant['codigo']
         g.tenant_nombre = tenant['nombre']

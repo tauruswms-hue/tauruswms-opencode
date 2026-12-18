@@ -83,6 +83,17 @@ CREATE TABLE IF NOT EXISTS "usuarios" (
 CREATE INDEX IF NOT EXISTS "idx_tenant" ON "usuarios" ("tenant_id");
 CREATE INDEX IF NOT EXISTS "idx_rol" ON "usuarios" ("rol");
 
+-- --- tenant_modulos ---;
+CREATE TABLE IF NOT EXISTS "tenant_modulos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_id" INTEGER NOT NULL,
+    "modulo" TEXT NOT NULL,
+    "habilitado" INTEGER NOT NULL DEFAULT 1,
+    "updated_at" TEXT DEFAULT (datetime('now')),
+    UNIQUE ("tenant_id", "modulo"),
+    FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
 -- --- configuracion ---;
 CREATE TABLE IF NOT EXISTS "configuracion" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,

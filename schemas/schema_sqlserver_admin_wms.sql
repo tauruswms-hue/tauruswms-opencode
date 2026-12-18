@@ -86,6 +86,17 @@ CREATE TABLE [usuarios] (
 CREATE INDEX [idx_tenant] ON [usuarios] ([tenant_id]);
 CREATE INDEX [idx_rol] ON [usuarios] ([rol]);
 
+-- --- tenant_modulos ---;
+CREATE TABLE [tenant_modulos] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_id] INT NOT NULL,
+    [modulo] NVARCHAR(30) NOT NULL,
+    [habilitado] BIT NOT NULL DEFAULT 1,
+    [updated_at] DATETIME2 DEFAULT GETDATE(),
+    CONSTRAINT [fk_tenant_modulos_tenant_id] FOREIGN KEY ([tenant_id]) REFERENCES [tenants] ([id]) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX [uk_tenant_modulo] ON [tenant_modulos] ([tenant_id], [modulo]);
+
 -- --- configuracion ---;
 CREATE TABLE [configuracion] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

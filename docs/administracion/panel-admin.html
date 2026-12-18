@@ -63,8 +63,30 @@
             <li><strong>CUIT</strong>: es opcional y tiene el formato <code>99-99999999-9</code>. El formulario
                 agrega los guiones al escribir y no deja guardar otro formato; el servidor lo valida también en la
                 pantalla de parámetros. Se controla el formato, no el dígito verificador.</li>
-            <li><strong>Desactivar</strong> es una baja lógica: el tenant queda inactivo y se puede volver a activar.</li>
+            <li><strong>Desactivar</strong> es una baja lógica: el tenant queda inactivo y se puede volver a activar.
+                Los usuarios que estaban adentro quedan afuera en su próximo clic.</li>
         </ul>
+
+        <h3>Módulos habilitados</h3>
+        <p>En el detalle de cada tenant, la tarjeta <strong>Módulos habilitados</strong> enciende o apaga los módulos
+        opcionales de esa empresa. Los permisos por rol valen igual para todas las empresas; esto se suma encima: un
+        módulo apagado no está disponible para ningún usuario de la empresa, sea cual sea su rol (incluido
+        SUPERADMIN).</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Módulo</th><th>Apagado</th></tr></thead>
+                <tbody>
+                    <tr><td>Intercambio</td><td>La pantalla <code>/intercambio</code> se bloquea y sale del menú; los
+                        registros de la empresa quedan en error y no se le publica salida.</td></tr>
+                    <tr><td>API</td><td><code>/api/v1</code> responde 403 a los tokens de la empresa.</td></tr>
+                    <tr><td>App móvil</td><td><code>/movil</code> se bloquea y sale del menú.</td></tr>
+                    <tr><td>Reportes</td><td><code>/reportes</code> y sus exportaciones se bloquean y salen del menú.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Una empresa sin configurar tiene todo habilitado. Se guarda en <code>taurus_admin.tenant_modulos</code>; el
+        catálogo está en <code>MODULOS_OPCIONALES</code> (<code>modules/modulos_empresa.py</code>). El cambio aplica en
+        el próximo clic de los usuarios, sin volver a entrar.</p>
 
         <h2>Usuarios del WMS</h2>
         <p>Se administran desde el detalle de cada tenant. La sección <strong>Usuarios</strong>
