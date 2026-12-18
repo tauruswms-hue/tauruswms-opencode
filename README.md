@@ -139,7 +139,7 @@ Limitado a **60 requests/minuto** por dirección IP (Flask-Limiter).
 | Endpoint | Descripción |
 |----------|-------------|
 | `POST /api/v1/recepciones` | Alta de recepción con sus items |
-| `POST /api/v1/recepciones/<numero>/agregar-item` | Agrega/actualiza un item en recepción Abierta |
+| `POST /api/v1/recepciones/<numero>/items` | Agrega/actualiza items en lote en recepción Abierta (`PUT` reemplaza todo) |
 | `POST /api/v1/recepciones/<numero>/cerrar` | Cierra la recepción: mueve stock y genera una OMC Pendiente |
 | `POST /api/v1/omcs/<numero>/confirmar` | Confirma una OMC de recepción (StockEntrando → Disponible) |
 

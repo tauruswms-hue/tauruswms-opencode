@@ -84,8 +84,6 @@
                     <tr><td><code>PUT /api/v1/recepciones/&lt;numero&gt;/items</code></td><td>Reemplaza todos los renglones por los ítems enviados.</td></tr>
                     <tr><td><code>DELETE /api/v1/recepciones/&lt;numero&gt;/items/&lt;contenedor&gt;/&lt;material&gt;</code></td><td>Borra el renglón de
                         un material en un contenedor.</td></tr>
-                    <tr><td><code>POST /api/v1/recepciones/&lt;numero&gt;/agregar-item</code></td><td>Agrega o actualiza un ítem (forma anterior; para
-                        integraciones nuevas usar <code>/items</code>).</td></tr>
                     <tr><td><code>POST /api/v1/recepciones/&lt;numero&gt;/cerrar</code></td><td>Cierra la recepción: mueve el stock y genera una OMC Pendiente
                         por destino. Destino común en <code>ubicacion_destino_codigo</code> (o el de la cabecera) y, por
                         contenedor, <code>destinos: {"&lt;contenedor&gt;": "&lt;código ubicación&gt;"}</code>. Devuelve
@@ -208,20 +206,12 @@
         <p>En el alta de recepción los errores tienen el mismo formato (más <code>error</code>, con el mensaje, por
         compatibilidad).</p>
 
-        <h3>Agregar o actualizar un ítem (forma anterior)</h3>
-        <div class="aviso atencion">
-            <p><strong>Se va a retirar.</strong> Las integraciones nuevas usan <code>/items</code>. Cada respuesta
-            de este endpoint lo avisa con los encabezados <code>Deprecation: true</code> y
-            <code>Link: &lt;/api/v1/recepciones/&lt;numero&gt;/items&gt;; rel="successor-version"</code> y con el campo
-            <code>aviso</code> del JSON. El log del WMS registra cada uso con el tenant, así se sabe qué
-            integraciones falta migrar antes de retirarlo.</p>
+        <div class="aviso">
+            <p><strong>Retirado:</strong> <code>POST /api/v1/recepciones/&lt;numero&gt;/agregar-item</code> (un ítem por
+            llamada) ya no existe y responde 404. Se reemplaza por <code>POST .../items</code> con una lista de un
+            elemento: mismos campos, y el renglón se identifica por contenedor + material en lugar de
+            <code>id_detalle</code>.</p>
         </div>
-        <p><code>POST /api/v1/recepciones/&lt;numero&gt;/agregar-item</code> recibe un ítem con los mismos campos.
-        Con <code>id_detalle</code> actualiza ese renglón (conserva su material y, si no se indica otro, su
-        contenedor). Responde el <code>id_detalle</code>, el contenedor y las cantidades grabadas. Errores: 400 si
-        los datos del ítem son inválidos (cantidad, fecha, tipo de stock); 404 si la recepción o el material no
-        existen; 409 si la recepción no está Abierta o el ítem no cumple las reglas del material o del
-        contenedor.</p>
 
         <h2>Respuestas</h2>
         <p>Los números van como números (las cantidades pueden traer decimales) y las fechas en ISO 8601
@@ -308,9 +298,6 @@
                     <tr><td><code>DELETE .../items/&lt;contenedor&gt;/&lt;material&gt;</code></td><td>
                         <code>{ "ok": true, "numero": "...", "renglones": [ ... ] }</code> con los renglones que
                         quedan.</td></tr>
-                    <tr><td><code>POST .../agregar-item</code></td><td><code>{ "ok": true, "id_detalle": 3051,
-                        "numero": "...", "contenedor": "PAL-001", "cantidad_esperada": 100.0,
-                        "cantidad_recibida": 98.0 }</code></td></tr>
                     <tr><td><code>POST .../cerrar</code></td><td><code>{ "ok": true, "numero": "REC-2026-00812",
                         "omcs": [ { "numero": "OMC-2026-00340", "id_omc": 340 } ], "numero_omc": "OMC-2026-00340",
                         "id_omc": 340, "items": 3 }</code>. <code>items</code> es la cantidad de renglones con

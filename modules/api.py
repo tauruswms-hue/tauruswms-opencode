@@ -15,7 +15,6 @@ Endpoints:
   POST   /api/v1/recepciones/<numero>/items    agrega/actualiza ítems en lote (todo o nada, ?validar=1)
   PUT    /api/v1/recepciones/<numero>/items    reemplaza todo el detalle
   DELETE /api/v1/recepciones/<numero>/items/<contenedor>/<material>
-  POST /api/v1/recepciones/<numero>/agregar-item   un ítem (forma anterior a /items; responde Deprecation: true)
   POST /api/v1/recepciones/<numero>/cerrar   cierra recepción (genera stock + una OMC por destino)
 
 Recepciones: `referencia_externa` (remito, OC...) es opcional y no se repite por
@@ -38,7 +37,7 @@ import logging
 from decimal import Decimal
 from functools import wraps
 
-from flask import Blueprint, g, jsonify, make_response, request
+from flask import Blueprint, g, jsonify, request
 
 from modules.batch_utils import DatoInvalido
 from modules.db_config import _get_admin_connection, get_db_connection
@@ -104,32 +103,6 @@ def _bool_param(nombre, default=True):
     if valor is None:
         return default
     return valor.strip().lower() in ('1', 'true', 'si', 'yes')
-
-
-def _forma_anterior(sucesor):
-    """Marca un endpoint que se va a retirar: avisa en cada respuesta y deja rastro en el log.
-
-    Encabezados `Deprecation: true` y `Link: <sucesor>; rel="successor-version"`,
-    más `aviso` en el JSON. El log (INFO, con el tenant) dice qué integraciones
-    lo siguen usando, para saber cuándo se puede retirar.
-    """
-    def decorador(f):
-        @wraps(f)
-        def wrapper(*args, **kwargs):
-            respuesta = make_response(f(*args, **kwargs))
-            url = sucesor.format(**kwargs)
-            respuesta.headers['Deprecation'] = 'true'
-            respuesta.headers['Link'] = f'<{url}>; rel="successor-version"'
-            if respuesta.is_json and isinstance(respuesta.get_json(silent=True), dict):
-                datos = respuesta.get_json()
-                datos['aviso'] = (f'Este endpoint es la forma anterior y se va a retirar: usar POST {url} '
-                                  '(mismos campos, en lote).')
-                respuesta.set_data(json.dumps(datos, ensure_ascii=False))
-            logger.info('API forma anterior %s usada por el tenant %s (%s)', request.path,
-                        getattr(g, 'tenant_codigo', '?'), respuesta.status_code)
-            return respuesta
-        return wrapper
-    return decorador
 
 
 def _requiere_token(f):
@@ -808,88 +781,6 @@ def recepciones_crear():
         return jsonify({'ok': True, 'existente': False, 'id_recepcion': id_recepcion, 'numero': numero,
                         'contenedor': contenedor, 'referencia_externa': referencia,
                         'items_insertados': insertados, 'errores': errores})
-    finally:
-        conn.close()
-
-
-@api_bp.route('/recepciones/<numero>/agregar-item', methods=['POST'])
-@_forma_anterior('/api/v1/recepciones/{numero}/items')
-@_requiere_token
-def recepciones_agregar_item(numero):
-    d = request.get_json(silent=True) or {}
-    material_cod = str(d.get('material_codigo', '') or '').strip()
-    id_detalle = d.get('id_detalle')
-
-    if not material_cod and not id_detalle:
-        return _error('material_codigo es obligatorio (o id_detalle para actualizar)')
-    try:
-        renglon = _renglon_api(d)
-    except DatoInvalido as e:
-        return _error(str(e))
-    observaciones = str(d.get('observaciones', '') or '').strip() or None
-
-    tenant_id = g.tenant_id
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT id_recepcion, estado, id_proveedor, id_contenedor FROM recepciones_cabecera "
-                "WHERE numero = %s AND (%s IS NULL OR tenant_id = %s)",
-                (numero, tenant_id, tenant_id)
-            )
-            rec = cursor.fetchone()
-            if not rec:
-                return _error(f'Recepción "{numero}" no encontrada', 404)
-            if rec['estado'].upper() != 'ABIERTA':
-                return _error('La recepción no está en estado Abierta', 409)
-
-            # Sin `contenedor` el ítem va al principal de la recepción (o conserva el suyo al actualizar)
-            actual = None
-            if id_detalle:
-                cursor.execute(
-                    "SELECT id_material, id_contenedor FROM recepciones_detalle "
-                    "WHERE id_detalle = %s AND id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
-                    (id_detalle, rec['id_recepcion'], tenant_id, tenant_id))
-                actual = cursor.fetchone()
-                if not actual:
-                    return _error('Ítem no encontrado en la recepción', 404)
-                id_material = actual['id_material']
-            else:
-                id_material = _material_de_recepcion(cursor, material_cod, rec['id_proveedor'], tenant_id)
-                if not id_material:
-                    return _error(f'Material "{material_cod}" no encontrado', 404)
-            contenedor = contenedor_item(d.get('contenedor'), actual if actual and actual['id_contenedor'] else rec)
-            try:
-                _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
-                validar_contenedor_item(cursor, contenedor, rec['id_recepcion'], tenant_id)
-                material_unico_en_contenedor(cursor, rec['id_recepcion'], id_material, contenedor, id_detalle or 0)
-            except DatoInvalido as e:
-                return _error(str(e), 409)
-
-            if id_detalle:
-                cursor.execute("""
-                    UPDATE recepciones_detalle
-                    SET cantidad_esperada = %s, cantidad_recibida = %s, lote = %s,
-                        fecha_vencimiento = %s, tipo_stock = %s, id_contenedor = %s,
-                        observaciones = COALESCE(%s, observaciones)
-                    WHERE id_detalle = %s AND id_recepcion = %s
-                      AND (%s IS NULL OR tenant_id = %s)
-                """, (renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['lote'],
-                      renglon['fecha_vencimiento'], renglon['tipo_stock'], contenedor, observaciones,
-                      id_detalle, rec['id_recepcion'], tenant_id, tenant_id))
-            else:
-                id_detalle = execute_insert(cursor, """
-                    INSERT INTO recepciones_detalle
-                        (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
-                         cantidad_esperada, cantidad_recibida, tipo_stock, observaciones, tenant_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (rec['id_recepcion'], id_material, contenedor, renglon['lote'], renglon['fecha_vencimiento'],
-                      renglon['cantidad_esperada'], renglon['cantidad_recibida'], renglon['tipo_stock'],
-                      observaciones, tenant_id))
-            conn.commit()
-        return jsonify({'ok': True, 'id_detalle': id_detalle, 'numero': numero, 'contenedor': contenedor,
-                        'cantidad_esperada': renglon['cantidad_esperada'],
-                        'cantidad_recibida': renglon['cantidad_recibida']})
     finally:
         conn.close()
 

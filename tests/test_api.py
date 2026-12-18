@@ -204,25 +204,20 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         assert rec['proveedor_codigo'] == 'TEST-API-PROV-' + suf
         assert len({i['contenedor'] for i in rec['items']}) == 2
 
-        # El mismo material otra vez en el contenedor principal se rechaza
-        resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
-            'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-3', 'cantidad': 10,
-        })
-        assert resp.status_code == 409
-
         # Agregar otro ítem en un tercer contenedor
-        resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
+        resp = client.post(f'/api/v1/recepciones/{numero}/items', headers=headers, json=[{
             'material_codigo': 'TEST-API-MAT-' + suf,
             'lote': 'LOTE-API-3',
             'cantidad': 10,
             'contenedor': 'TB' + suf[:8],
-        })
-        assert resp.status_code == 200
-        assert resp.get_json()['ok'] is True
-        # forma anterior: avisa a la integración cuál es el reemplazo
-        assert resp.headers['Deprecation'] == 'true'
-        assert resp.headers['Link'] == f'</api/v1/recepciones/{numero}/items>; rel="successor-version"'
-        assert f'POST /api/v1/recepciones/{numero}/items' in resp.get_json()['aviso']
+        }])
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert resp.get_json()['ok'] is True and resp.get_json()['items'][0]['accion'] == 'creado'
+
+        # La forma anterior (un ítem por llamada) ya no existe
+        resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
+            'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-4', 'cantidad': 1})
+        assert resp.status_code == 404 and resp.get_json()['ok'] is False
 
         # Cerrar -> genera stock (Saliendo/Entrando) + OMC
         resp = client.post(f'/api/v1/recepciones/{numero}/cerrar', headers=headers, json={})
@@ -343,25 +338,27 @@ def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api
         rec = client.get(f'/api/v1/recepciones/{numero}', headers=headers).get_json()['recepcion']
         assert [(i['cantidad_esperada'], i['cantidad_recibida']) for i in rec['items']] == [(100, 98)]
 
-        url = f'/api/v1/recepciones/{numero}/agregar-item'
+        url = f'/api/v1/recepciones/{numero}/items'
         # Solo lo anunciado (todavía no llegó): recibida queda en 0
-        resp = client.post(url, headers=headers, json={
+        resp = client.post(url, headers=headers, json=[{
             'material_codigo': datos_api['barcode'], 'lote': 'L3', 'cantidad_esperada': 30,
-            'contenedor': 'TD' + suf[:8]})
+            'contenedor': 'TD' + suf[:8]}])
         assert resp.status_code == 200, resp.get_data(as_text=True)
-        assert (resp.get_json()['cantidad_esperada'], resp.get_json()['cantidad_recibida']) == (30, 0)
+        rec = client.get(f'/api/v1/recepciones/{numero}', headers=headers).get_json()['recepcion']
+        assert [(i['cantidad_esperada'], i['cantidad_recibida']) for i in rec['items']
+                if i['contenedor'] == ('TD' + suf[:8]).upper()] == [(30, 0)]
 
-        # Datos inválidos: 400 sin tocar la base
+        # Datos inválidos: 422 sin tocar la base
         for cuerpo in ({'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 0},
                        {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 'diez'},
                        {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 1,
                         'fecha_vencimiento': '31/12/2027'}):
-            assert client.post(url, headers=headers, json=cuerpo).status_code == 400, cuerpo
-        # Reglas del material: 409
-        resp = client.post(url, headers=headers, json={'material_codigo': 'TEST-API-OTRO-' + suf,
-                                                       'cantidad': 1, 'contenedor': 'TE' + suf[:8]})
-        assert resp.status_code == 409
-        assert 'no está asignado al proveedor' in resp.get_json()['error']
+            assert client.post(url, headers=headers, json=[cuerpo]).status_code == 422, cuerpo
+        # Reglas del material
+        resp = client.post(url, headers=headers, json=[{'material_codigo': 'TEST-API-OTRO-' + suf,
+                                                        'cantidad': 1, 'contenedor': 'TE' + suf[:8]}])
+        assert resp.status_code == 422
+        assert 'no está asignado al proveedor' in resp.get_json()['errores'][0]['mensaje']
     finally:
         if id_recepcion:
             cur.execute("DELETE FROM recepciones_detalle WHERE id_recepcion = %s", (id_recepcion,))
