@@ -38,3 +38,9 @@
 .btn-icon { background: none; border: none; cursor: pointer; padding: 5px; }
 .btn-icon.edit { color: #3498db; }
 .btn-icon.delete { color: #e74c3c; }
+
+/* Ubicaciones: capacidad, peso y volumen alineados en un renglón */
+.capacidad-limites .form-group { min-width: 150px; }
+.capacidad-limites .form-group > label:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.capacidad-limites .capacidad-ayuda { margin-top: 6px; min-height: 20px; font-size: 0.8rem; color: #6b7280; display: flex; align-items: center; }
+.capacidad-limites label.capacidad-ayuda { color: #333; }
