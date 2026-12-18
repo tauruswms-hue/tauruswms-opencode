@@ -108,6 +108,29 @@
                         </form>
                     </div>
                 </div>
+
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Intercambio programado</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">Cada cuánto aplica la tarea programada los datos del sistema de gestión y publica la salida. El botón de la pantalla de Intercambio procesa en cualquier momento.</p>
+                        <form method="POST" action="{{ url_for('admin.tenants_intercambio', encoded_id=tenant.id|encode_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="form-label" for="frecuencia">Frecuencia</label>
+                            <select class="form-select form-select-sm" id="frecuencia" name="frecuencia">
+                                {% for minutos, nombre in frecuencias %}
+                                <option value="{{ '' if minutos is none else minutos }}" {{ 'selected' if minutos == tenant.intercambio_frecuencia_min }}>{{ nombre }}</option>
+                                {% endfor %}
+                            </select>
+                            <p class="small text-muted mt-2 mb-0">Última corrida programada:
+                                {{ tenant.intercambio_ultima_corrida.strftime('%d/%m/%Y %H:%M') if tenant.intercambio_ultima_corrida else 'todavía no corrió' }}</p>
+                            <button type="submit" class="btn btn-primary btn-sm mt-2">
+                                <i class="fas fa-save"></i> Guardar frecuencia
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
             
             <div class="col-md-8">

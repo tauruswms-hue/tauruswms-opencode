@@ -7,9 +7,15 @@ asignaciones material<->proveedor, recepciones y pedidos) y los aplica sobre las
 salida hacia el sistema de gestion (intercambio_salida_*: recepciones cerradas,
 pedidos preparados / despachados / anulados y ajustes de stock). Para programar:
 
-    # Windows Task Scheduler / cron
-    python procesar_intercambio.py
+    # Windows Task Scheduler / cron (por ejemplo, cada 15 minutos)
+    python procesar_intercambio.py                # las empresas a las que les toca
+    python procesar_intercambio.py --todas        # todas, sin mirar la frecuencia
     python procesar_intercambio.py --tenant 1     # solo un tenant
+
+Cada empresa tiene su frecuencia en el panel admin (tenants.intercambio_frecuencia_min):
+en cada corrida (por defecto), cada N minutos o solo manual. Una empresa a la que no le
+toca queda con sus registros pendientes y sin publicar salida hasta su turno; la tarea
+tiene que correr al menos tan seguido como la frecuencia más corta.
 
 Salida: resumen por consola y log de ejecucion en intercambio_log (una fila por
 empresa). Codigo de salida: 0 todo aplicado, 2 hubo registros con error, 1 no se
@@ -19,17 +25,22 @@ pudo procesar (error general o --tenant inexistente).
 import argparse
 import sys
 
-from modules.intercambio import procesar_intercambio
+from modules.intercambio import procesar_intercambio, procesar_programado
 
 
 def main():
     parser = argparse.ArgumentParser(description="Procesa la base de intercambio hacia el WMS")
     parser.add_argument("--tenant", type=int, default=None,
-                        help="ID de tenant (opcional). Si se omite, procesa todos.")
+                        help="ID de tenant (opcional). Si se omite, procesa las empresas a las que les toca.")
+    parser.add_argument("--todas", action="store_true",
+                        help="Procesa todas las empresas sin mirar su frecuencia.")
     args = parser.parse_args()
 
     try:
-        resultado = procesar_intercambio(tenant_id=args.tenant, usuario='scheduler')
+        if args.tenant is not None or args.todas:
+            resultado = procesar_intercambio(tenant_id=args.tenant, usuario='scheduler')
+        else:
+            resultado = procesar_programado(usuario='scheduler')
     except Exception as e:
         print(f"[ERROR] No se pudo procesar el intercambio: {e}", file=sys.stderr)
         sys.exit(1)
@@ -37,6 +48,10 @@ def main():
     print("=" * 50)
     print("RESULTADO DEL PROCESO DE INTERCAMBIO")
     print("=" * 50)
+    if 'empresas' in resultado:
+        print(f"  Empresas:   {', '.join(resultado['empresas']) or '-'}")
+        if resultado['omitidas']:
+            print(f"  Salteadas (no les toca): {', '.join(resultado['omitidas'])}")
     print(f"  Procesados: {resultado['procesados']}")
     print(f"  Errores:    {resultado['errores']}")
     if resultado.get('aviso'):

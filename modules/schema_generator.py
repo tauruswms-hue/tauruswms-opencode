@@ -99,6 +99,8 @@ ADMIN_TABLES = [
             {"name": "api_key",           "type": "text"},
             {"name": "api_token",         "type": "varchar(255)"},
             {"name": "sesion_version",    "type": "int", "not_null": True, "default": 0},
+            {"name": "intercambio_frecuencia_min", "type": "int"},
+            {"name": "intercambio_ultima_corrida", "type": "datetime"},
         ],
         "indexes": [
             {"columns": ["codigo"],  "name": "idx_codigo"},

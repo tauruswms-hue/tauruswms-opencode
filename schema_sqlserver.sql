@@ -63,7 +63,9 @@ CREATE TABLE [tenants] (
     [modelo_api_ia] NVARCHAR(MAX),
     [api_key] NVARCHAR(MAX),
     [api_token] NVARCHAR(255),
-    [sesion_version] INT NOT NULL DEFAULT 0
+    [sesion_version] INT NOT NULL DEFAULT 0,
+    [intercambio_frecuencia_min] INT,
+    [intercambio_ultima_corrida] DATETIME2
 );
 CREATE INDEX [idx_codigo] ON [tenants] ([codigo]);
 CREATE INDEX [idx_activo] ON [tenants] ([activo]);

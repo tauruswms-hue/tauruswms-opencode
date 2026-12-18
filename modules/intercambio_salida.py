@@ -58,8 +58,11 @@ def _json(filas):
     return json.dumps([{k: _valor_json(v) for k, v in f.items()} for f in filas], ensure_ascii=False)
 
 
-def _tenants(cursor_admin, tenant_id):
-    """Empresas a publicar: las que tienen habilitado Intercambio (las otras quedan sin publicar)."""
+def _tenants(cursor_admin, tenant_id, omitir=None):
+    """Empresas a publicar: las que tienen habilitado Intercambio (las otras quedan sin publicar).
+
+    `omitir` ({tenant_id: codigo}): empresas a las que la corrida programada todavía no les toca.
+    """
     if tenant_id is None:
         cursor_admin.execute("SELECT id, codigo FROM tenants")
     else:
@@ -69,6 +72,8 @@ def _tenants(cursor_admin, tenant_id):
                          (False,))
     for fila in cursor_admin.fetchall():
         empresas.pop(fila['tenant_id'], None)
+    for id_empresa in omitir or ():
+        empresas.pop(id_empresa, None)
     return empresas
 
 
@@ -256,7 +261,7 @@ def _publicar_stock(cursor_wms, cursor_int, conn_int, conn_wms, tenants, tenant_
     conn_wms.commit()
 
 
-def publicar_salida(tenant_id=None, conn_int=None, conn_wms=None, conn_admin=None):
+def publicar_salida(tenant_id=None, conn_int=None, conn_wms=None, conn_admin=None, omitir=None):
     """Copia a las tablas de salida lo nuevo del WMS. Con tenant_id, solo esa empresa.
 
     Devuelve un _Resultado (publicados, errores y el detalle por módulo y empresa).
@@ -273,7 +278,7 @@ def publicar_salida(tenant_id=None, conn_int=None, conn_wms=None, conn_admin=Non
         cursor_int = conn_int.cursor()
         cursor_wms = conn_wms.cursor()
         # Empresa por empresa: una sin Intercambio habilitado no se toca (ni ocupa el cupo de la corrida)
-        for id_empresa, codigo in _tenants(conn_admin.cursor(), tenant_id).items():
+        for id_empresa, codigo in _tenants(conn_admin.cursor(), tenant_id, omitir).items():
             for publicar in (_publicar_recepciones, _publicar_pedidos, _publicar_stock):
                 publicar(cursor_wms, cursor_int, conn_int, conn_wms, {id_empresa: codigo}, id_empresa, res)
     finally:

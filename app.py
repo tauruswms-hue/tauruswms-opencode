@@ -61,7 +61,7 @@ from modules.db_config import (
 )
 from modules.despacho import despacho_bp
 from modules.errores import error_archivo, error_interno
-from modules.intercambio import intercambio_bp
+from modules.intercambio import alertas_empresa, intercambio_bp
 from modules.inventario import inventario_bp
 from modules.materiales import materiales_bp
 from modules.modulos_empresa import mensaje_deshabilitado, modulo_de_ruta, modulos_deshabilitados
@@ -446,7 +446,18 @@ def index():
                            stock_total=stock_total,
                            stock_por_tipo_ubi=stock_por_tipo_ubi,
                            recepciones_abiertas=recepciones_abiertas,
-                           omc_pendientes=omc_pendientes)
+                           omc_pendientes=omc_pendientes,
+                           aviso_intercambio=_aviso_intercambio(tenant_id))
+
+
+def _aviso_intercambio(tenant_id):
+    """Registros de Intercambio en error o pendientes hace rato, para quien puede ver esa pantalla."""
+    if not tenant_id or not tiene_permiso_ruta('/intercambio'):
+        return None
+    alertas = alertas_empresa(tenant_id)
+    if not alertas or not (alertas['errores'] or alertas['demorados']):
+        return None
+    return alertas
 
 
 def _registrar_acceso(usuario_id):

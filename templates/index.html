@@ -15,6 +15,18 @@
         {% endif %}
     </div>
 
+    {% if aviso_intercambio %}
+    <div class="alert alert-warning aviso-intercambio" role="status">
+        <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+        <span>
+            <strong>Intercambio:</strong>
+            {% if aviso_intercambio.errores %}{{ aviso_intercambio.errores }} registro(s) del sistema de gestión con error{% endif %}{% if aviso_intercambio.errores and aviso_intercambio.demorados %}; {% endif %}
+            {% if aviso_intercambio.demorados %}{{ aviso_intercambio.demorados }} pendiente(s) sin procesar hace más de una hora{% endif %}.
+        </span>
+        <a href="{{ url_for('intercambio.listar', estado='error' if aviso_intercambio.errores else 'pendiente') }}" class="aviso-intercambio-enlace">Revisar</a>
+    </div>
+    {% endif %}
+
     <div class="stats-grid">
 
         <! Dashboard  inicio  --->

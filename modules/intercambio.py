@@ -1013,7 +1013,7 @@ def _registrar_log(modulo, por_empresa, usuario=None):
 
 def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
                                 tenant_id=None, conn_int=None, conn_wms=None,
-                                conn_admin=None, usuario=None):
+                                conn_admin=None, usuario=None, omitir=None):
     """Lee registros 'pendiente' de una tabla de intercambio y los aplica en el WMS.
 
     - tabla: nombre de la tabla en taurus_intercambio.
@@ -1023,6 +1023,8 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
       registro de intercambio (columnas fijas del módulo, nunca datos del registro).
       Debe lanzar ValueError ante error (el mensaje se guarda en el registro).
     - conn_int/conn_wms/conn_admin: conexiones inyectables para testing.
+    - omitir: {tenant_id: codigo} de empresas cuyos registros quedan pendientes (corrida
+      programada que todavía no les toca).
     Devuelve dict {procesados, errores, errores_detalle, aviso}.
     """
     cerrar_int = conn_int is None
@@ -1059,6 +1061,10 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
                         'aviso': 'Tenant no encontrado'}
             where += " AND tenant_codigo = %s"
             params.append(tenant_codigo)
+        if omitir:
+            codigos = sorted(omitir.values())
+            where += f" AND (tenant_codigo IS NULL OR tenant_codigo NOT IN ({in_clause_sql(codigos)}))"
+            params.extend(codigos)
 
         cursor_int.execute(f"SELECT * FROM {tabla} WHERE {where} ORDER BY id ASC", params)
         registros = cursor_int.fetchall()
@@ -1210,13 +1216,14 @@ def procesar_intercambio_pedidos(tenant_id=None, conn_int=None, conn_wms=None,
 
 
 def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
-                         conn_admin=None, usuario=None, modulos=None, salida=None):
+                         conn_admin=None, usuario=None, modulos=None, salida=None, omitir=None):
     """Procesa todos los modulos de intercambio en orden de dependencia y publica la salida.
 
     Orden por defecto (ORDEN_PROCESO): rutas -> transportes -> transporte_rutas -> clientes ->
     materiales -> recepciones -> pedidos. Después publica la salida hacia el sistema de
     gestión (modules/intercambio_salida.py), salvo salida=False; por defecto solo se publica
-    en la corrida completa (sin `modulos`).
+    en la corrida completa (sin `modulos`). `omitir` ({tenant_id: codigo}) deja afuera a esas
+    empresas, en la entrada y en la salida (ver procesar_programado).
     Devuelve dict {procesados, errores, errores_detalle, aviso, salida_publicados,
     salida_errores, aviso_salida}.
     """
@@ -1245,14 +1252,14 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
                 continue
             res = _procesar_tabla_intercambio(
                 conf['tabla'], conf['id_wms'], conf['aplicar'], modulo,
-                tenant_id, conn_int, conn_wms, conn_admin, usuario)
+                tenant_id, conn_int, conn_wms, conn_admin, usuario, omitir)
             total['procesados'] += res['procesados']
             total['errores'] += res['errores']
             total['errores_detalle'].extend(res['errores_detalle'])
             if res.get('aviso'):
                 total['aviso'] = res['aviso']
         if salida and not total['aviso']:
-            _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario)
+            _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario, omitir)
     finally:
         if cerrar_int:
             conn_int.close()
@@ -1262,6 +1269,113 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
             conn_admin.close()
 
     return total
+
+
+# ============================================================================
+# CORRIDA PROGRAMADA Y AVISOS
+# ============================================================================
+
+# Frecuencia de la tarea programada por empresa (tenants.intercambio_frecuencia_min):
+# None = en cada corrida de la tarea, 0 = solo con el botón, N = como mucho cada N minutos.
+FRECUENCIAS = [
+    (None, 'En cada corrida de la tarea programada'),
+    (15, 'Cada 15 minutos'),
+    (30, 'Cada 30 minutos'),
+    (60, 'Cada hora'),
+    (120, 'Cada 2 horas'),
+    (240, 'Cada 4 horas'),
+    (720, 'Cada 12 horas'),
+    (1440, 'Una vez por día'),
+    (0, 'Solo manual (botón de la pantalla)'),
+]
+# Margen para que una tarea que corre cada 15 minutos no saltee a una empresa de
+# "cada 15 minutos" porque la corrida anterior terminó unos segundos más tarde.
+MARGEN_FRECUENCIA = datetime.timedelta(minutes=1)
+# Un registro pendiente con más de esta antigüedad se avisa en el inicio (proceso que no corre).
+DEMORA_PENDIENTES = datetime.timedelta(hours=1)
+
+
+def nombre_frecuencia(minutos):
+    return dict(FRECUENCIAS).get(minutos, f'Cada {minutos} minutos')
+
+
+def le_toca(frecuencia, ultima, ahora):
+    """True si a la empresa le toca la corrida programada."""
+    if frecuencia is None:
+        return True
+    if frecuencia <= 0:
+        return False
+    return ultima is None or ahora - ultima >= datetime.timedelta(minutes=frecuencia) - MARGEN_FRECUENCIA
+
+
+def procesar_programado(usuario='scheduler', ahora=None, conn_int=None, conn_wms=None, conn_admin=None):
+    """Corrida de la tarea programada: procesa solo las empresas a las que les toca según su frecuencia.
+
+    Las demás quedan con sus registros pendientes y sin publicar salida hasta su turno (o el
+    botón). Los registros sin empresa conocida se procesan siempre (quedan en error).
+    Devuelve el resultado de procesar_intercambio más `empresas` (códigos procesados) y
+    `omitidas` (códigos salteados).
+    """
+    ahora = ahora or datetime.datetime.now()
+    cerrar_admin = conn_admin is None
+    if conn_admin is None:
+        conn_admin = _get_admin_connection()
+    try:
+        cursor = conn_admin.cursor()
+        cursor.execute("SELECT id, codigo, intercambio_frecuencia_min, intercambio_ultima_corrida FROM tenants")
+        empresas = cursor.fetchall()
+        omitir = {e['id']: e['codigo'] for e in empresas
+                  if not le_toca(e['intercambio_frecuencia_min'], e['intercambio_ultima_corrida'], ahora)}
+        resultado = procesar_intercambio(conn_int=conn_int, conn_wms=conn_wms, conn_admin=conn_admin,
+                                         usuario=usuario, omitir=omitir)
+        procesadas = [e['id'] for e in empresas if e['id'] not in omitir]
+        if procesadas:
+            cursor.execute(f"UPDATE tenants SET intercambio_ultima_corrida = %s "
+                           f"WHERE id IN ({in_clause_sql(procesadas)})", [ahora, *procesadas])
+            conn_admin.commit()
+        cursor.close()
+    finally:
+        if cerrar_admin:
+            conn_admin.close()
+    resultado['empresas'] = sorted(e['codigo'] for e in empresas if e['id'] not in omitir)
+    resultado['omitidas'] = sorted(omitir.values())
+    return resultado
+
+
+def alertas_empresa(tenant_id, ahora=None):
+    """Registros de la empresa en error y pendientes demorados, para el aviso del inicio.
+
+    Devuelve {'errores': n, 'demorados': n} o None si no se puede leer (sin base de
+    intercambio, por ejemplo): el inicio no debe fallar por esto.
+    """
+    ahora = ahora or datetime.datetime.now()
+    try:
+        conn_admin = _get_admin_connection()
+        try:
+            tenant_codigo = _obtener_tenant_codigo(tenant_id, conn_admin.cursor())
+        finally:
+            conn_admin.close()
+        if not tenant_codigo:
+            return None
+        conn_int = get_intercambio_connection()
+        try:
+            cursor = conn_int.cursor()
+            partes, params = [], []
+            for conf in MODULOS.values():
+                partes.append(f"SELECT SUM(CASE WHEN estado = 'error' THEN 1 ELSE 0 END) AS errores, "
+                              f"SUM(CASE WHEN estado = 'pendiente' AND fecha_carga < %s THEN 1 ELSE 0 END) "
+                              f"AS demorados FROM {conf['tabla']} WHERE tenant_codigo = %s "
+                              f"AND estado IN ('error', 'pendiente')")
+                params.extend([ahora - DEMORA_PENDIENTES, tenant_codigo])
+            cursor.execute(' UNION ALL '.join(partes), params)
+            filas = cursor.fetchall()
+        finally:
+            conn_int.close()
+    except Exception:
+        logger.warning('No se pudieron leer los avisos de Intercambio', exc_info=True)
+        return None
+    return {'errores': sum(int(f['errores'] or 0) for f in filas),
+            'demorados': sum(int(f['demorados'] or 0) for f in filas)}
 
 
 def mensajes_salida(resultado):
@@ -1278,14 +1392,14 @@ def mensajes_salida(resultado):
     return mensajes
 
 
-def _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario):
+def _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario, omitir=None):
     """Publica la salida y deja en el historial una fila por módulo y empresa con movimiento.
 
     Si la salida falla (por ejemplo, faltan las tablas de salida), lo de entrada ya quedó
     aplicado: se avisa y se sigue.
     """
     try:
-        res = publicar_salida(tenant_id, conn_int, conn_wms, conn_admin)
+        res = publicar_salida(tenant_id, conn_int, conn_wms, conn_admin, omitir=omitir)
     except Exception:
         logger.exception('No se pudo publicar la salida de Intercambio')
         total['aviso_salida'] = ('No se pudo publicar la salida hacia el sistema de gestión. '

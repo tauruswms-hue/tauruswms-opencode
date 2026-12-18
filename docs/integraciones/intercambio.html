@@ -195,12 +195,32 @@ UPDATE intercambio_salida_pedidos SET estado = 'leido', fecha_leido = NOW() WHER
                 <tbody>
                     <tr><td>WMS</td><td>Pantalla <code>/intercambio</code>: procesar y reintentar.</td></tr>
                     <tr><td>Panel admin</td><td><code>/admin/intercambio</code>, solo <code>SUPERADMIN</code>.</td></tr>
-                    <tr><td>Tarea programada</td><td><code>python procesar_intercambio.py [--tenant &lt;id&gt;]</code>, para cron o el
+                    <tr><td>Tarea programada</td><td><code>python procesar_intercambio.py [--todas | --tenant &lt;id&gt;]</code>, para cron o el
                         Programador de tareas.</td></tr>
                 </tbody>
             </table>
         </div>
-        <p>Si se indica un tenant, solo se procesan sus registros.</p>
+        <p>Si se indica un tenant, solo se procesan sus registros; con <code>--todas</code>, los de todas las empresas.</p>
+
+        <h3>Frecuencia por empresa</h3>
+        <p>Sin argumentos, la tarea procesa solo las empresas a las que les toca (<code>procesar_programado</code> en
+        <code>modules/intercambio.py</code>), según la frecuencia de la ficha de la empresa en el
+        <a href="../administracion/panel-admin.html">panel admin</a> (<code>tenants.intercambio_frecuencia_min</code>):</p>
+        <ul>
+            <li><strong>En cada corrida</strong> (vacío, el valor por defecto): como antes.</li>
+            <li><strong>Cada N minutos</strong> (15, 30, 60, 120, 240, 720 o 1440): se procesa si pasaron N minutos desde
+                <code>tenants.intercambio_ultima_corrida</code>, con un minuto de margen.</li>
+            <li><strong>Solo manual</strong> (0): la tarea nunca la procesa; solo el botón de la pantalla.</li>
+        </ul>
+        <p>A una empresa salteada no se le aplica nada ni se le publica salida hasta su turno: la tarea tiene que correr
+        al menos tan seguido como la frecuencia más corta configurada. Los registros sin empresa conocida se procesan
+        siempre (quedan en error). Los botones del WMS y del panel no miran la frecuencia.</p>
+
+        <h3>Aviso en el inicio</h3>
+        <p>La pantalla de inicio del WMS muestra un aviso, a quien tiene acceso a <code>/intercambio</code>, cuando la
+        empresa tiene registros en error o pendientes cargados hace más de una hora (<code>alertas_empresa</code>), con
+        un enlace a la lista filtrada. Así un proceso que no corre o una tanda de errores no dependen de que alguien
+        entre a mirar.</p>
         <p>El script sale con 0 si aplicó todo, 2 si hubo registros con error y 1 si no pudo procesar (error
         general o un <code>--tenant</code> que no existe), así la tarea programada distingue cada caso.</p>
 

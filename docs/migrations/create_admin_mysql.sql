@@ -61,7 +61,9 @@ CREATE TABLE `tenants` (
     `modelo_api_ia` text,
     `api_key` text,
     `api_token` varchar(255),
-    `sesion_version` int NOT NULL DEFAULT 0
+    `sesion_version` int NOT NULL DEFAULT 0,
+    `intercambio_frecuencia_min` int,
+    `intercambio_ultima_corrida` datetime
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_codigo` ON `tenants` (`codigo`);
 CREATE INDEX `idx_activo` ON `tenants` (`activo`);

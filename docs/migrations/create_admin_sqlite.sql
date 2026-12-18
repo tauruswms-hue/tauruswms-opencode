@@ -60,7 +60,9 @@ CREATE TABLE IF NOT EXISTS "tenants" (
     "modelo_api_ia" text,
     "api_key" text,
     "api_token" TEXT,
-    "sesion_version" INTEGER NOT NULL DEFAULT 0
+    "sesion_version" INTEGER NOT NULL DEFAULT 0,
+    "intercambio_frecuencia_min" INTEGER,
+    "intercambio_ultima_corrida" TEXT
 );
 CREATE INDEX IF NOT EXISTS "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX IF NOT EXISTS "idx_activo" ON "tenants" ("activo");

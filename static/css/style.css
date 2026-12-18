@@ -930,6 +930,11 @@ body {
     border-left: 4px solid var(--success-color);
 }
 
+/* Aviso de Intercambio en el inicio: el enlace baja de línea en pantallas angostas */
+.aviso-intercambio { flex-wrap: wrap; }
+.aviso-intercambio span { flex: 1 1 16rem; }
+.aviso-intercambio-enlace { font-weight: 600; color: inherit; text-decoration: underline; }
+
 /* ============================================================================
    GRID DE ESTADO
    ============================================================================ */

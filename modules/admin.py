@@ -25,6 +25,7 @@ from modules.db_config import (
     get_intercambio_connection,
 )
 from modules.intercambio import (
+    FRECUENCIAS,
     MODULOS,
     mensajes_salida,
     normalizar_registro,
@@ -346,7 +347,7 @@ def tenants_ver(encoded_id):
     
     log_audit('ACCESS', 'tenants', {'id': tenant_id})
     return render_template('admin_tenant_detail.html', tenant=tenant, usuarios=usuarios, roles=roles,
-                           modulos=modulos)
+                           modulos=modulos, frecuencias=FRECUENCIAS)
 
 
 @admin_bp.route('/tenants/modulos/<encoded_id>', methods=['POST'])
@@ -380,6 +381,43 @@ def tenants_modulos(encoded_id):
         logging.exception('Error al guardar los módulos de la empresa')
         flash('No se pudieron guardar los módulos. Intente nuevamente.', 'danger')
         log_audit('ERROR', 'tenants', {'accion': 'modulos'})
+    finally:
+        conn.close()
+    return redirect(url_for('admin.tenants_ver', encoded_id=encoded_id))
+
+
+@admin_bp.route('/tenants/intercambio/<encoded_id>', methods=['POST'])
+@superadmin_required
+def tenants_intercambio(encoded_id):
+    """Guarda cada cuánto procesa Intercambio la tarea programada para la empresa."""
+    tenant_id = decode_id(encoded_id)
+    if tenant_id is None:
+        flash('ID inválido', 'danger')
+        return redirect(url_for('admin.tenants'))
+    valor = (request.form.get('frecuencia') or '').strip()
+    validas = {str(m): m for m, _ in FRECUENCIAS if m is not None}
+    if valor and valor not in validas:
+        flash('Frecuencia inválida.', 'danger')
+        return redirect(url_for('admin.tenants_ver', encoded_id=encoded_id))
+    frecuencia = validas.get(valor)
+    conn = _get_admin_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE tenants SET intercambio_frecuencia_min = %s WHERE id = %s", (frecuencia, tenant_id))
+        cursor.execute("SELECT id FROM tenants WHERE id = %s", (tenant_id,))
+        existe = cursor.fetchone()
+        conn.commit()
+        cursor.close()
+        if not existe:
+            flash('La empresa no existe.', 'danger')
+            return redirect(url_for('admin.tenants'))
+        log_audit('UPDATE', 'tenants', {'id': tenant_id, 'intercambio_frecuencia_min': frecuencia})
+        flash(f'Intercambio programado: {dict(FRECUENCIAS)[frecuencia].lower()}.', 'success')
+    except Exception:
+        conn.rollback()
+        logging.exception('Error al guardar la frecuencia de Intercambio')
+        flash('No se pudo guardar la frecuencia. Intente nuevamente.', 'danger')
+        log_audit('ERROR', 'tenants', {'accion': 'intercambio_frecuencia'})
     finally:
         conn.close()
     return redirect(url_for('admin.tenants_ver', encoded_id=encoded_id))
