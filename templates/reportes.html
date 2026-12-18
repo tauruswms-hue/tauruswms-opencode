@@ -185,6 +185,7 @@
             <div class="export-btns">
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='stock', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='stock', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='stock', formato='pdf') }}"><i class="fas fa-file-pdf"></i> PDF</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='stock', formato='json') }}"><i class="fas fa-code"></i> JSON</a>
             </div>
         </div>
@@ -286,6 +287,7 @@
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='movimientos', formato='csv') }}{{ qs }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='movimientos', formato='xlsx') }}{{ qs }}"><i class="fas fa-file-excel"></i> XLSX</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='movimientos', formato='json') }}{{ qs }}"><i class="fas fa-code"></i> JSON</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='movimientos', formato='pdf') }}{{ qs }}"><i class="fas fa-file-pdf"></i> PDF</a>
             </div>
         </div>
         <table id="tabla-movimientos" class="display" style="width:100%">
@@ -335,6 +337,7 @@
             <div class="export-btns">
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='recepciones', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='recepciones', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='recepciones', formato='pdf') }}"><i class="fas fa-file-pdf"></i> PDF</a>
             </div>
         </div>
         <table id="tabla-recepciones" class="display" style="width:100%">
@@ -383,6 +386,7 @@
             <div class="export-btns">
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='pedidos', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='pedidos', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='pedidos', formato='pdf') }}"><i class="fas fa-file-pdf"></i> PDF</a>
             </div>
         </div>
         <table id="tabla-pedidos" class="display" style="width:100%">
@@ -433,6 +437,7 @@
                 {% endif %}
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='vencimientos', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='vencimientos', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='vencimientos', formato='pdf') }}"><i class="fas fa-file-pdf"></i> PDF</a>
             </div>
         </div>
         <p class="reposicion-ayuda">Stock Libre Venta y Calidad vencido o que vence en los próximos {{ dias_vencimiento }} días (lo define el administrador). Un lote vence al terminar el día indicado. Lo bloqueado ya no se lista.</p>
@@ -495,6 +500,7 @@
             <div class="export-btns">
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='productividad', formato='csv', p_desde=prod_desde.isoformat(), p_hasta=prod_hasta.isoformat()) }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='productividad', formato='xlsx', p_desde=prod_desde.isoformat(), p_hasta=prod_hasta.isoformat()) }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='productividad', formato='pdf', p_desde=prod_desde.isoformat(), p_hasta=prod_hasta.isoformat()) }}"><i class="fas fa-file-pdf"></i> PDF</a>
             </div>
         </div>
         <p class="reposicion-ayuda">Del {{ prod_desde.strftime('%d/%m/%Y') }} al {{ prod_hasta.strftime('%d/%m/%Y') }}: lo que confirmó, cerró, contó o despachó cada usuario. <strong>Tareas</strong> suma OMC, recepciones, líneas contadas y despachos; <strong>Movimientos</strong> son los registros de stock que generó y <strong>Días</strong>, los días con movimientos. Las tareas automáticas no se cuentan.</p>
@@ -539,6 +545,7 @@
             <div class="export-btns">
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" target="_blank" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='pdf') }}"><i class="fas fa-file-pdf"></i> PDF</a>
                 <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='json') }}"><i class="fas fa-code"></i> JSON</a>
             </div>
         </div>

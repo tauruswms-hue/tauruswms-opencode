@@ -385,6 +385,60 @@ def listar():
         conn.close()
 
 
+# PDF: (clave, rótulo, ancho relativo, numérica) por reporte, y su título
+PDF_REPORTES = {
+    'stock': ('Stock actual', [
+        ('ubicacion_codigo', 'Ubicación', 9, False), ('IDContenedor', 'Contenedor', 8, False),
+        ('material_codigo', 'Material', 9, False), ('material_nombre', 'Descripción', 20, False),
+        ('Lote', 'Lote', 9, False), ('TipoStock', 'Tipo', 8, False), ('FechaVencimiento', 'Vence', 7, False),
+        ('StockTotal', 'Total', 6, True), ('StockDisponible', 'Disponible', 7, True),
+        ('StockEntrando', 'Entrando', 6, True), ('StockSaliendo', 'Saliendo', 6, True)]),
+    'movimientos': ('Auditoría de movimientos', [
+        ('fecha', 'Fecha', 9, False), ('accion', 'Acción', 10, False), ('usuario', 'Usuario', 9, False),
+        ('ubicacion_codigo', 'Ubicación', 8, False), ('material_codigo', 'Material', 9, False),
+        ('id_contenedor', 'Contenedor', 7, False), ('lote', 'Lote', 7, False), ('tipo_stock', 'Tipo', 7, False),
+        ('cantidad', 'Cantidad', 6, True), ('detalle', 'Detalle', 22, False)]),
+    'recepciones': ('Recepciones', [
+        ('numero', 'Número', 9, False), ('referencia_externa', 'Referencia', 10, False), ('estado', 'Estado', 7, False),
+        ('fecha_recepcion', 'Fecha', 9, False), ('proveedor', 'Proveedor', 18, False),
+        ('id_contenedor', 'Contenedor', 8, False), ('ubicacion_recep', 'Ubicación', 8, False),
+        ('total_items', 'Ítems', 5, True), ('total_unidades', 'Unidades', 7, True)]),
+    'pedidos': ('Pedidos', [
+        ('nro_pedido', 'Nro. pedido', 10, False), ('estado', 'Estado', 8, False), ('fecha_pedido', 'Fecha', 8, False),
+        ('cliente', 'Cliente', 24, False), ('total_items', 'Ítems', 5, True), ('total_unidades', 'Unidades', 7, True)]),
+    'vencimientos': ('Vencimientos', [
+        ('material_codigo', 'Material', 9, False), ('material_nombre', 'Descripción', 18, False),
+        ('ubicacion_codigo', 'Ubicación', 8, False), ('IDContenedor', 'Contenedor', 8, False), ('Lote', 'Lote', 9, False),
+        ('TipoStock', 'Tipo', 8, False), ('FechaVencimiento', 'Vence', 7, False), ('situacion', 'Situación', 10, False),
+        ('StockTotal', 'Total', 6, True)]),
+    'productividad': ('Productividad por operario', [
+        ('usuario', 'Usuario', 16, False), ('tareas', 'Tareas', 6, True), ('omc', 'OMC confirmadas', 8, True),
+        ('contenedores', 'Contenedores movidos', 9, True), ('recepciones', 'Recepciones cerradas', 9, True),
+        ('inventario_lineas', 'Líneas de inventario', 9, True), ('despachos', 'Pedidos despachados', 9, True),
+        ('movimientos', 'Movimientos', 7, True), ('dias', 'Días', 5, True)]),
+    'reposicion': ('Sugerencia de reposición', [
+        ('codigo', 'Material', 9, False), ('nombre', 'Descripción', 18, False), ('situacion', 'Situación', 11, False),
+        ('disponible', 'Disponible', 7, True), ('en_camino', 'En camino', 7, True), ('stock_minimo', 'Mínimo', 6, True),
+        ('punto', 'Punto', 6, True), ('stock_maximo', 'Máximo', 6, True), ('sugerido', 'Sugerido', 7, True),
+        ('unidad', 'Unidad', 5, False), ('proveedor_habitual', 'Proveedor habitual', 14, False)]),
+}
+
+
+def _criterios_pdf(tipo, filtros, args):
+    """Texto con los filtros aplicados, para el encabezado del PDF."""
+    if tipo == 'productividad':
+        desde, hasta = rango_productividad(args)
+        return f'Del {desde:%d/%m/%Y} al {hasta:%d/%m/%Y}'
+    partes = []
+    if filtros.get('accion'):
+        partes.append(f"Acción {filtros['accion']}")
+    if filtros.get('desde') or filtros.get('hasta'):
+        partes.append(f"Fechas {filtros.get('desde') or '…'} a {filtros.get('hasta') or '…'}")
+    if filtros.get('id_ubicacion') or filtros.get('id_material'):
+        partes.append('Filtrado por ubicación o material')
+    return ' · '.join(partes)
+
+
 @reportes_bp.route('/reportes/exportar/<tipo>/<formato>')
 def exportar(tipo, formato):
     tenant_id = get_tenant_filter()
@@ -450,6 +504,19 @@ def exportar(tipo, formato):
             return export_xlsx(filas, columnas, nombre_archivo + '.xlsx')
         if formato == 'json':
             return export_json(filas, columnas, nombre_archivo + '.json')
+        if formato == 'pdf' and tipo in PDF_REPORTES:
+            from io import BytesIO
+
+            from flask import send_file, session
+
+            from modules.reportes_pdf import generar_tabla_pdf
+            if tipo == 'reposicion':
+                filas = [{**f, 'en_camino': (f.get('entrando') or 0) + (f.get('por_recibir') or 0)} for f in filas]
+            titulo, columnas_pdf = PDF_REPORTES[tipo]
+            pdf = generar_tabla_pdf(titulo, columnas_pdf, filas, empresa=session.get('tenant_nombre') or '',
+                                    criterios=_criterios_pdf(tipo, filtros, request.args))
+            return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=False,
+                             download_name=nombre_archivo + '.pdf')
         from flask import flash, redirect, url_for
         flash('Formato no valido.', 'error')
         return redirect(url_for('reportes.listar'))

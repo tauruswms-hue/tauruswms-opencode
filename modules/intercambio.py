@@ -741,6 +741,18 @@ def _aplicar_registro_pedido(reg, conn_wms, cursor_wms, cursor_admin):
     id_clase = _resolver_clase_nombre(reg.get('clase_nombre'), tenant_id, cursor_wms)
     id_ruta = _resolver_ruta_nombre(reg.get('ruta_nombre'), tenant_id, cursor_wms)
     id_transporte = _resolver_transporte_codigo(reg.get('transporte_codigo'), tenant_id, cursor_wms)
+    if not id_ruta or not id_transporte:
+        # Como en la pantalla: lo que no viene se toma de la ruta y el transporte habituales del cliente
+        from modules.pedidos import _logistica_predeterminada_cliente
+        ruta_cliente, transporte_cliente = _logistica_predeterminada_cliente(cursor_wms, cliente_id, tenant_id)
+        id_ruta = id_ruta or ruta_cliente
+        id_transporte = id_transporte or transporte_cliente
+
+    # El pedido entra siempre Pendiente: preparar, despachar o anular es del WMS
+    estado_pedido = (reg.get('estado_pedido') or '').strip()
+    if estado_pedido and estado_pedido.lower() != 'pendiente':
+        raise ValueError(f"estado_pedido '{estado_pedido}' no es válido: un pedido por Intercambio entra "
+                         "Pendiente (dejá la columna vacía)")
 
     direccion = (reg.get('direccion_entrega') or '').strip() or None
     observaciones = (reg.get('observaciones') or '').strip() or None
@@ -762,7 +774,7 @@ def _aplicar_registro_pedido(reg, conn_wms, cursor_wms, cursor_admin):
             "DELETE FROM pedidos_detalle WHERE id_pedido = %s", (pedido_id,))
         mensaje = 'actualizado'
     else:
-        estado_pedido = (reg.get('estado_pedido') or 'Pendiente').strip() or 'Pendiente'
+        estado_pedido = 'Pendiente'
         pedido_id = execute_insert(cursor_wms, """
             INSERT INTO pedidos_cabecera (nro_pedido, id_cliente, id_clase, fecha_pedido,
                 id_ruta, id_transporte, direccion_entrega, observaciones, estado, tenant_id)

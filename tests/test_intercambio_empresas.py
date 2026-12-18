@@ -52,7 +52,7 @@ def empresas():
     inter.close()
     wms = get_db_connection()
     cw = wms.cursor()
-    for tabla in ('pedidos_detalle', 'pedidos_cabecera', 'clientes', 'materiales', 'rutas'):
+    for tabla in ('pedidos_detalle', 'pedidos_cabecera', 'clientes', 'transportes', 'materiales', 'rutas'):
         cw.execute(f"DELETE FROM {tabla} WHERE tenant_id IN (%s, %s)", ids)
     wms.commit()
     wms.close()
@@ -180,6 +180,46 @@ def test_pedido_con_cantidad_no_positiva_queda_en_error(empresas):
     for rid in ids:
         fila = _registro('intercambio_pedidos', rid)
         assert fila['estado'] == 'error' and 'mayor a 0' in fila['error_mensaje']
+
+
+@requires_db
+def test_pedido_toma_la_logistica_del_cliente_y_entra_pendiente(empresas):
+    """Intercambio no tomaba la ruta y el transporte del cliente, y aceptaba cualquier estado_pedido."""
+    a = empresas['A']
+    wms = get_db_connection()
+    cw = wms.cursor()
+    cw.execute("INSERT INTO rutas (nombre_ruta, activo, tenant_id) VALUES ('TIE-RUTA-CLI', 1, %s)", (a['tenant_id'],))
+    id_ruta = cw.lastrowid
+    cw.execute("INSERT INTO transportes (codigo, razonsocial, activo, tenant_id) VALUES ('TIE-TR', 'T', 1, %s)",
+               (a['tenant_id'],))
+    id_tr = cw.lastrowid
+    cw.execute("INSERT INTO clientes (codigo, razonsocial, activo, id_ruta, id_transporte_predeterminado, tenant_id) "
+               "VALUES ('TIE-CLI', 'Cliente', 1, %s, %s, %s)", (id_ruta, id_tr, a['tenant_id']))
+    cw.execute("INSERT INTO materiales (codigo, nombre, trazabilidad, metodo_picking, activo, tenant_id) "
+               "VALUES ('TIE-MAT', 'Material', 'ninguna', 'fifo', 1, %s)", (a['tenant_id'],))
+    wms.commit()
+    inter = get_intercambio_connection()
+    ci = inter.cursor()
+    ids = {}
+    for nro, estado in (('TIE-P-OK', 'Pendiente'), ('TIE-P-DESP', 'Despachado')):
+        ci.execute("""INSERT INTO intercambio_pedidos (tenant_codigo, nro_pedido, cliente_codigo, fecha_pedido,
+                      estado_pedido, items_json, accion) VALUES (%s, %s, 'TIE-CLI', '2026-12-17', %s, %s, 'alta')""",
+                   (a['codigo'], nro, estado, json.dumps([{'material_codigo': 'TIE-MAT', 'cantidad': 2}])))
+        ids[nro] = ci.lastrowid
+    inter.commit()
+    inter.close()
+    procesar_intercambio_pedidos(tenant_id=a['tenant_id'])
+    assert _registro('intercambio_pedidos', ids['TIE-P-OK'])['estado'] == 'procesado'
+    fila = _registro('intercambio_pedidos', ids['TIE-P-DESP'])
+    assert fila['estado'] == 'error' and "estado_pedido 'Despachado' no es válido" in fila['error_mensaje']
+    wms.commit()
+    cw.execute("SELECT estado, id_ruta, id_transporte FROM pedidos_cabecera WHERE nro_pedido = 'TIE-P-OK' "
+               "AND tenant_id = %s", (a['tenant_id'],))
+    assert cw.fetchone() == {'estado': 'Pendiente', 'id_ruta': id_ruta, 'id_transporte': id_tr}
+    cw.execute("SELECT COUNT(*) AS n FROM pedidos_cabecera WHERE nro_pedido = 'TIE-P-DESP' AND tenant_id = %s",
+               (a['tenant_id'],))
+    assert cw.fetchone()['n'] == 0
+    wms.close()
 
 
 @requires_db

@@ -127,6 +127,168 @@ VALUES ('EMPRESA', 'PROV001', 'R-0001-00045678', 'R-01',
                 (<code>REC-AAAA-NNNNN</code>), para que el sistema de gestión sepa qué número le dio el WMS.</li>
         </ul>
 
+        <h2>Columnas de las demás tablas</h2>
+        <p>Además de las columnas de datos, todas tienen las de control que maneja el proceso (<code>id</code>, <code>estado</code>,
+        <code>error_mensaje</code>, <code>intentos</code>, <code>fecha_carga</code>, <code>fecha_procesado</code> y el id resultante en el WMS):
+        el sistema de gestión no las completa. En una <code>baja</code> alcanza con la clave.</p>
+
+        <h3>Rutas (<code>intercambio_rutas</code>)</h3>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>nombre_ruta</code></td><td>Sí</td><td>Nombre de la ruta (hasta 100). Es la clave.</td></tr>
+                    <tr><td><code>descripcion</code></td><td>No</td><td>Texto libre.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_rutas (tenant_codigo, nombre_ruta, descripcion)
+VALUES ('EMPRESA', 'ZONA NORTE', 'Reparto lunes y jueves');</code></pre>
+
+        <h3>Transportes (<code>intercambio_transportes</code>)</h3>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>codigo</code></td><td>Sí</td><td>Código del transporte (clave).</td></tr>
+                    <tr><td><code>razonsocial</code></td><td>Sí</td><td>Razón social.</td></tr>
+                    <tr><td><code>cuit</code></td><td>No</td><td><code>99-99999999-9</code> u 11 dígitos (ver arriba).</td></tr>
+                    <tr><td><code>telefono</code>, <code>email</code></td><td>No</td><td>Contacto.</td></tr>
+                    <tr><td><code>muelle_codigo</code></td><td>No</td><td>Código de la ubicación de salida (muelle) del transporte; tiene que existir en el WMS.</td></tr>
+                    <tr><td><code>activo</code></td><td>No</td><td>1 (default) o 0.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_transportes (tenant_codigo, codigo, razonsocial, cuit, muelle_codigo)
+VALUES ('EMPRESA', 'TR01', 'Transportes del Sur SRL', '30-71234567-8', 'MUELLE-1');</code></pre>
+
+        <h3>Rutas de cada transporte (<code>intercambio_transporte_rutas</code>)</h3>
+        <p>Asigna una ruta a un transporte; los dos tienen que existir (se procesan antes).</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>transporte_codigo</code></td><td>Sí</td><td>Código del transporte.</td></tr>
+                    <tr><td><code>ruta_nombre</code></td><td>Sí</td><td>Nombre de la ruta.</td></tr>
+                    <tr><td><code>observaciones</code></td><td>No</td><td>Texto libre.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_transporte_rutas (tenant_codigo, transporte_codigo, ruta_nombre)
+VALUES ('EMPRESA', 'TR01', 'ZONA NORTE');</code></pre>
+
+        <h3>Clientes (<code>intercambio_clientes</code>)</h3>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>codigo</code></td><td>Sí</td><td>Código del cliente (clave).</td></tr>
+                    <tr><td><code>razonsocial</code></td><td>Sí</td><td>Razón social.</td></tr>
+                    <tr><td><code>cuit</code></td><td>No</td><td><code>99-99999999-9</code> u 11 dígitos.</td></tr>
+                    <tr><td><code>direccion</code>, <code>localidad</code>, <code>provincia</code></td><td>No</td><td>Domicilio.</td></tr>
+                    <tr><td><code>telefono</code>, <code>email</code>, <code>contacto_nombre</code></td><td>No</td><td>Contacto.</td></tr>
+                    <tr><td><code>ruta_nombre</code></td><td>No</td><td>Ruta habitual; tiene que existir.</td></tr>
+                    <tr><td><code>transporte_codigo</code></td><td>No</td><td>Transporte habitual; tiene que existir.</td></tr>
+                    <tr><td><code>activo</code></td><td>No</td><td>1 (default) o 0.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_clientes (tenant_codigo, codigo, razonsocial, direccion, localidad, ruta_nombre, transporte_codigo)
+VALUES ('EMPRESA', 'CLI001', 'Almacén Don José', 'San Martín 123', 'Rosario', 'ZONA NORTE', 'TR01');</code></pre>
+
+        <h3>Proveedores (<code>intercambio_proveedores</code>)</h3>
+        <p>Se validan con las mismas reglas que la pantalla de Proveedores.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>codigo</code></td><td>Sí</td><td>Código del proveedor (clave).</td></tr>
+                    <tr><td><code>razonsocial</code></td><td>Sí</td><td>Razón social.</td></tr>
+                    <tr><td><code>cuit</code></td><td>No</td><td><code>99-99999999-9</code> u 11 dígitos.</td></tr>
+                    <tr><td><code>direccion</code>, <code>telefono</code>, <code>email</code></td><td>No</td><td>Datos de contacto.</td></tr>
+                    <tr><td><code>activo</code></td><td>No</td><td>1 (default) o 0.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_proveedores (tenant_codigo, codigo, razonsocial, cuit)
+VALUES ('EMPRESA', 'PROV001', 'Distribuidora Central SA', '30-70000000-1');</code></pre>
+
+        <h3>Materiales (<code>intercambio_materiales</code>)</h3>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>codigo</code></td><td>Sí</td><td>Código del material (clave).</td></tr>
+                    <tr><td><code>nombre</code></td><td>Sí</td><td>Nombre.</td></tr>
+                    <tr><td><code>codigo_barras</code></td><td>No</td><td>EAN u otro código de barras.</td></tr>
+                    <tr><td><code>descripcion</code></td><td>No</td><td>Texto libre.</td></tr>
+                    <tr><td><code>categoria_codigo</code></td><td>No</td><td>Código de una categoría existente.</td></tr>
+                    <tr><td><code>unidad_medida_codigo</code></td><td>No</td><td>Código de una unidad existente.</td></tr>
+                    <tr><td><code>stock_minimo</code>, <code>stock_maximo</code></td><td>No</td><td>Niveles de stock (default 0).</td></tr>
+                    <tr><td><code>trazabilidad</code></td><td>No</td><td><code>ninguna</code> (default), <code>lote</code> o <code>serie</code>.</td></tr>
+                    <tr><td><code>metodo_picking</code></td><td>No</td><td><code>fifo</code>, <code>lifo</code>, <code>fefo</code> o <code>libre</code> (default; otro valor se toma como libre).</td></tr>
+                    <tr><td><code>peso_bruto</code>, <code>peso_neto</code></td><td>No</td><td>En kg.</td></tr>
+                    <tr><td><code>costo_promedio</code>, <code>ultimo_costo</code></td><td>No</td><td>Costos (default 0).</td></tr>
+                    <tr><td><code>activo</code></td><td>No</td><td>1 (default) o 0.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_materiales (tenant_codigo, codigo, nombre, codigo_barras, trazabilidad, metodo_picking, peso_bruto)
+VALUES ('EMPRESA', 'MAT001', 'Aceite de girasol 1,5 L', '7790000000012', 'lote', 'fefo', 1.45);</code></pre>
+
+        <h3>Materiales de cada proveedor (<code>intercambio_material_proveedor</code>)</h3>
+        <p>Ver "Referencias entre módulos" para <code>codigo_referencia_prov</code> y <code>es_habitual</code>.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>material_codigo</code></td><td>Sí</td><td>Código del material.</td></tr>
+                    <tr><td><code>proveedor_codigo</code></td><td>Sí</td><td>Código del proveedor.</td></tr>
+                    <tr><td><code>codigo_referencia_prov</code></td><td>No</td><td>Código del material en el proveedor.</td></tr>
+                    <tr><td><code>es_habitual</code></td><td>No</td><td>1 = proveedor habitual del material (default 0).</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_material_proveedor (tenant_codigo, material_codigo, proveedor_codigo, codigo_referencia_prov, es_habitual)
+VALUES ('EMPRESA', 'MAT001', 'PROV001', 'ACG-15', 1);</code></pre>
+
+        <h3>Pedidos (<code>intercambio_pedidos</code>)</h3>
+        <p>El pedido entra <code>Pendiente</code>; los ítems van en <code>items_json</code> (ver "Ítems de un pedido").</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Columna</th><th>Obligatoria</th><th>Qué lleva</th></tr></thead>
+                <tbody>
+                    <tr><td><code>tenant_codigo</code></td><td>Sí</td><td>Código de la empresa en el panel admin.</td></tr>
+                    <tr><td><code>nro_pedido</code></td><td>Sí</td><td>Número del pedido (clave, hasta 20).</td></tr>
+                    <tr><td><code>cliente_codigo</code></td><td>Sí</td><td>Código del cliente.</td></tr>
+                    <tr><td><code>fecha_pedido</code></td><td>Sí</td><td>Fecha (<code>AAAA-MM-DD</code>).</td></tr>
+                    <tr><td><code>clase_nombre</code></td><td>No</td><td>Clase de pedido existente.</td></tr>
+                    <tr><td><code>ruta_nombre</code>, <code>transporte_codigo</code></td><td>No</td><td>Si no vienen, se toman la ruta y el transporte habituales (activos) del cliente, como en la pantalla.</td></tr>
+                    <tr><td><code>direccion_entrega</code>, <code>observaciones</code></td><td>No</td><td>Texto libre.</td></tr>
+                    <tr><td><code>estado_pedido</code></td><td>No</td><td>Vacío o <code>Pendiente</code> (default): un pedido entra siempre Pendiente; otro valor deja el registro en error.</td></tr>
+                    <tr><td><code>items_json</code></td><td>En alta y modificación</td><td>Lista de ítems, al menos uno.</td></tr>
+                    <tr><td><code>accion</code></td><td>No</td><td><code>alta</code> (default), <code>modificacion</code> o <code>baja</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+<pre><code>INSERT INTO intercambio_pedidos (tenant_codigo, nro_pedido, cliente_codigo, fecha_pedido, items_json)
+VALUES ('EMPRESA', 'PV-000123', 'CLI001', '2026-12-18',
+        '[{"material_codigo": "MAT001", "cantidad": 12, "tipo_stock": "Libre Venta"}]');</code></pre>
+
         <h2>Salida hacia el sistema de gestión</h2>
         <p>En sentido contrario, el WMS publica en <code>taurus_intercambio</code> lo que el sistema de gestión necesita
         para facturar y reponer. El sistema de gestión lee las filas con <code>estado = 'pendiente'</code> y, cuando

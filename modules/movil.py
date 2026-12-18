@@ -17,7 +17,6 @@ from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_interno
 from modules.estados import EstadoCambiado
-from modules.numeracion import insertar_numerado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     MODOS_CIERRE,
@@ -25,6 +24,7 @@ from modules.recepciones import (
     cerrar_en_recepcion,
     contenedor_item,
     contenedores_items,
+    crear_cabecera_recepcion,
     destinos_almacenamiento,
     material_unico_en_contenedor,
     referencia_externa,
@@ -133,17 +133,9 @@ def recepcion_guardar():
             referencia = referencia_externa(d.get('referencia_externa'))
             referencia_libre(cursor, id_proveedor, referencia, tenant_id)
             usuario = session.get('nombre', 'sistema')
-            numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
-                INSERT INTO recepciones_cabecera
-                    (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
-                     id_contenedor, observaciones, usuario_creacion, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (id_proveedor, referencia, id_ubicacion, None, '',
-                  d.get('observaciones') or None, usuario, tenant_id))
-            cursor.execute(
-                "UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
-                (f"RC{id_recepcion:05d}", id_recepcion, tenant_id, tenant_id)
-            )
+            numero, id_recepcion, _ = crear_cabecera_recepcion(
+                cursor, tenant_id, id_proveedor, referencia, id_ubicacion, None,
+                d.get('observaciones') or None, usuario)
             conn.commit()
             flash(f"Recepción {numero} creada. Escanee los materiales.", "success")
             return redirect(url_for('movil.recepcion_detalle', id_recepcion=id_recepcion))

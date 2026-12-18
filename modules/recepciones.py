@@ -417,11 +417,12 @@ def referencia_externa(valor):
 
 
 def crear_cabecera_recepcion(cursor, tenant_id, id_proveedor, referencia, id_ubicacion_recep,
-                             id_ubicacion_destino, observaciones, usuario):
+                             id_ubicacion_destino, observaciones, usuario, anio=None):
     """Alta de la cabecera (Abierta) con su número y su contenedor principal `RC` + id.
 
-    La usan la pantalla, la API y el Intercambio. Devuelve (numero, id_recepcion, contenedor).
-    No hace commit.
+    La usan la pantalla, la app móvil, la importación, la API y el Intercambio. `anio`: el
+    del número (la importación numera por la fecha del archivo). Devuelve (numero,
+    id_recepcion, contenedor). No hace commit.
     """
     numero, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
         INSERT INTO recepciones_cabecera
@@ -429,7 +430,7 @@ def crear_cabecera_recepcion(cursor, tenant_id, id_proveedor, referencia, id_ubi
              id_contenedor, observaciones, usuario_creacion, tenant_id)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
     """, (id_proveedor, referencia, id_ubicacion_recep, id_ubicacion_destino, '', observaciones,
-          usuario, tenant_id))
+          usuario, tenant_id), anio=anio)
     # El contenedor se genera con el ID definitivo
     contenedor = f"RC{id_recepcion:05d}"
     cursor.execute(
@@ -1192,17 +1193,10 @@ def importar():
                         errores.extend(errores_grupo)
                         continue
 
-                    _, id_recepcion = insertar_numerado(cursor, 'recepcion', tenant_id, """
-                        INSERT INTO recepciones_cabecera
-                            (numero, id_proveedor, referencia_externa, id_ubicacion_recep, id_ubicacion_destino,
-                             id_contenedor, observaciones, usuario_creacion, tenant_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    """, (cabecera['id_proveedor'],
-                          cabecera['referencia_externa'], cabecera['id_ubicacion_recep'], cabecera['id_ubicacion_destino'], '',
-                          cabecera['observaciones'], usuario, tenant_id), anio=anio)
-                    cursor.execute("UPDATE recepciones_cabecera SET id_contenedor = %s WHERE id_recepcion = %s",
-                                   (f"RC{id_recepcion:05d}", id_recepcion))
-                    contenedor_principal = f'RC{id_recepcion:05d}'
+                    _, id_recepcion, contenedor_principal = crear_cabecera_recepcion(
+                        cursor, tenant_id, cabecera['id_proveedor'], cabecera['referencia_externa'],
+                        cabecera['id_ubicacion_recep'], cabecera['id_ubicacion_destino'], cabecera['observaciones'],
+                        usuario, anio=anio)
                     for linea in lineas:
                         cursor.execute("""
                             INSERT INTO recepciones_detalle

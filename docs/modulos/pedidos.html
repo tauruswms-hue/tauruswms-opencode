@@ -34,9 +34,12 @@
             </table>
         </div>
         <div class="aviso pendiente">
-            <p><strong>A confirmar.</strong> En el código de estos módulos, el paso a <code>Preparado</code> solo
-            ocurre al confirmar una OMC del pedido. No está documentado cómo pasa a <code>Preparado</code> un
-            pedido en <code>Trabajo</code> que no tiene OMC.</p>
+            <p><strong>Circuito incompleto (a definir).</strong> El paso a <code>Preparado</code> solo ocurre al
+            confirmar una OMC del pedido, y solo los pedidos creados con contenedores tienen OMC (las OMC manuales no
+            se asocian a pedidos). Un pedido que pasa a <code>Trabajo</code> con «Preparar» (documento de picking) no
+            tiene hoy cómo llegar a <code>Preparado</code>; solo se puede anular. Tampoco alcanzaría con marcarlo:
+            el despacho descuenta el stock de los contenedores que las OMC dejaron en el muelle, así que sin OMC no
+            descontaría nada. Falta decidir cómo se registra lo preparado con el documento de picking.</p>
         </div>
 
         <h2>Pantallas</h2>
