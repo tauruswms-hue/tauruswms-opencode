@@ -3,10 +3,12 @@
 Pagina /reportes con secciones: stock actual, movimientos (auditoria sobre
 stock_movimientos), recepciones y pedidos. Todas las tablas llevan filtro de
 tenancy (%s IS NULL OR tenant_id = %s). Exportaciones CSV, XLSX (y JSON para
-stock) reutilizando modules/batch_utils.
+stock) reutilizando modules/batch_utils. La sección Reposición sugiere qué materiales
+reponer según su stock mínimo, punto de reposición y máximo (sugerencia_reposicion).
 """
 
 import datetime
+from decimal import Decimal
 
 from flask import Blueprint, render_template, request
 
@@ -48,6 +50,74 @@ def _stock_posiciones(conn, tenant_id):
 
 
 
+
+
+def calcular_reposicion(material):
+    """Sugerencia de reposición de un material, o None si no hace falta reponer.
+
+    Cuenta el stock Libre Venta: disponible + entrando (recibido sin confirmar) + por recibir
+    (lo que falta llegar de recepciones abiertas). Hay que reponer cuando ese proyectado llega
+    al punto de reposición (o al mínimo, si no hay punto); se sugiere completar hasta el
+    máximo (o hasta el punto, si no hay máximo). Un material sin mínimo ni punto no se controla.
+    """
+    def dec(clave):
+        return Decimal(str(material.get(clave) or 0))
+    minimo, punto, maximo = dec('stock_minimo'), dec('stock_reposicion'), dec('stock_maximo')
+    punto = punto or minimo
+    if punto <= 0:
+        return None
+    disponible = dec('disponible')
+    proyectado = disponible + dec('entrando') + dec('por_recibir')
+    bajo_minimo = minimo > 0 and disponible < minimo
+    if proyectado > punto and not bajo_minimo:
+        return None
+    objetivo = maximo if maximo > punto else punto
+    sugerido = max(objetivo - proyectado, Decimal(0))
+    if not sugerido and not bajo_minimo:
+        return None
+    return {**material, 'punto': punto, 'objetivo': objetivo, 'proyectado': proyectado,
+            'sugerido': sugerido, 'bajo_minimo': bajo_minimo,
+            'situacion': 'Bajo mínimo' if bajo_minimo else 'En punto de reposición'}
+
+
+def sugerencia_reposicion(conn, tenant_id):
+    """Materiales activos a reponer (ver calcular_reposicion): primero los que están bajo el mínimo."""
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT m.id, m.codigo, m.nombre, m.stock_minimo, m.stock_reposicion, m.stock_maximo,
+                   COALESCE(um.simbolo, um.codigo) AS unidad,
+                   COALESCE(s.disponible, 0) AS disponible, COALESCE(s.entrando, 0) AS entrando,
+                   COALESCE(r.por_recibir, 0) AS por_recibir,
+                   (SELECT MIN(p.razonsocial) FROM material_proveedor mp
+                      JOIN proveedores p ON p.id = mp.id_proveedor
+                     WHERE mp.id_material = m.id AND mp.es_habitual = %s) AS proveedor_habitual
+            FROM materiales m
+            LEFT JOIN unidades_medida um ON um.id_unidad = m.unidad_medida_id
+            LEFT JOIN (
+                SELECT Material,
+                       SUM(StockDisponible) AS disponible, SUM(StockEntrando) AS entrando
+                FROM stockcontable
+                WHERE TipoStock = 'Libre Venta' AND (%s IS NULL OR tenant_id = %s)
+                GROUP BY Material
+            ) s ON s.Material = m.id
+            LEFT JOIN (
+                SELECT d.id_material,
+                       SUM(CASE WHEN d.cantidad_esperada > d.cantidad_recibida
+                                THEN d.cantidad_esperada - d.cantidad_recibida ELSE 0 END) AS por_recibir
+                FROM recepciones_detalle d
+                JOIN recepciones_cabecera c ON c.id_recepcion = d.id_recepcion
+                WHERE c.estado = 'Abierta' AND d.tipo_stock = 'Libre Venta'
+                  AND (%s IS NULL OR c.tenant_id = %s)
+                GROUP BY d.id_material
+            ) r ON r.id_material = m.id
+            WHERE m.activo = %s AND (m.stock_reposicion > 0 OR m.stock_minimo > 0)
+              AND (%s IS NULL OR m.tenant_id = %s)
+        """, (True, tenant_id, tenant_id, tenant_id, tenant_id, True, tenant_id, tenant_id))
+        filas = [calcular_reposicion(dict(f)) for f in cursor.fetchall()]
+    filas = [f for f in filas if f]
+    # Lo más urgente primero: bajo mínimo, después lo que tiene menos cobertura del punto
+    filas.sort(key=lambda f: (not f['bajo_minimo'], f['proyectado'] / f['punto'], f['codigo']))
+    return filas
 
 
 def _movimientos(conn, tenant_id, accion=None, id_ubicacion=None, id_material=None,
@@ -230,6 +300,7 @@ def listar():
             movimientos=movimientos,
             recepciones=_recepciones(conn, tenant_id),
             pedidos=_pedidos(conn, tenant_id),
+            reposicion=sugerencia_reposicion(conn, tenant_id),
             filtros=filtros,
             acciones=_acciones_disponibles(conn, tenant_id),
             ubicaciones=_ubicaciones_catalog(conn, tenant_id),
@@ -276,6 +347,12 @@ def exportar(tipo, formato):
                         'total_items', 'total_unidades']
             filas = _pedidos(conn, tenant_id)
             nombre_archivo = 'pedidos'
+        elif tipo == 'reposicion':
+            columnas = ['codigo', 'nombre', 'unidad', 'situacion', 'disponible', 'entrando', 'por_recibir',
+                        'proyectado', 'stock_minimo', 'stock_reposicion', 'stock_maximo', 'sugerido',
+                        'proveedor_habitual']
+            filas = sugerencia_reposicion(conn, tenant_id)
+            nombre_archivo = 'sugerencia_reposicion'
         else:
             from flask import flash, redirect, url_for
             flash('Tipo de reporte no valido.', 'error')

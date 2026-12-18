@@ -67,7 +67,7 @@
                 <tbody>
                     <tr><td>Stock</td><td class="sin-corte"><code>/stockcontable</code></td><td class="sin-corte"><code>modules/stockcontable.py</code></td><td><a href="stock.html">Stock</a></td></tr>
                     <tr><td>Inventario</td><td class="sin-corte"><code>/inventario</code></td><td class="sin-corte"><code>modules/inventario.py</code></td><td>Conteo por ubicación: se crea, se cuenta cada línea, se cierra y, cerrado, <strong>Ajustar stock</strong> lleva el stock a lo contado y lo registra en <code>stock_movimientos</code>. Listado con rango de fechas en el servidor.</td></tr>
-                    <tr><td>Reportes</td><td class="sin-corte"><code>/reportes</code></td><td class="sin-corte"><code>modules/reportes.py</code></td><td>Stock actual, movimientos (auditoría sobre <code>stock_movimientos</code>), recepciones y pedidos. Exportación CSV, XLSX o JSON desde <code>/reportes/exportar/&lt;tipo&gt;/&lt;formato&gt;</code>.</td></tr>
+                    <tr><td>Reportes</td><td class="sin-corte"><code>/reportes</code></td><td class="sin-corte"><code>modules/reportes.py</code></td><td>Stock actual, movimientos (auditoría sobre <code>stock_movimientos</code>), recepciones, pedidos y sugerencia de reposición (<code>sugerencia_reposicion</code>: stock Libre Venta disponible + entrando + por recibir de recepciones abiertas contra el punto de reposición o el mínimo; sugiere completar hasta el máximo). Exportación CSV, XLSX o JSON desde <code>/reportes/exportar/&lt;tipo&gt;/&lt;formato&gt;</code>.</td></tr>
                 </tbody>
             </table>
         </div>

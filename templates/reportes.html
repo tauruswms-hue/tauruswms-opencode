@@ -3,6 +3,7 @@
 {% block title %}Reportes{% endblock %}
 
 {% block content %}
+{% macro cant(valor) %}{{ '{:,.4f}'.format(valor).rstrip('0').rstrip('.') }}{% endmacro %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
 
 <style>
@@ -51,6 +52,8 @@
 }
 .tab-btn:hover { background: #edf2f7; }
 .tab-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+
+.reposicion-ayuda { margin: 0 0 10px; color: #718096; font-size: .85rem; }
 
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -112,7 +115,7 @@
 }
 .btn-filtrar:hover { background: #2c5282; }
 
-.badge { padding: 3px 8px; border-radius: 12px; font-size: .78rem; font-weight: 600; }
+.badge { padding: 3px 8px; border-radius: 12px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .badge-success  { background: #d4edda; color: #155724; }
 .badge-warning  { background: #fff3cd; color: #856404; }
 .badge-danger   { background: #f8d7da; color: #721c24; }
@@ -155,6 +158,10 @@
         <h4>Movimientos auditados</h4>
         <div class="stat-num">{{ kpis.movimientos_total }}</div>
     </div>
+    <div class="stat-mini" style="border-left-color: #dd6b20;">
+        <h4>Materiales a reponer</h4>
+        <div class="stat-num">{{ reposicion|length }}</div>
+    </div>
 </div>
 
 <div class="tabs-reportes">
@@ -162,6 +169,7 @@
     <button type="button" class="tab-btn" data-tab="tab-movimientos">Auditoría de movimientos</button>
     <button type="button" class="tab-btn" data-tab="tab-recepciones">Recepciones</button>
     <button type="button" class="tab-btn" data-tab="tab-pedidos">Pedidos</button>
+    <button type="button" class="tab-btn" data-tab="tab-reposicion">Reposición{% if reposicion %} ({{ reposicion|length }}){% endif %}</button>
 </div>
 
 {# Stock actual #}
@@ -405,6 +413,55 @@
     </div>
 </div>
 
+{# Sugerencia de reposición #}
+<div class="tab-panel" id="tab-reposicion">
+    <div class="card tabla-card">
+        <div class="card-toolbar">
+            <h2><i class="fas fa-truck-loading"></i> Sugerencia de reposición</h2>
+            <div class="export-btns">
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='csv') }}"><i class="fas fa-file-csv"></i> CSV</a>
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='xlsx') }}"><i class="fas fa-file-excel"></i> XLSX</a>
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='reposicion', formato='json') }}"><i class="fas fa-code"></i> JSON</a>
+            </div>
+        </div>
+        <p class="reposicion-ayuda">Materiales activos cuyo stock Libre Venta (disponible, más lo que está entrando y lo que falta recibir de recepciones abiertas) llegó al punto de reposición, o al mínimo si no tiene punto. La cantidad sugerida completa hasta el máximo. Los valores se cargan en la ficha de cada material.</p>
+        <table id="tabla-reposicion" class="display" style="width:100%">
+            <thead>
+                <tr>
+                    <th scope="col">Material</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Situación</th>
+                    <th scope="col" class="text-right">Disponible</th>
+                    <th scope="col" class="text-right">En camino</th>
+                    <th scope="col" class="text-right">Mínimo</th>
+                    <th scope="col" class="text-right">Punto</th>
+                    <th scope="col" class="text-right">Máximo</th>
+                    <th scope="col" class="text-right">Sugerido</th>
+                    <th scope="col">Unidad</th>
+                    <th scope="col">Proveedor habitual</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reposicion %}
+                <tr>
+                    <td>{{ r.codigo }}</td>
+                    <td>{{ r.nombre }}</td>
+                    <td><span class="badge {{ 'badge-danger' if r.bajo_minimo else 'badge-warning' }}">{{ r.situacion }}</span></td>
+                    <td class="text-right mono">{{ cant(r.disponible) }}</td>
+                    <td class="text-right mono">{{ cant(r.entrando + r.por_recibir) }}</td>
+                    <td class="text-right mono">{{ cant(r.stock_minimo or 0) }}</td>
+                    <td class="text-right mono">{{ cant(r.punto) }}</td>
+                    <td class="text-right mono">{{ cant(r.stock_maximo) if r.stock_maximo else '' }}</td>
+                    <td class="text-right mono"><strong>{{ cant(r.sugerido) }}</strong></td>
+                    <td>{{ r.unidad or '' }}</td>
+                    <td>{{ r.proveedor_habitual or '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <script src="{{ url_for('static', filename='vendor/datatables/js/jquery.dataTables.min.js') }}"></script>
 <script>
 $(document).ready(function() {
@@ -413,23 +470,35 @@ $(document).ready(function() {
         $(this).addClass('active');
         $('.tab-panel').removeClass('active');
         $('#' + $(this).data('tab')).addClass('active');
+        $($.fn.dataTable.tables(true)).DataTable().columns.adjust();
     });
 
     var order_map = {
         '#tabla-stock': [[0, 'asc']],
         '#tabla-movimientos': [[0, 'desc']],
         '#tabla-recepciones': [[2, 'desc']],
-        '#tabla-pedidos': [[2, 'desc']]
+        '#tabla-pedidos': [[2, 'desc']],
+        '#tabla-reposicion': []   // ya viene ordenada por urgencia
     };
     Object.keys(order_map).forEach(function(sel) {
         if ($(sel).length) {
             $(sel).DataTable({
                 order: order_map[sel],
                 pageLength: 15,
+                lengthMenu: [15, 25, 50, 100],
+                scrollX: true,
+                autoWidth: false,
                 language: DataTablesEs
             });
         }
     });
+    $(window).on('resize orientationchange', function() {
+        $($.fn.dataTable.tables(true)).DataTable().columns.adjust();
+    });
+
+    // #reposicion (u otra pestaña) en la dirección abre esa pestaña
+    var pestana = $('.tab-btn[data-tab="tab-' + location.hash.slice(1) + '"]');
+    if (location.hash && pestana.length) { pestana.trigger('click'); }
 });
 </script>
 {% endblock %}
