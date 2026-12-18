@@ -313,9 +313,11 @@ CREATE TABLE `stock_movimientos` (
     `lote` varchar(100),
     `tipo_stock` varchar(50),
     `cantidad` decimal(15,4),
-    `detalle` varchar(500)
+    `detalle` varchar(500),
+    `salida_publicada` TINYINT(1) NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_stockmov_tenant` ON `stock_movimientos` (`tenant_id`);
+CREATE INDEX `idx_stockmov_salida` ON `stock_movimientos` (`accion`, `salida_publicada`);
 CREATE INDEX `idx_stockmov_fecha` ON `stock_movimientos` (`fecha`);
 CREATE INDEX `idx_stockmov_material` ON `stock_movimientos` (`id_material`);
 CREATE INDEX `idx_stockmov_ubicacion` ON `stock_movimientos` (`id_ubicacion`);
@@ -347,6 +349,7 @@ CREATE TABLE `recepciones_cabecera` (
     `usuario_creacion` varchar(100) NOT NULL,
     `usuario_cierre` varchar(100),
     `tenant_id` int,
+    `salida_publicada` TINYINT(1) NOT NULL DEFAULT FALSE,
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_recepciones_numero_tenant` (`numero`, `tenant_id`),
@@ -354,6 +357,7 @@ CREATE TABLE `recepciones_cabecera` (
     CONSTRAINT `fk_recepciones_cabecera_id_ubicacion_recep` FOREIGN KEY (`id_ubicacion_recep`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_recepciones_cabecera_id_ubicacion_destino` FOREIGN KEY (`id_ubicacion_destino`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_rec_salida` ON `recepciones_cabecera` (`estado`, `salida_publicada`);
 CREATE INDEX `idx_rec_proveedor` ON `recepciones_cabecera` (`id_proveedor`);
 CREATE INDEX `idx_rec_referencia` ON `recepciones_cabecera` (`id_proveedor`, `referencia_externa`);
 CREATE INDEX `idx_rec_estado` ON `recepciones_cabecera` (`estado`);
@@ -403,6 +407,7 @@ CREATE TABLE `pedidos_cabecera` (
     `fecha_despacho` datetime,
     `usuario_despacho` varchar(100),
     `tenant_id` int,
+    `salida_estado` varchar(20),
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_pedidos_nro_tenant` (`nro_pedido`, `tenant_id`),

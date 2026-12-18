@@ -617,9 +617,11 @@ CREATE TABLE `stock_movimientos` (
     `lote` varchar(100),
     `tipo_stock` varchar(50),
     `cantidad` decimal(15,4),
-    `detalle` varchar(500)
+    `detalle` varchar(500),
+    `salida_publicada` TINYINT(1) NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_stockmov_tenant` ON `stock_movimientos` (`tenant_id`);
+CREATE INDEX `idx_stockmov_salida` ON `stock_movimientos` (`accion`, `salida_publicada`);
 CREATE INDEX `idx_stockmov_fecha` ON `stock_movimientos` (`fecha`);
 CREATE INDEX `idx_stockmov_material` ON `stock_movimientos` (`id_material`);
 CREATE INDEX `idx_stockmov_ubicacion` ON `stock_movimientos` (`id_ubicacion`);
@@ -651,6 +653,7 @@ CREATE TABLE `recepciones_cabecera` (
     `usuario_creacion` varchar(100) NOT NULL,
     `usuario_cierre` varchar(100),
     `tenant_id` int,
+    `salida_publicada` TINYINT(1) NOT NULL DEFAULT FALSE,
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_recepciones_numero_tenant` (`numero`, `tenant_id`),
@@ -658,6 +661,7 @@ CREATE TABLE `recepciones_cabecera` (
     CONSTRAINT `fk_recepciones_cabecera_id_ubicacion_recep` FOREIGN KEY (`id_ubicacion_recep`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_recepciones_cabecera_id_ubicacion_destino` FOREIGN KEY (`id_ubicacion_destino`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_rec_salida` ON `recepciones_cabecera` (`estado`, `salida_publicada`);
 CREATE INDEX `idx_rec_proveedor` ON `recepciones_cabecera` (`id_proveedor`);
 CREATE INDEX `idx_rec_referencia` ON `recepciones_cabecera` (`id_proveedor`, `referencia_externa`);
 CREATE INDEX `idx_rec_estado` ON `recepciones_cabecera` (`estado`);
@@ -707,6 +711,7 @@ CREATE TABLE `pedidos_cabecera` (
     `fecha_despacho` datetime,
     `usuario_despacho` varchar(100),
     `tenant_id` int,
+    `salida_estado` varchar(20),
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_pedidos_nro_tenant` (`nro_pedido`, `tenant_id`),
@@ -1023,6 +1028,67 @@ CREATE TABLE `intercambio_recepciones` (
 CREATE INDEX `idx_int_rec_tenant` ON `intercambio_recepciones` (`tenant_codigo`);
 CREATE INDEX `idx_int_rec_estado` ON `intercambio_recepciones` (`estado`);
 CREATE INDEX `idx_int_rec_ref` ON `intercambio_recepciones` (`proveedor_codigo`, `referencia_externa`);
+
+-- --- intercambio_salida_recepciones ---;
+CREATE TABLE `intercambio_salida_recepciones` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_recepcion_wms` int NOT NULL,
+    `numero_recepcion` varchar(30) NOT NULL,
+    `proveedor_codigo` varchar(50) NOT NULL,
+    `referencia_externa` varchar(50),
+    `fecha_cierre` datetime,
+    `usuario_cierre` varchar(100),
+    `items_json` text NOT NULL,
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_rec` (`tenant_codigo`, `id_recepcion_wms`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_rec_estado` ON `intercambio_salida_recepciones` (`estado`);
+CREATE INDEX `idx_int_sal_rec_ref` ON `intercambio_salida_recepciones` (`proveedor_codigo`, `referencia_externa`);
+
+-- --- intercambio_salida_pedidos ---;
+CREATE TABLE `intercambio_salida_pedidos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_pedido_wms` int NOT NULL,
+    `nro_pedido` varchar(20) NOT NULL,
+    `cliente_codigo` varchar(100) NOT NULL,
+    `evento` ENUM('preparado','despachado','anulado') NOT NULL,
+    `fecha_evento` datetime,
+    `usuario` varchar(100),
+    `items_json` text NOT NULL,
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_ped` (`tenant_codigo`, `id_pedido_wms`, `evento`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_ped_estado` ON `intercambio_salida_pedidos` (`estado`);
+CREATE INDEX `idx_int_sal_ped_nro` ON `intercambio_salida_pedidos` (`nro_pedido`);
+
+-- --- intercambio_salida_stock ---;
+CREATE TABLE `intercambio_salida_stock` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_movimiento_wms` bigint NOT NULL,
+    `tipo` varchar(30) NOT NULL,
+    `fecha_movimiento` datetime NOT NULL,
+    `usuario` varchar(100),
+    `material_codigo` varchar(100),
+    `ubicacion_codigo` varchar(100),
+    `contenedor` varchar(10),
+    `lote` varchar(100),
+    `tipo_stock` varchar(50),
+    `cantidad` decimal(15,4) NOT NULL,
+    `detalle` varchar(500),
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_stock` (`tenant_codigo`, `id_movimiento_wms`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_stock_estado` ON `intercambio_salida_stock` (`estado`);
+CREATE INDEX `idx_int_sal_stock_material` ON `intercambio_salida_stock` (`material_codigo`);
 
 -- --- intercambio_log ---;
 CREATE TABLE `intercambio_log` (

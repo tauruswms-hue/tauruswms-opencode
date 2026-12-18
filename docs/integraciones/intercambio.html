@@ -119,6 +119,67 @@ VALUES ('EMPRESA', 'PROV001', 'R-0001-00045678', 'R-01',
                 (<code>REC-AAAA-NNNNN</code>), para que el sistema de gestión sepa qué número le dio el WMS.</li>
         </ul>
 
+        <h2>Salida hacia el sistema de gestión</h2>
+        <p>En sentido contrario, el WMS publica en <code>taurus_intercambio</code> lo que el sistema de gestión necesita
+        para facturar y reponer. El sistema de gestión lee las filas con <code>estado = 'pendiente'</code> y, cuando
+        las procesó, las marca:</p>
+<pre><code>SELECT * FROM intercambio_salida_pedidos WHERE tenant_codigo = 'EMPRESA' AND estado = 'pendiente' ORDER BY id;
+UPDATE intercambio_salida_pedidos SET estado = 'leido', fecha_leido = NOW() WHERE id IN (...);</code></pre>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Tabla</th><th>Una fila por</th><th>Clave única</th><th>Contenido</th></tr></thead>
+                <tbody>
+                    <tr><td><code>intercambio_salida_recepciones</code></td><td>Recepción cerrada (estado Cerrada o
+                        Confirmada).</td><td><code>tenant_codigo</code> + <code>id_recepcion_wms</code></td>
+                        <td><code>numero_recepcion</code>, <code>proveedor_codigo</code>, <code>referencia_externa</code>
+                        (la del remito u OC anunciado), <code>fecha_cierre</code>, <code>usuario_cierre</code> e
+                        <code>items_json</code>.</td></tr>
+                    <tr><td><code>intercambio_salida_pedidos</code></td><td>Evento del pedido: <code>preparado</code>,
+                        <code>despachado</code> o <code>anulado</code>.</td><td><code>tenant_codigo</code> +
+                        <code>id_pedido_wms</code> + <code>evento</code></td>
+                        <td><code>nro_pedido</code>, <code>cliente_codigo</code>, <code>fecha_evento</code>,
+                        <code>usuario</code> e <code>items_json</code>.</td></tr>
+                    <tr><td><code>intercambio_salida_stock</code></td><td>Ajuste de stock: <code>AJUSTE</code> (manual),
+                        <code>AJUSTE_INVENTARIO</code> o <code>IMPORTACION</code>.</td><td><code>tenant_codigo</code> +
+                        <code>id_movimiento_wms</code></td>
+                        <td><code>tipo</code>, <code>fecha_movimiento</code>, <code>material_codigo</code>,
+                        <code>ubicacion_codigo</code>, <code>contenedor</code>, <code>lote</code>,
+                        <code>tipo_stock</code>, <code>cantidad</code> (con signo: positiva entra, negativa sale) y
+                        <code>detalle</code>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p><code>items_json</code> de una recepción: lista de
+        <code>{material_codigo, contenedor, lote, fecha_vencimiento, tipo_stock, cantidad_esperada, cantidad_recibida}</code>
+        (<code>lote</code> es <code>null</code> en los materiales sin trazabilidad). De un pedido: lista de
+        <code>{material_codigo, tipo_stock, cantidad_pedida, cantidad_preparada}</code>.</p>
+
+        <h3>Cuándo se publica</h3>
+        <ul>
+            <li>Al final de cada proceso de Intercambio (botón del WMS, panel admin y
+                <code>procesar_intercambio.py</code>), después de aplicar lo recibido. Desde el WMS se publica solo
+                la empresa del usuario.</li>
+            <li>Se publica desde el estado ya grabado en el WMS: cada documento lleva su marca
+                (<code>recepciones_cabecera.salida_publicada</code>, <code>pedidos_cabecera.salida_estado</code>,
+                <code>stock_movimientos.salida_publicada</code>). Si la base de intercambio no responde, no se pierde
+                nada: sale en el próximo proceso.</li>
+            <li>Cada evento sale una sola vez: primero se inserta en intercambio y después se marca en el WMS; si algo
+                corta en el medio, la clave única descarta la repetición.</li>
+            <li>Un pedido que pasa a Despachado sin que se haya publicado su preparación genera los dos eventos,
+                <code>preparado</code> y <code>despachado</code>. La fecha del preparado es la de la última OMC
+                confirmada del pedido.</li>
+            <li>La salida empieza con la migración <code>add_salida_wms.sql</code>: lo que ya estaba cerrado,
+                preparado, despachado, anulado o ajustado se marca como publicado y no se vuelca.</li>
+            <li>Cada corrida publica hasta 500 documentos por tipo (2000 ajustes); el resto sale en la siguiente.</li>
+            <li>Lo publicado y lo que falló quedan en <code>intercambio_log</code> (módulos
+                <code>salida_recepciones</code>, <code>salida_pedidos</code> y <code>salida_stock</code>), y la
+                pantalla de Intercambio muestra lo publicado y si ya se leyó.</li>
+        </ul>
+        <div class="aviso">
+            <p>El despacho informa las cantidades por material, no los lotes ni los contenedores que salieron. Las
+            filas de salida no se borran solas: el sistema de gestión puede depurar las leídas.</p>
+        </div>
+
         <h2>Cómo se dispara</h2>
         <div class="tabla-scroll">
             <table>

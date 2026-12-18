@@ -20,6 +20,11 @@
     .badge-pendiente { background: #f39c12; color: white; }
     .badge-procesado { background: #27ae60; color: white; }
     table.dataTable tbody td { font-size: 0.88rem; padding: 4px 6px; }
+    .salida-encabezado { display: flex; justify-content: space-between; align-items: center;
+                         flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .salida-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .salida-chips .badge { font-size: 0.82rem; padding: 5px 9px; }
+    .salida-ayuda { color: #666; font-size: 0.88rem; margin: 0 0 12px 0; }
     @media (max-width: 768px) {
         .int-container { padding: 0 0 16px 0; }
         .int-header { margin: 0 0 16px 0; padding: 8px 0; position: static; }
@@ -144,6 +149,61 @@
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <div class="int-card">
+        <div class="salida-encabezado">
+            <h5 style="margin:0;"><i class="fas fa-file-export"></i> Salida hacia el sistema de gestión</h5>
+            {% if salida_conteo is not none %}
+            <div class="salida-chips">
+                <span class="badge badge-pendiente">Sin leer: {{ salida_conteo.get('pendiente', 0) }}</span>
+                <span class="badge badge-procesado">Leídos: {{ salida_conteo.get('leido', 0) }}</span>
+            </div>
+            {% endif %}
+        </div>
+        <p class="salida-ayuda">Recepciones cerradas, pedidos preparados, despachados o anulados y ajustes de stock que el WMS publica para el sistema de gestión. Se publican al procesar; el sistema de gestión los marca como leídos.</p>
+        {% if salida_conteo is none %}
+        <div class="alert alert-warning" role="alert" style="margin:0;">
+            <i class="fas fa-exclamation-triangle"></i> No están las tablas de salida en la base de intercambio. Hay que aplicar la migración <code>add_intercambio_salida.sql</code>.
+        </div>
+        {% else %}
+        <div class="table-responsive" style="overflow-x:auto;">
+            <table class="display cell-border hover stripe" style="width:100%;" data-vacio="Todavía no se publicó nada.">
+                <thead>
+                    <tr>
+                        <th scope="col">Publicado</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Empresa</th>
+                        <th scope="col">Referencia</th>
+                        <th scope="col">Detalle</th>
+                        <th scope="col">Evento</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Leído</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in salida %}
+                    <tr>
+                        <td data-order="{{ s.fecha_generado.strftime('%Y%m%d%H%M%S') if s.fecha_generado else '' }}">{{ s.fecha_generado.strftime('%d/%m/%Y %H:%M') if s.fecha_generado else '-' }}</td>
+                        <td><span class="badge bg-secondary">{{ s.tipo }}</span></td>
+                        <td><code>{{ s.tenant_codigo }}</code></td>
+                        <td><code>{{ s.referencia or '-' }}</code></td>
+                        <td>{{ s.detalle or '-' }}</td>
+                        <td>{{ s.evento }}</td>
+                        <td>
+                            {% if s.estado == 'leido' %}
+                                <span class="badge badge-procesado">Leído</span>
+                            {% else %}
+                                <span class="badge badge-pendiente">Sin leer</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ s.fecha_leido.strftime('%d/%m/%Y %H:%M') if s.fecha_leido else '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
     </div>
 
     <div class="int-card">

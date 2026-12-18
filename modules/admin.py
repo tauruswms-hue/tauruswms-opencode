@@ -26,6 +26,7 @@ from modules.db_config import (
 )
 from modules.intercambio import (
     MODULOS,
+    mensajes_salida,
     procesar_intercambio,
     reintentar_todo,
 )
@@ -1278,8 +1279,11 @@ def intercambio_procesar():
         else:
             flash(f"Intercambio procesado: {resultado['procesados']} aplicados, "
                   f"{resultado['errores']} con error.", 'warning')
+        for categoria, mensaje in mensajes_salida(resultado):
+            flash(mensaje, categoria)
         log_audit('PROCESS', 'intercambio',
-                  {'procesados': resultado['procesados'], 'errores': resultado['errores']})
+                  {'procesados': resultado['procesados'], 'errores': resultado['errores'],
+                   'salida_publicados': resultado['salida_publicados']})
     except Exception:
         logging.exception('Error al procesar el intercambio desde el panel')
         flash('No se pudo procesar el intercambio. Revise los logs.', 'danger')

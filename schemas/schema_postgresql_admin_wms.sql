@@ -617,9 +617,11 @@ CREATE TABLE "stock_movimientos" (
     "lote" VARCHAR(100),
     "tipo_stock" VARCHAR(50),
     "cantidad" decimal(15,4),
-    "detalle" VARCHAR(500)
+    "detalle" VARCHAR(500),
+    "salida_publicada" BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX "idx_stockmov_tenant" ON "stock_movimientos" ("tenant_id");
+CREATE INDEX "idx_stockmov_salida" ON "stock_movimientos" ("accion", "salida_publicada");
 CREATE INDEX "idx_stockmov_fecha" ON "stock_movimientos" ("fecha");
 CREATE INDEX "idx_stockmov_material" ON "stock_movimientos" ("id_material");
 CREATE INDEX "idx_stockmov_ubicacion" ON "stock_movimientos" ("id_ubicacion");
@@ -651,12 +653,14 @@ CREATE TABLE "recepciones_cabecera" (
     "usuario_creacion" VARCHAR(100) NOT NULL,
     "usuario_cierre" VARCHAR(100),
     "tenant_id" INTEGER,
+    "salida_publicada" BOOLEAN NOT NULL DEFAULT FALSE,
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_recepciones_cabecera_id_proveedor" FOREIGN KEY ("id_proveedor") REFERENCES "proveedores" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "fk_recepciones_cabecera_id_ubicacion_recep" FOREIGN KEY ("id_ubicacion_recep") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "fk_recepciones_cabecera_id_ubicacion_destino" FOREIGN KEY ("id_ubicacion_destino") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
+CREATE INDEX "idx_rec_salida" ON "recepciones_cabecera" ("estado", "salida_publicada");
 CREATE UNIQUE INDEX "uk_recepciones_numero_tenant" ON "recepciones_cabecera" ("numero", "tenant_id");
 CREATE INDEX "idx_rec_proveedor" ON "recepciones_cabecera" ("id_proveedor");
 CREATE INDEX "idx_rec_referencia" ON "recepciones_cabecera" ("id_proveedor", "referencia_externa");
@@ -707,6 +711,7 @@ CREATE TABLE "pedidos_cabecera" (
     "fecha_despacho" datetime,
     "usuario_despacho" VARCHAR(100),
     "tenant_id" INTEGER,
+    "salida_estado" VARCHAR(20),
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_pedidos_cabecera_id_cliente" FOREIGN KEY ("id_cliente") REFERENCES "clientes" ("id_cliente") ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -1023,6 +1028,67 @@ CREATE TABLE "intercambio_recepciones" (
 CREATE INDEX "idx_int_rec_tenant" ON "intercambio_recepciones" ("tenant_codigo");
 CREATE INDEX "idx_int_rec_estado" ON "intercambio_recepciones" ("estado");
 CREATE INDEX "idx_int_rec_ref" ON "intercambio_recepciones" ("proveedor_codigo", "referencia_externa");
+
+-- --- intercambio_salida_recepciones ---;
+CREATE TABLE "intercambio_salida_recepciones" (
+    "id" SERIAL,
+    "tenant_codigo" VARCHAR(20) NOT NULL,
+    "id_recepcion_wms" INTEGER NOT NULL,
+    "numero_recepcion" VARCHAR(30) NOT NULL,
+    "proveedor_codigo" VARCHAR(50) NOT NULL,
+    "referencia_externa" VARCHAR(50),
+    "fecha_cierre" datetime,
+    "usuario_cierre" VARCHAR(100),
+    "items_json" text NOT NULL,
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK ("estado" IN ('pendiente','leido')),
+    "fecha_generado" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_leido" datetime
+);
+CREATE UNIQUE INDEX "uk_int_sal_rec" ON "intercambio_salida_recepciones" ("tenant_codigo", "id_recepcion_wms");
+CREATE INDEX "idx_int_sal_rec_estado" ON "intercambio_salida_recepciones" ("estado");
+CREATE INDEX "idx_int_sal_rec_ref" ON "intercambio_salida_recepciones" ("proveedor_codigo", "referencia_externa");
+
+-- --- intercambio_salida_pedidos ---;
+CREATE TABLE "intercambio_salida_pedidos" (
+    "id" SERIAL,
+    "tenant_codigo" VARCHAR(20) NOT NULL,
+    "id_pedido_wms" INTEGER NOT NULL,
+    "nro_pedido" VARCHAR(20) NOT NULL,
+    "cliente_codigo" VARCHAR(100) NOT NULL,
+    "evento" VARCHAR(50) NOT NULL CHECK ("evento" IN ('preparado','despachado','anulado')),
+    "fecha_evento" datetime,
+    "usuario" VARCHAR(100),
+    "items_json" text NOT NULL,
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK ("estado" IN ('pendiente','leido')),
+    "fecha_generado" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_leido" datetime
+);
+CREATE UNIQUE INDEX "uk_int_sal_ped" ON "intercambio_salida_pedidos" ("tenant_codigo", "id_pedido_wms", "evento");
+CREATE INDEX "idx_int_sal_ped_estado" ON "intercambio_salida_pedidos" ("estado");
+CREATE INDEX "idx_int_sal_ped_nro" ON "intercambio_salida_pedidos" ("nro_pedido");
+
+-- --- intercambio_salida_stock ---;
+CREATE TABLE "intercambio_salida_stock" (
+    "id" SERIAL,
+    "tenant_codigo" VARCHAR(20) NOT NULL,
+    "id_movimiento_wms" BIGSERIAL NOT NULL,
+    "tipo" VARCHAR(30) NOT NULL,
+    "fecha_movimiento" datetime NOT NULL,
+    "usuario" VARCHAR(100),
+    "material_codigo" VARCHAR(100),
+    "ubicacion_codigo" VARCHAR(100),
+    "contenedor" VARCHAR(10),
+    "lote" VARCHAR(100),
+    "tipo_stock" VARCHAR(50),
+    "cantidad" decimal(15,4) NOT NULL,
+    "detalle" VARCHAR(500),
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK ("estado" IN ('pendiente','leido')),
+    "fecha_generado" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_leido" datetime
+);
+CREATE UNIQUE INDEX "uk_int_sal_stock" ON "intercambio_salida_stock" ("tenant_codigo", "id_movimiento_wms");
+CREATE INDEX "idx_int_sal_stock_estado" ON "intercambio_salida_stock" ("estado");
+CREATE INDEX "idx_int_sal_stock_material" ON "intercambio_salida_stock" ("material_codigo");
 
 -- --- intercambio_log ---;
 CREATE TABLE "intercambio_log" (

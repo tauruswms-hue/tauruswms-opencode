@@ -154,6 +154,9 @@ BASES = [
                 contra <a href="diagrama-wms.html">taurus_wms</a> al aplicar el registro.</li>
             <li><strong><code>tenant_codigo</code></strong> se resuelve contra <code>tenants.codigo</code> de
                 <a href="diagrama-admin.html">taurus_admin</a>.</li>
+            <li><strong>Las tablas <code>intercambio_salida_*</code> van en sentido contrario:</strong> el WMS
+                publica recepciones cerradas, eventos de pedidos y ajustes de stock, y el sistema de gestión los lee
+                y los marca <code>estado = 'leido'</code>.</li>
             <li><code>intercambio_log</code> guarda el historial de ejecuciones del proceso.</li>
         </ul>
         <p>El funcionamiento completo está en <a href="../../integraciones/intercambio.html">Intercambio</a>.</p>
@@ -167,6 +170,9 @@ BASES = [
             'intercambio_clientes': ('id_cliente_wms', 'clientes.id_cliente'),
             'intercambio_pedidos': ('id_pedido_wms', 'pedidos_cabecera.id_pedido'),
             'intercambio_recepciones': ('id_recepcion_wms', 'recepciones_cabecera.id_recepcion'),
+            'intercambio_salida_recepciones': ('id_recepcion_wms', 'recepciones_cabecera.id_recepcion'),
+            'intercambio_salida_pedidos': ('id_pedido_wms', 'pedidos_cabecera.id_pedido'),
+            'intercambio_salida_stock': ('id_movimiento_wms', 'stock_movimientos.id'),
         },
     },
 ]

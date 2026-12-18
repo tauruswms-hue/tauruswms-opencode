@@ -41,6 +41,7 @@ from modules.db_config import (
 )
 from modules.errores import error_interno
 from modules.estados import tomar_estado
+from modules.intercambio_salida import publicar_salida, resumen_salida
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
 from modules.recepciones import crear_cabecera_recepcion, recepcion_con_referencia, referencia_externa
 from modules.sql_dialect import execute_insert, in_clause_sql, set_engine
@@ -1070,13 +1071,18 @@ def procesar_intercambio_pedidos(tenant_id=None, conn_int=None, conn_wms=None,
 
 
 def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
-                         conn_admin=None, usuario=None, modulos=None):
-    """Procesa todos los modulos de intercambio en orden de dependencia.
+                         conn_admin=None, usuario=None, modulos=None, salida=None):
+    """Procesa todos los modulos de intercambio en orden de dependencia y publica la salida.
 
     Orden por defecto (ORDEN_PROCESO): rutas -> transportes -> transporte_rutas -> clientes ->
-    materiales -> recepciones -> pedidos.
-    Devuelve dict {procesados, errores, errores_detalle, aviso}.
+    materiales -> recepciones -> pedidos. Después publica la salida hacia el sistema de
+    gestión (modules/intercambio_salida.py), salvo salida=False; por defecto solo se publica
+    en la corrida completa (sin `modulos`).
+    Devuelve dict {procesados, errores, errores_detalle, aviso, salida_publicados,
+    salida_errores, aviso_salida}.
     """
+    if salida is None:
+        salida = modulos is None
     if modulos is None:
         modulos = ORDEN_PROCESO
 
@@ -1091,7 +1097,8 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
     if conn_admin is None:
         conn_admin = _get_admin_connection()
 
-    total = {'procesados': 0, 'errores': 0, 'errores_detalle': [], 'aviso': None}
+    total = {'procesados': 0, 'errores': 0, 'errores_detalle': [], 'aviso': None,
+             'salida_publicados': 0, 'salida_errores': 0, 'aviso_salida': None}
     try:
         for modulo in modulos:
             conf = MODULOS.get(modulo)
@@ -1105,6 +1112,8 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
             total['errores_detalle'].extend(res['errores_detalle'])
             if res.get('aviso'):
                 total['aviso'] = res['aviso']
+        if salida and not total['aviso']:
+            _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario)
     finally:
         if cerrar_int:
             conn_int.close()
@@ -1114,6 +1123,40 @@ def procesar_intercambio(tenant_id=None, conn_int=None, conn_wms=None,
             conn_admin.close()
 
     return total
+
+
+def mensajes_salida(resultado):
+    """Avisos de la salida para la pantalla: [(categoría, mensaje)]."""
+    if resultado.get('aviso_salida'):
+        return [('danger', resultado['aviso_salida'])]
+    mensajes = []
+    if resultado.get('salida_publicados'):
+        mensajes.append(('info', f"Salida: {resultado['salida_publicados']} registro(s) publicados "
+                                 'para el sistema de gestión.'))
+    if resultado.get('salida_errores'):
+        mensajes.append(('warning', f"Salida: {resultado['salida_errores']} documento(s) no se pudieron "
+                                    'publicar; se reintentan en el próximo proceso (detalle en el historial).'))
+    return mensajes
+
+
+def _publicar_y_registrar(total, tenant_id, conn_int, conn_wms, conn_admin, usuario):
+    """Publica la salida y deja en el historial una fila por módulo y empresa con movimiento.
+
+    Si la salida falla (por ejemplo, faltan las tablas de salida), lo de entrada ya quedó
+    aplicado: se avisa y se sigue.
+    """
+    try:
+        res = publicar_salida(tenant_id, conn_int, conn_wms, conn_admin)
+    except Exception:
+        logger.exception('No se pudo publicar la salida de Intercambio')
+        total['aviso_salida'] = ('No se pudo publicar la salida hacia el sistema de gestión. '
+                                 'Lo recibido se aplicó igual; revise el log del servidor.')
+        return
+    total['salida_publicados'] = res.publicados
+    total['salida_errores'] = res.errores
+    for modulo, por_empresa in res.por_modulo.items():
+        if por_empresa:
+            _registrar_log(modulo, por_empresa, usuario)
 
 
 def reintentar_intercambio(ids=None, tenant_id=None, tabla='intercambio_materiales',
@@ -1265,6 +1308,14 @@ def listar():
         cursor_int.execute(
             f"SELECT * FROM intercambio_log WHERE {where_tenant} ORDER BY id DESC LIMIT 20", params_tenant)
         logs = cursor_int.fetchall()
+
+        try:
+            salida_conteo, salida = resumen_salida(cursor_int, where_tenant, params_tenant)
+        except Exception:
+            # Sin las tablas de salida (falta la migración add_intercambio_salida.sql) la pantalla sigue
+            logger.exception('No se pudo leer la salida de Intercambio')
+            conn_int.rollback()
+            salida_conteo, salida = None, []
     finally:
         if conn_admin is not None:
             conn_admin.close()
@@ -1274,6 +1325,8 @@ def listar():
                            conteo=conteo,
                            registros=registros,
                            logs=logs,
+                           salida_conteo=salida_conteo,
+                           salida=salida,
                            filtro=filtro,
                            modulo=modulo,
                            modulos=MODULOS,
@@ -1292,6 +1345,8 @@ def procesar():
         else:
             flash(f"Intercambio procesado: {resultado['procesados']} aplicados, "
                   f"{resultado['errores']} con error. Revise la lista de errores.", 'warning')
+        for categoria, mensaje in mensajes_salida(resultado):
+            flash(mensaje, categoria)
     except Exception as e:
         flash(error_interno("Error al procesar el intercambio", e), 'danger')
     return redirect(url_for('intercambio.listar'))

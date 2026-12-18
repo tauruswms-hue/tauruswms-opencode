@@ -183,6 +183,67 @@ CREATE INDEX IF NOT EXISTS "idx_int_rec_tenant" ON "intercambio_recepciones" ("t
 CREATE INDEX IF NOT EXISTS "idx_int_rec_estado" ON "intercambio_recepciones" ("estado");
 CREATE INDEX IF NOT EXISTS "idx_int_rec_ref" ON "intercambio_recepciones" ("proveedor_codigo", "referencia_externa");
 
+-- --- intercambio_salida_recepciones ---;
+CREATE TABLE IF NOT EXISTS "intercambio_salida_recepciones" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "id_recepcion_wms" INTEGER NOT NULL,
+    "numero_recepcion" TEXT NOT NULL,
+    "proveedor_codigo" TEXT NOT NULL,
+    "referencia_externa" TEXT,
+    "fecha_cierre" TEXT,
+    "usuario_cierre" TEXT,
+    "items_json" text NOT NULL,
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "fecha_generado" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_leido" TEXT,
+    UNIQUE ("tenant_codigo", "id_recepcion_wms")
+);
+CREATE INDEX IF NOT EXISTS "idx_int_sal_rec_estado" ON "intercambio_salida_recepciones" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_sal_rec_ref" ON "intercambio_salida_recepciones" ("proveedor_codigo", "referencia_externa");
+
+-- --- intercambio_salida_pedidos ---;
+CREATE TABLE IF NOT EXISTS "intercambio_salida_pedidos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "id_pedido_wms" INTEGER NOT NULL,
+    "nro_pedido" TEXT NOT NULL,
+    "cliente_codigo" TEXT NOT NULL,
+    "evento" TEXT NOT NULL,
+    "fecha_evento" TEXT,
+    "usuario" TEXT,
+    "items_json" text NOT NULL,
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "fecha_generado" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_leido" TEXT,
+    UNIQUE ("tenant_codigo", "id_pedido_wms", "evento")
+);
+CREATE INDEX IF NOT EXISTS "idx_int_sal_ped_estado" ON "intercambio_salida_pedidos" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_sal_ped_nro" ON "intercambio_salida_pedidos" ("nro_pedido");
+
+-- --- intercambio_salida_stock ---;
+CREATE TABLE IF NOT EXISTS "intercambio_salida_stock" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "tenant_codigo" TEXT NOT NULL,
+    "id_movimiento_wms" INTEGER NOT NULL,
+    "tipo" TEXT NOT NULL,
+    "fecha_movimiento" TEXT NOT NULL,
+    "usuario" TEXT,
+    "material_codigo" TEXT,
+    "ubicacion_codigo" TEXT,
+    "contenedor" TEXT,
+    "lote" TEXT,
+    "tipo_stock" TEXT,
+    "cantidad" REAL NOT NULL,
+    "detalle" TEXT,
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "fecha_generado" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_leido" TEXT,
+    UNIQUE ("tenant_codigo", "id_movimiento_wms")
+);
+CREATE INDEX IF NOT EXISTS "idx_int_sal_stock_estado" ON "intercambio_salida_stock" ("estado");
+CREATE INDEX IF NOT EXISTS "idx_int_sal_stock_material" ON "intercambio_salida_stock" ("material_codigo");
+
 -- --- intercambio_log ---;
 CREATE TABLE IF NOT EXISTS "intercambio_log" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,

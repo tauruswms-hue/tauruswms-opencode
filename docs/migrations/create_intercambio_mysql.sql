@@ -184,6 +184,67 @@ CREATE INDEX `idx_int_rec_tenant` ON `intercambio_recepciones` (`tenant_codigo`)
 CREATE INDEX `idx_int_rec_estado` ON `intercambio_recepciones` (`estado`);
 CREATE INDEX `idx_int_rec_ref` ON `intercambio_recepciones` (`proveedor_codigo`, `referencia_externa`);
 
+-- --- intercambio_salida_recepciones ---;
+CREATE TABLE `intercambio_salida_recepciones` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_recepcion_wms` int NOT NULL,
+    `numero_recepcion` varchar(30) NOT NULL,
+    `proveedor_codigo` varchar(50) NOT NULL,
+    `referencia_externa` varchar(50),
+    `fecha_cierre` datetime,
+    `usuario_cierre` varchar(100),
+    `items_json` text NOT NULL,
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_rec` (`tenant_codigo`, `id_recepcion_wms`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_rec_estado` ON `intercambio_salida_recepciones` (`estado`);
+CREATE INDEX `idx_int_sal_rec_ref` ON `intercambio_salida_recepciones` (`proveedor_codigo`, `referencia_externa`);
+
+-- --- intercambio_salida_pedidos ---;
+CREATE TABLE `intercambio_salida_pedidos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_pedido_wms` int NOT NULL,
+    `nro_pedido` varchar(20) NOT NULL,
+    `cliente_codigo` varchar(100) NOT NULL,
+    `evento` ENUM('preparado','despachado','anulado') NOT NULL,
+    `fecha_evento` datetime,
+    `usuario` varchar(100),
+    `items_json` text NOT NULL,
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_ped` (`tenant_codigo`, `id_pedido_wms`, `evento`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_ped_estado` ON `intercambio_salida_pedidos` (`estado`);
+CREATE INDEX `idx_int_sal_ped_nro` ON `intercambio_salida_pedidos` (`nro_pedido`);
+
+-- --- intercambio_salida_stock ---;
+CREATE TABLE `intercambio_salida_stock` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `tenant_codigo` varchar(20) NOT NULL,
+    `id_movimiento_wms` bigint NOT NULL,
+    `tipo` varchar(30) NOT NULL,
+    `fecha_movimiento` datetime NOT NULL,
+    `usuario` varchar(100),
+    `material_codigo` varchar(100),
+    `ubicacion_codigo` varchar(100),
+    `contenedor` varchar(10),
+    `lote` varchar(100),
+    `tipo_stock` varchar(50),
+    `cantidad` decimal(15,4) NOT NULL,
+    `detalle` varchar(500),
+    `estado` ENUM('pendiente','leido') NOT NULL DEFAULT 'pendiente',
+    `fecha_generado` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_leido` datetime,
+    UNIQUE KEY `uk_int_sal_stock` (`tenant_codigo`, `id_movimiento_wms`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_int_sal_stock_estado` ON `intercambio_salida_stock` (`estado`);
+CREATE INDEX `idx_int_sal_stock_material` ON `intercambio_salida_stock` (`material_codigo`);
+
 -- --- intercambio_log ---;
 CREATE TABLE `intercambio_log` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

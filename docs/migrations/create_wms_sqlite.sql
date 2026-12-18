@@ -312,9 +312,11 @@ CREATE TABLE IF NOT EXISTS "stock_movimientos" (
     "lote" TEXT,
     "tipo_stock" TEXT,
     "cantidad" REAL,
-    "detalle" TEXT
+    "detalle" TEXT,
+    "salida_publicada" INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS "idx_stockmov_tenant" ON "stock_movimientos" ("tenant_id");
+CREATE INDEX IF NOT EXISTS "idx_stockmov_salida" ON "stock_movimientos" ("accion", "salida_publicada");
 CREATE INDEX IF NOT EXISTS "idx_stockmov_fecha" ON "stock_movimientos" ("fecha");
 CREATE INDEX IF NOT EXISTS "idx_stockmov_material" ON "stock_movimientos" ("id_material");
 CREATE INDEX IF NOT EXISTS "idx_stockmov_ubicacion" ON "stock_movimientos" ("id_ubicacion");
@@ -346,6 +348,7 @@ CREATE TABLE IF NOT EXISTS "recepciones_cabecera" (
     "usuario_creacion" TEXT NOT NULL,
     "usuario_cierre" TEXT,
     "tenant_id" INTEGER,
+    "salida_publicada" INTEGER NOT NULL DEFAULT 0,
     "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
     "updated_at" TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE ("numero", "tenant_id"),
@@ -353,6 +356,7 @@ CREATE TABLE IF NOT EXISTS "recepciones_cabecera" (
     FOREIGN KEY ("id_ubicacion_recep") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     FOREIGN KEY ("id_ubicacion_destino") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
+CREATE INDEX IF NOT EXISTS "idx_rec_salida" ON "recepciones_cabecera" ("estado", "salida_publicada");
 CREATE INDEX IF NOT EXISTS "idx_rec_proveedor" ON "recepciones_cabecera" ("id_proveedor");
 CREATE INDEX IF NOT EXISTS "idx_rec_referencia" ON "recepciones_cabecera" ("id_proveedor", "referencia_externa");
 CREATE INDEX IF NOT EXISTS "idx_rec_estado" ON "recepciones_cabecera" ("estado");
@@ -402,6 +406,7 @@ CREATE TABLE IF NOT EXISTS "pedidos_cabecera" (
     "fecha_despacho" TEXT,
     "usuario_despacho" TEXT,
     "tenant_id" INTEGER,
+    "salida_estado" TEXT,
     "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
     "updated_at" TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE ("nro_pedido", "tenant_id"),

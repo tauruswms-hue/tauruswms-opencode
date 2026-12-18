@@ -561,9 +561,13 @@ WMS_TABLES = [
             {"name": "tipo_stock",    "type": "varchar(50)"},
             {"name": "cantidad",      "type": "decimal(15,4)"},
             {"name": "detalle",       "type": "varchar(500)"},
+            # Intercambio de salida: los ajustes (AJUSTE, AJUSTE_INVENTARIO, IMPORTACION) ya copiados a
+            # intercambio_salida_stock. El resto de los movimientos no se publica y queda en 0.
+            {"name": "salida_publicada", "type": "boolean",  "not_null": True, "default": False},
         ],
         "indexes": [
             {"columns": ["tenant_id"],     "name": "idx_stockmov_tenant"},
+            {"columns": ["accion", "salida_publicada"], "name": "idx_stockmov_salida"},
             {"columns": ["fecha"],         "name": "idx_stockmov_fecha"},
             {"columns": ["id_material"],   "name": "idx_stockmov_material"},
             {"columns": ["id_ubicacion"],  "name": "idx_stockmov_ubicacion"},
@@ -602,10 +606,13 @@ WMS_TABLES = [
             {"name": "usuario_creacion",     "type": "varchar(100)", "not_null": True},
             {"name": "usuario_cierre",       "type": "varchar(100)"},
             {"name": "tenant_id",            "type": "int"},
+            # Intercambio de salida: la recepción cerrada ya se copió a intercambio_salida_recepciones
+            {"name": "salida_publicada",     "type": "boolean",      "not_null": True, "default": False},
             {"name": "created_at",           "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
             {"name": "updated_at",           "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP_ON_UPDATE"},
         ],
         "indexes": [
+            {"columns": ["estado", "salida_publicada"], "name": "idx_rec_salida"},
             # El número se arma por empresa (REC-año-secuencia): único por tenant, no entre todas
             {"columns": ["numero", "tenant_id"], "name": "uk_recepciones_numero_tenant", "unique": True},
             {"columns": ["id_proveedor"],        "name": "idx_rec_proveedor"},
@@ -680,6 +687,9 @@ WMS_TABLES = [
             {"name": "fecha_despacho",    "type": "datetime"},
             {"name": "usuario_despacho",  "type": "varchar(100)"},
             {"name": "tenant_id",         "type": "int"},
+            # Intercambio de salida: último estado (Preparado, Despachado, Anulado) ya copiado a
+            # intercambio_salida_pedidos. NULL = todavía no se publicó ninguno.
+            {"name": "salida_estado",     "type": "varchar(20)"},
             {"name": "created_at",        "type": "datetime", "not_null": True, "default": "CURRENT_TIMESTAMP"},
             {"name": "updated_at",        "type": "datetime", "not_null": True, "default": "CURRENT_TIMESTAMP_ON_UPDATE"},
         ],
@@ -1054,6 +1064,80 @@ INTERCAMBIO_TABLES = [
             {"columns": ["tenant_codigo"],                         "name": "idx_int_rec_tenant"},
             {"columns": ["estado"],                                "name": "idx_int_rec_estado"},
             {"columns": ["proveedor_codigo", "referencia_externa"], "name": "idx_int_rec_ref"},
+        ],
+    },
+    # --- Salida: el WMS publica y el sistema de gestión lee y marca estado = 'leido' ---
+    {
+        "name": "intercambio_salida_recepciones",
+        "comment": "Salida: recepciones cerradas en el WMS, con lo recibido por item (items_json). El sistema de gestion las lee y marca estado = leido",
+        "columns": [
+            {"name": "id",                 "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "tenant_codigo",      "type": "varchar(20)",  "not_null": True},
+            {"name": "id_recepcion_wms",   "type": "int",          "not_null": True},
+            {"name": "numero_recepcion",   "type": "varchar(30)",  "not_null": True},
+            {"name": "proveedor_codigo",   "type": "varchar(50)",  "not_null": True},
+            {"name": "referencia_externa", "type": "varchar(50)"},
+            {"name": "fecha_cierre",       "type": "datetime"},
+            {"name": "usuario_cierre",     "type": "varchar(100)"},
+            {"name": "items_json",         "type": "text",         "not_null": True},
+            {"name": "estado",             "type": "enum('pendiente','leido')", "not_null": True, "default": "'pendiente'"},
+            {"name": "fecha_generado",     "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "fecha_leido",        "type": "datetime"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_codigo", "id_recepcion_wms"], "name": "uk_int_sal_rec", "unique": True},
+            {"columns": ["estado"],                            "name": "idx_int_sal_rec_estado"},
+            {"columns": ["proveedor_codigo", "referencia_externa"], "name": "idx_int_sal_rec_ref"},
+        ],
+    },
+    {
+        "name": "intercambio_salida_pedidos",
+        "comment": "Salida: pedidos preparados, despachados o anulados en el WMS (un registro por evento), con lo pedido y lo preparado por item (items_json)",
+        "columns": [
+            {"name": "id",             "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "tenant_codigo",  "type": "varchar(20)",  "not_null": True},
+            {"name": "id_pedido_wms",  "type": "int",          "not_null": True},
+            {"name": "nro_pedido",     "type": "varchar(20)",  "not_null": True},
+            {"name": "cliente_codigo", "type": "varchar(100)", "not_null": True},
+            {"name": "evento",         "type": "enum('preparado','despachado','anulado')", "not_null": True},
+            {"name": "fecha_evento",   "type": "datetime"},
+            {"name": "usuario",        "type": "varchar(100)"},
+            {"name": "items_json",     "type": "text",         "not_null": True},
+            {"name": "estado",         "type": "enum('pendiente','leido')", "not_null": True, "default": "'pendiente'"},
+            {"name": "fecha_generado", "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "fecha_leido",    "type": "datetime"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_codigo", "id_pedido_wms", "evento"], "name": "uk_int_sal_ped", "unique": True},
+            {"columns": ["estado"],                                   "name": "idx_int_sal_ped_estado"},
+            {"columns": ["nro_pedido"],                               "name": "idx_int_sal_ped_nro"},
+        ],
+    },
+    {
+        "name": "intercambio_salida_stock",
+        "comment": "Salida: ajustes de stock del WMS (ajuste manual, ajuste por inventario e importacion), uno por movimiento con cantidad con signo",
+        "columns": [
+            {"name": "id",                "type": "int",           "pk": True, "autoincrement": True},
+            {"name": "tenant_codigo",     "type": "varchar(20)",   "not_null": True},
+            {"name": "id_movimiento_wms", "type": "bigint",        "not_null": True},
+            {"name": "tipo",              "type": "varchar(30)",   "not_null": True},
+            {"name": "fecha_movimiento",  "type": "datetime",      "not_null": True},
+            {"name": "usuario",           "type": "varchar(100)"},
+            {"name": "material_codigo",   "type": "varchar(100)"},
+            {"name": "ubicacion_codigo",  "type": "varchar(100)"},
+            {"name": "contenedor",        "type": "varchar(10)"},
+            {"name": "lote",              "type": "varchar(100)"},
+            {"name": "tipo_stock",        "type": "varchar(50)"},
+            {"name": "cantidad",          "type": "decimal(15,4)", "not_null": True},
+            {"name": "detalle",           "type": "varchar(500)"},
+            {"name": "estado",            "type": "enum('pendiente','leido')", "not_null": True, "default": "'pendiente'"},
+            {"name": "fecha_generado",    "type": "datetime",      "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "fecha_leido",       "type": "datetime"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_codigo", "id_movimiento_wms"], "name": "uk_int_sal_stock", "unique": True},
+            {"columns": ["estado"],                             "name": "idx_int_sal_stock_estado"},
+            {"columns": ["material_codigo"],                    "name": "idx_int_sal_stock_material"},
         ],
     },
     {

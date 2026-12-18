@@ -186,6 +186,67 @@ CREATE INDEX [idx_int_rec_tenant] ON [intercambio_recepciones] ([tenant_codigo])
 CREATE INDEX [idx_int_rec_estado] ON [intercambio_recepciones] ([estado]);
 CREATE INDEX [idx_int_rec_ref] ON [intercambio_recepciones] ([proveedor_codigo], [referencia_externa]);
 
+-- --- intercambio_salida_recepciones ---;
+CREATE TABLE [intercambio_salida_recepciones] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [id_recepcion_wms] INT NOT NULL,
+    [numero_recepcion] NVARCHAR(30) NOT NULL,
+    [proveedor_codigo] NVARCHAR(50) NOT NULL,
+    [referencia_externa] NVARCHAR(50),
+    [fecha_cierre] DATETIME2,
+    [usuario_cierre] NVARCHAR(100),
+    [items_json] NVARCHAR(MAX) NOT NULL,
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [fecha_generado] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_leido] DATETIME2
+);
+CREATE UNIQUE INDEX [uk_int_sal_rec] ON [intercambio_salida_recepciones] ([tenant_codigo], [id_recepcion_wms]);
+CREATE INDEX [idx_int_sal_rec_estado] ON [intercambio_salida_recepciones] ([estado]);
+CREATE INDEX [idx_int_sal_rec_ref] ON [intercambio_salida_recepciones] ([proveedor_codigo], [referencia_externa]);
+
+-- --- intercambio_salida_pedidos ---;
+CREATE TABLE [intercambio_salida_pedidos] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [id_pedido_wms] INT NOT NULL,
+    [nro_pedido] NVARCHAR(20) NOT NULL,
+    [cliente_codigo] NVARCHAR(100) NOT NULL,
+    [evento] NVARCHAR(50) NOT NULL,
+    [fecha_evento] DATETIME2,
+    [usuario] NVARCHAR(100),
+    [items_json] NVARCHAR(MAX) NOT NULL,
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [fecha_generado] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_leido] DATETIME2
+);
+CREATE UNIQUE INDEX [uk_int_sal_ped] ON [intercambio_salida_pedidos] ([tenant_codigo], [id_pedido_wms], [evento]);
+CREATE INDEX [idx_int_sal_ped_estado] ON [intercambio_salida_pedidos] ([estado]);
+CREATE INDEX [idx_int_sal_ped_nro] ON [intercambio_salida_pedidos] ([nro_pedido]);
+
+-- --- intercambio_salida_stock ---;
+CREATE TABLE [intercambio_salida_stock] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [tenant_codigo] NVARCHAR(20) NOT NULL,
+    [id_movimiento_wms] BIGINT NOT NULL,
+    [tipo] NVARCHAR(30) NOT NULL,
+    [fecha_movimiento] DATETIME2 NOT NULL,
+    [usuario] NVARCHAR(100),
+    [material_codigo] NVARCHAR(100),
+    [ubicacion_codigo] NVARCHAR(100),
+    [contenedor] NVARCHAR(10),
+    [lote] NVARCHAR(100),
+    [tipo_stock] NVARCHAR(50),
+    [cantidad] decimal(15,4) NOT NULL,
+    [detalle] NVARCHAR(500),
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'pendiente',
+    [fecha_generado] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_leido] DATETIME2
+);
+CREATE UNIQUE INDEX [uk_int_sal_stock] ON [intercambio_salida_stock] ([tenant_codigo], [id_movimiento_wms]);
+CREATE INDEX [idx_int_sal_stock_estado] ON [intercambio_salida_stock] ([estado]);
+CREATE INDEX [idx_int_sal_stock_material] ON [intercambio_salida_stock] ([material_codigo]);
+
 -- --- intercambio_log ---;
 CREATE TABLE [intercambio_log] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

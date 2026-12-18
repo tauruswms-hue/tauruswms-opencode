@@ -3,7 +3,9 @@ procesar_intercambio.py — Script para ejecutar el proceso de intercambio WMS.
 
 Lee los registros 'pendiente' de la base de intercambio (intercambio_*: rutas,
 transportes, asignaciones ruta<->transporte, clientes, materiales, recepciones y
-pedidos) y los aplica sobre las tablas operativas del WMS. Para programar:
+pedidos) y los aplica sobre las tablas operativas del WMS. Despues publica la
+salida hacia el sistema de gestion (intercambio_salida_*: recepciones cerradas,
+pedidos preparados / despachados / anulados y ajustes de stock). Para programar:
 
     # Windows Task Scheduler / cron
     python procesar_intercambio.py
@@ -41,10 +43,15 @@ def main():
         print(f"  Aviso:      {resultado['aviso']}")
     for det in resultado.get('errores_detalle', []):
         print(f"  - id={det['id']} codigo={det['codigo']}: {det['error']}")
+    print(f"  Salida publicada: {resultado['salida_publicados']}")
+    if resultado['salida_errores']:
+        print(f"  Salida con error: {resultado['salida_errores']} (detalle en intercambio_log)")
+    if resultado.get('aviso_salida'):
+        print(f"  [ERROR] {resultado['aviso_salida']}")
 
-    if resultado.get('aviso'):
+    if resultado.get('aviso') or resultado.get('aviso_salida'):
         sys.exit(1)  # p. ej. --tenant con un id que no existe: la tarea no tiene que darse por buena
-    if resultado['errores'] > 0:
+    if resultado['errores'] > 0 or resultado['salida_errores'] > 0:
         sys.exit(2)
     sys.exit(0)
 

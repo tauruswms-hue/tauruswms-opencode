@@ -313,9 +313,11 @@ CREATE TABLE "stock_movimientos" (
     "lote" VARCHAR(100),
     "tipo_stock" VARCHAR(50),
     "cantidad" decimal(15,4),
-    "detalle" VARCHAR(500)
+    "detalle" VARCHAR(500),
+    "salida_publicada" BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX "idx_stockmov_tenant" ON "stock_movimientos" ("tenant_id");
+CREATE INDEX "idx_stockmov_salida" ON "stock_movimientos" ("accion", "salida_publicada");
 CREATE INDEX "idx_stockmov_fecha" ON "stock_movimientos" ("fecha");
 CREATE INDEX "idx_stockmov_material" ON "stock_movimientos" ("id_material");
 CREATE INDEX "idx_stockmov_ubicacion" ON "stock_movimientos" ("id_ubicacion");
@@ -347,12 +349,14 @@ CREATE TABLE "recepciones_cabecera" (
     "usuario_creacion" VARCHAR(100) NOT NULL,
     "usuario_cierre" VARCHAR(100),
     "tenant_id" INTEGER,
+    "salida_publicada" BOOLEAN NOT NULL DEFAULT FALSE,
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_recepciones_cabecera_id_proveedor" FOREIGN KEY ("id_proveedor") REFERENCES "proveedores" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "fk_recepciones_cabecera_id_ubicacion_recep" FOREIGN KEY ("id_ubicacion_recep") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "fk_recepciones_cabecera_id_ubicacion_destino" FOREIGN KEY ("id_ubicacion_destino") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
+CREATE INDEX "idx_rec_salida" ON "recepciones_cabecera" ("estado", "salida_publicada");
 CREATE UNIQUE INDEX "uk_recepciones_numero_tenant" ON "recepciones_cabecera" ("numero", "tenant_id");
 CREATE INDEX "idx_rec_proveedor" ON "recepciones_cabecera" ("id_proveedor");
 CREATE INDEX "idx_rec_referencia" ON "recepciones_cabecera" ("id_proveedor", "referencia_externa");
@@ -403,6 +407,7 @@ CREATE TABLE "pedidos_cabecera" (
     "fecha_despacho" datetime,
     "usuario_despacho" VARCHAR(100),
     "tenant_id" INTEGER,
+    "salida_estado" VARCHAR(20),
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_pedidos_cabecera_id_cliente" FOREIGN KEY ("id_cliente") REFERENCES "clientes" ("id_cliente") ON DELETE RESTRICT ON UPDATE CASCADE,
