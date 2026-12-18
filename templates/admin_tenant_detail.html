@@ -112,11 +112,21 @@
             
             <div class="col-md-8">
                 <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <h5 class="mb-0"><i class="fas fa-users me-2"></i>Usuarios ({{ usuarios|length }})</h5>
-                        <button class="btn btn-primary btn-sm" onclick="nuevoUsuario()">
-                            <i class="fas fa-plus"></i> Nuevo Usuario
-                        </button>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if usuarios %}
+                            <form method="POST" action="{{ url_for('admin.tenants_cerrar_sesiones', encoded_id=tenant.id|encode_id) }}" onsubmit="return confirm('¿Cerrar las sesiones de todos los usuarios de la empresa? Tendrán que volver a ingresar.');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-warning btn-sm">
+                                    <i class="fas fa-right-from-bracket"></i> Cerrar sesiones
+                                </button>
+                            </form>
+                            {% endif %}
+                            <button class="btn btn-primary btn-sm" onclick="nuevoUsuario()">
+                                <i class="fas fa-plus"></i> Nuevo Usuario
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         {% if usuarios %}
@@ -166,6 +176,12 @@
                                                     data-activo="{{ usuario.activo|int }}">
                                                 <i class="fas fa-edit"></i>
                                             </button>{% if usuario.activo %}
+                                            <form method="POST" action="{{ url_for('admin.usuarios_cerrar_sesion', usuario_id=usuario.id, encoded_tenant_id=tenant.id|encode_id) }}" style="display:inline;" onsubmit="return confirm('¿Cerrar la sesión de este usuario? Tendrá que volver a ingresar.');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button type="submit" class="btn btn-outline-warning btn-sm" title="Cerrar sesión" aria-label="Cerrar sesión de {{ usuario.username }}">
+                                                    <i class="fas fa-right-from-bracket"></i>
+                                                </button>
+                                            </form>
                                             <form method="POST" action="{{ url_for('admin.usuarios_eliminar', usuario_id=usuario.id, encoded_tenant_id=tenant.id|encode_id) }}" style="display:inline;" onsubmit="return confirm('¿Desactivar este usuario?');">
                                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Desactivar">

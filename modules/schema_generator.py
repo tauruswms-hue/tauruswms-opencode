@@ -98,6 +98,7 @@ ADMIN_TABLES = [
             {"name": "modelo_api_ia",     "type": "text"},
             {"name": "api_key",           "type": "text"},
             {"name": "api_token",         "type": "varchar(255)"},
+            {"name": "sesion_version",    "type": "int", "not_null": True, "default": 0},
         ],
         "indexes": [
             {"columns": ["codigo"],  "name": "idx_codigo"},
@@ -119,6 +120,7 @@ ADMIN_TABLES = [
             {"name": "created_at",          "type": "datetime", "default": "CURRENT_TIMESTAMP"},
             {"name": "updated_at",          "type": "datetime", "default": "CURRENT_TIMESTAMP_ON_UPDATE"},
             {"name": "sidebar_preferences", "type": "text"},
+            {"name": "sesion_version",      "type": "int", "not_null": True, "default": 0},
         ],
         "indexes": [
             {"columns": ["tenant_id"], "name": "idx_tenant"},

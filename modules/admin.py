@@ -552,9 +552,10 @@ def usuarios_guardar():
             params = [nombre, d.get('email'), rol, 1 if d.get('activo') else 0]
             if d.get('password'):
                 params.append(generate_password_hash(d.get('password')))
+                # Con contraseña nueva se cierran las sesiones abiertas con la anterior
                 sentencia = """
                     UPDATE usuarios SET nombre = %s, email = %s, rol = %s, activo = %s,
-                        password_hash = %s
+                        password_hash = %s, sesion_version = sesion_version + 1
                     WHERE id = %s AND tenant_id = %s
                 """
             else:
@@ -709,6 +710,67 @@ def usuarios_activar(usuario_id, encoded_tenant_id):
         conn.close()
     
     return redirect(url_for('admin.tenants_ver', encoded_id=encode_id(tenant_id)))
+
+
+@admin_bp.route('/usuarios/cerrar-sesion/<int:usuario_id>/<encoded_tenant_id>', methods=['POST'])
+@superadmin_required
+def usuarios_cerrar_sesion(usuario_id, encoded_tenant_id):
+    """Cierra las sesiones abiertas del usuario en el WMS (web y app móvil): salen en su próximo clic."""
+    tenant_id = decode_id(encoded_tenant_id)
+    if tenant_id is None:
+        flash('ID inválido', 'danger')
+        return redirect(url_for('admin.tenants'))
+    conn = _get_admin_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE usuarios SET sesion_version = sesion_version + 1 WHERE id = %s AND tenant_id = %s",
+                       (usuario_id, tenant_id))
+        filas = cursor.rowcount
+        conn.commit()
+        cursor.close()
+        if filas:
+            log_audit('UPDATE', 'usuarios', {'id': usuario_id, 'tenant_id': tenant_id, 'action': 'cerrar_sesion'})
+            flash('Sesión cerrada: el usuario tendrá que volver a ingresar.', 'success')
+        else:
+            flash('Usuario no encontrado para este tenant.', 'warning')
+    except Exception:
+        conn.rollback()
+        logging.exception('Error al cerrar la sesión del usuario')
+        flash('No se pudo cerrar la sesión. Intente nuevamente.', 'danger')
+        log_audit('ERROR', 'usuarios', {'accion': 'cerrar_sesion'})
+    finally:
+        conn.close()
+    return redirect(url_for('admin.tenants_ver', encoded_id=encode_id(tenant_id)))
+
+
+@admin_bp.route('/tenants/cerrar-sesiones/<encoded_id>', methods=['POST'])
+@superadmin_required
+def tenants_cerrar_sesiones(encoded_id):
+    """Cierra las sesiones abiertas de todos los usuarios de la empresa en el WMS."""
+    tenant_id = decode_id(encoded_id)
+    if tenant_id is None:
+        flash('ID inválido', 'danger')
+        return redirect(url_for('admin.tenants'))
+    conn = _get_admin_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE tenants SET sesion_version = sesion_version + 1 WHERE id = %s", (tenant_id,))
+        filas = cursor.rowcount
+        conn.commit()
+        cursor.close()
+        if not filas:
+            flash('La empresa no existe.', 'danger')
+            return redirect(url_for('admin.tenants'))
+        log_audit('UPDATE', 'tenants', {'id': tenant_id, 'action': 'cerrar_sesiones'})
+        flash('Sesiones cerradas: todos los usuarios de la empresa tendrán que volver a ingresar.', 'success')
+    except Exception:
+        conn.rollback()
+        logging.exception('Error al cerrar las sesiones de la empresa')
+        flash('No se pudieron cerrar las sesiones. Intente nuevamente.', 'danger')
+        log_audit('ERROR', 'tenants', {'accion': 'cerrar_sesiones'})
+    finally:
+        conn.close()
+    return redirect(url_for('admin.tenants_ver', encoded_id=encoded_id))
 
 
 @admin_bp.route('/usuarios')

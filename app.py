@@ -449,6 +449,22 @@ def index():
                            omc_pendientes=omc_pendientes)
 
 
+def _registrar_acceso(usuario_id):
+    """Guarda la fecha del último ingreso (la muestra la ficha de la empresa en el panel)."""
+    try:
+        conn = _get_admin_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE usuarios SET ultimo_acceso = %s WHERE id = %s",
+                           (datetime.datetime.now(), usuario_id))
+            conn.commit()
+            cursor.close()
+        finally:
+            conn.close()
+    except Exception:
+        logger.warning("No se pudo registrar el último acceso del usuario %s", usuario_id, exc_info=True)
+
+
 # ============================================================================
 @app.route('/login', methods=['GET', 'POST'])
 @limiter.limit("5 per 15 minutes", methods=['POST'])
@@ -473,7 +489,7 @@ def login():
             cursor.execute("""
                 SELECT u.id, u.username, u.password_hash, u.nombre, u.rol, u.tenant_id, u.activo as usuario_activo,
                        t.nombre as tenant_nombre, t.activo as tenant_activo,
-                       u.sidebar_preferences
+                       u.sidebar_preferences, u.sesion_version, t.sesion_version AS tenant_sesion_version
                 FROM usuarios u 
                 JOIN tenants t ON u.tenant_id = t.id 
                 WHERE u.username = %s
@@ -501,6 +517,8 @@ def login():
                 session.permanent = True
                 session['tenant_id'] = usuario['tenant_id']
                 session['tenant_nombre'] = usuario['tenant_nombre']
+                session['sesion_version'] = list(_version_sesion(usuario))
+                _registrar_acceso(usuario['id'])
 
                 rutas_permitidas = obtener_rutas_por_rol(usuario['rol'])
                 session['rutas_permitidas'] = rutas_permitidas
@@ -752,6 +770,11 @@ def manual_archivo(archivo):
 # ============================================================================
 # MIDDLEWARE PARA VERIFICAR AUTENTICACIÓN Y PERMISOS
 # ============================================================================
+def _version_sesion(fila):
+    """Versión de sesión de usuario y empresa: el panel la sube para cerrar las sesiones abiertas."""
+    return (int(fila.get('sesion_version') or 0), int(fila.get('tenant_sesion_version') or 0))
+
+
 def _sesion_no_vigente():
     """Relee usuario y empresa de la sesión. Devuelve el motivo si ya no puede seguir, o None.
 
@@ -761,7 +784,8 @@ def _sesion_no_vigente():
     try:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT u.activo, u.rol, u.tenant_id, t.activo AS tenant_activo
+            SELECT u.activo, u.rol, u.tenant_id, t.activo AS tenant_activo,
+                   u.sesion_version, t.sesion_version AS tenant_sesion_version
             FROM usuarios u JOIN tenants t ON t.id = u.tenant_id
             WHERE u.id = %s
         """, (session['user_id'],))
@@ -777,6 +801,10 @@ def _sesion_no_vigente():
         return 'El usuario está desactivado. Contacte al administrador.'
     if not usuario['tenant_activo']:
         return 'La empresa está desactivada. Contacte al administrador.'
+    # El panel cierra las sesiones de un usuario o de toda la empresa subiendo su versión.
+    # Una sesión anterior a este control no trae la marca y vale como versión 0.
+    if _version_sesion(usuario) != tuple(session.get('sesion_version') or (0, 0)):
+        return 'Un administrador cerró su sesión. Inicie sesión nuevamente.'
     if usuario['rol'] != session.get('rol'):
         session['rol'] = usuario['rol']
     return None

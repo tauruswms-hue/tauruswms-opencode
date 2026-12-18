@@ -36,7 +36,8 @@
             <li>El middleware <code>verificar_autenticacion_y_permisos</code> (<code>app.py</code>) exige sesión
                 válida.</li>
             <li>Relee el usuario en <code>taurus_admin</code> (<code>_sesion_no_vigente</code>): si el usuario o su empresa
-                se desactivaron, cierra la sesión; si el rol cambió, toma el rol nuevo. Una baja o un cambio de rol
+                se desactivaron o si el panel cerró sus sesiones (<code>sesion_version</code> del usuario o de la
+                empresa distinta de la guardada al ingresar), cierra la sesión; si el rol cambió, toma el rol nuevo. Una baja o un cambio de rol
                 hecho en el panel se aplica en el próximo request, sin esperar a que venza la sesión.</li>
             <li>Recalcula las rutas permitidas del rol y las deja en <code>session['rutas_permitidas']</code>, por
                 lo que un cambio hecho en el panel se aplica sin volver a iniciar sesión.</li>

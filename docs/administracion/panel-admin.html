@@ -88,6 +88,16 @@
         catálogo está en <code>MODULOS_OPCIONALES</code> (<code>modules/modulos_empresa.py</code>). El cambio aplica en
         el próximo clic de los usuarios, sin volver a entrar.</p>
 
+        <h3>Cerrar sesiones</h3>
+        <p>En la tarjeta de usuarios del detalle del tenant, el botón <strong>Cerrar sesiones</strong> saca del WMS
+        (web y app móvil) a todos los usuarios de la empresa, y el botón de cada fila activa saca solo a ese usuario.
+        Quedan afuera en su próximo clic, con el aviso "Un administrador cerró su sesión", y pueden volver a entrar
+        enseguida: para que no puedan, desactivar el usuario o la empresa. Guardar una contraseña nueva desde el panel
+        también cierra las sesiones de ese usuario. No afecta a los tokens de la API.</p>
+        <p>Funciona con un contador: <code>usuarios.sesion_version</code> y <code>tenants.sesion_version</code>. El login
+        guarda los dos en la sesión y <code>_sesion_no_vigente</code> (<code>app.py</code>) corta la sesión si alguno
+        cambió. El login también registra <code>usuarios.ultimo_acceso</code>, que se ve en la columna "Último acceso".</p>
+
         <h2>Usuarios del WMS</h2>
         <p>Se administran desde el detalle de cada tenant. La sección <strong>Usuarios</strong>
         (<code>/admin/usuarios</code>, solo <code>SUPERADMIN</code>) los lista todos juntos, con el código y el nombre

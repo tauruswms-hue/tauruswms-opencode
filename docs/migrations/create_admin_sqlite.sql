@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS "tenants" (
     "proveedor_api_ia" text,
     "modelo_api_ia" text,
     "api_key" text,
-    "api_token" TEXT
+    "api_token" TEXT,
+    "sesion_version" INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX IF NOT EXISTS "idx_activo" ON "tenants" ("activo");
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS "usuarios" (
     "created_at" TEXT DEFAULT (datetime('now')),
     "updated_at" TEXT DEFAULT (datetime('now')),
     "sidebar_preferences" text,
+    "sesion_version" INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_tenant" ON "usuarios" ("tenant_id");

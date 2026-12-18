@@ -60,7 +60,8 @@ CREATE TABLE `tenants` (
     `proveedor_api_ia` text,
     `modelo_api_ia` text,
     `api_key` text,
-    `api_token` varchar(255)
+    `api_token` varchar(255),
+    `sesion_version` int NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_codigo` ON `tenants` (`codigo`);
 CREATE INDEX `idx_activo` ON `tenants` (`activo`);
@@ -79,6 +80,7 @@ CREATE TABLE `usuarios` (
     `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
     `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `sidebar_preferences` text,
+    `sesion_version` int NOT NULL DEFAULT 0,
     CONSTRAINT `fk_usuarios_tenant_id` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_tenant` ON `usuarios` (`tenant_id`);

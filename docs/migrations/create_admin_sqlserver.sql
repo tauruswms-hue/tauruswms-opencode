@@ -62,7 +62,8 @@ CREATE TABLE [tenants] (
     [proveedor_api_ia] NVARCHAR(MAX),
     [modelo_api_ia] NVARCHAR(MAX),
     [api_key] NVARCHAR(MAX),
-    [api_token] NVARCHAR(255)
+    [api_token] NVARCHAR(255),
+    [sesion_version] INT NOT NULL DEFAULT 0
 );
 CREATE INDEX [idx_codigo] ON [tenants] ([codigo]);
 CREATE INDEX [idx_activo] ON [tenants] ([activo]);
@@ -81,6 +82,7 @@ CREATE TABLE [usuarios] (
     [created_at] DATETIME2 DEFAULT GETDATE(),
     [updated_at] DATETIME2 DEFAULT GETDATE(),
     [sidebar_preferences] NVARCHAR(MAX),
+    [sesion_version] INT NOT NULL DEFAULT 0,
     CONSTRAINT [fk_usuarios_tenant_id] FOREIGN KEY ([tenant_id]) REFERENCES [tenants] ([id]) ON DELETE CASCADE
 );
 CREATE INDEX [idx_tenant] ON [usuarios] ([tenant_id]);
