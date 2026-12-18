@@ -601,12 +601,15 @@ def guardar():
 
 
 def _pedido_anulable(cursor, pedido):
-    """Pendiente, o Trabajo sin una OMC pendiente/confirmada (misma regla que el alta individual)."""
+    """Pendiente, o Trabajo sin una OMC pendiente/confirmada ni picking registrado (que dejó stock en el muelle)."""
     if pedido['estado'] == 'Pendiente':
         return True
     if pedido['estado'] == 'Trabajo':
         cursor.execute("SELECT COUNT(*) AS n FROM omc WHERE id_pedido = %s AND estado IN ('Pendiente', 'Confirmada')",
                        (pedido['id_pedido'],))
+        if cursor.fetchone()['n']:
+            return False
+        cursor.execute("SELECT COUNT(*) AS n FROM pedidos_picking WHERE id_pedido = %s", (pedido['id_pedido'],))
         return cursor.fetchone()['n'] == 0
     return False
 
@@ -627,7 +630,8 @@ def eliminar(id_pedido):
                 conn.commit()
                 flash(f"Pedido {p['nro_pedido']} anulado.", "success")
             elif p['estado'] == 'Trabajo':
-                flash(f"No se puede anular el pedido {p['nro_pedido']}: tiene una OMC pendiente o confirmada.", "warning")
+                flash(f"No se puede anular el pedido {p['nro_pedido']}: tiene una OMC pendiente o confirmada, "
+                      f"o mercadería ya preparada en el muelle.", "warning")
             else:
                 flash(f"No se puede anular el pedido {p['nro_pedido']}: está en estado {p['estado']}.", "warning")
     except Exception as e:
@@ -662,7 +666,7 @@ def eliminar_masivo():
             for p in pedidos:
                 if not _pedido_anulable(cursor, p):
                     if p['estado'] == 'Trabajo':
-                        razon = 'tiene una OMC pendiente o confirmada'
+                        razon = 'tiene una OMC pendiente o confirmada, o mercadería ya preparada en el muelle'
                     else:
                         razon = f"está en estado {p['estado']}"
                     omitidos.append({'id_pedido': p['id_pedido'], 'nro_pedido': p['nro_pedido'], 'razon': razon})

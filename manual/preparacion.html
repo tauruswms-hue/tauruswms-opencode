@@ -33,7 +33,21 @@
             <li> Si el vencimiento o el lote no coinciden con lo indicado, no lo reemplaces por otro: anotá la novedad y avisá al encargado.</li>
             <li>Agrupá lo preparado por pedido o por cliente, según el método de preparación elegido.</li>
             <li>Cuando termines, llevá la mercadería al muelle del transporte indicado en el pedido.</li>
+            <li>Registrá en el sistema lo que tomaste (ver abajo): hasta que no lo registres, el pedido sigue en <strong>Trabajo</strong> y no se puede despachar.</li>
         </ol>
+
+        <h2>Registrar lo preparado</h2>
+        <p>Abrí el pedido (desde la consola) y apretá <strong>Registrar picking</strong>. La pantalla muestra, para cada material que falta, de qué ubicaciones y contenedores se puede tomar, en el mismo orden que la lista, con las cantidades ya propuestas.</p>
+        <ol>
+            <li>Revisá el <strong>contenedor de salida</strong>: es el pallet o caja donde juntaste la mercadería en el muelle. El sistema propone uno; podés escribir el código de tu etiqueta.</li>
+            <li>En cada fila, dejá en <strong>Tomar</strong> lo que realmente sacaste de ese contenedor (borrá o cambiá la propuesta si tomaste otra cosa).</li>
+            <li>Si en un mismo contenedor de salida juntaste dos lotes del mismo material, el sistema te pide poner el segundo lote en otro contenedor: escribilo en la columna <strong>Contenedor de salida</strong> de esa fila.</li>
+            <li>Apretá <strong>Registrar picking</strong>. La mercadería pasa al muelle y, si el pedido quedó completo, pasa a <strong>Preparado</strong>.</li>
+        </ol>
+        <p>Podés registrar en varias veces: lo ya registrado aparece abajo, en <strong>Picking registrado</strong>. Si falta mercadería y el encargado decide despachar igual, usá <strong>Registrar y terminar con faltantes</strong>: el pedido pasa a Preparado con lo que se juntó.</p>
+        <div class="aviso atencion">
+            <p>Si el sistema dice que el transporte no tiene muelle de salida, avisá al encargado: hay que definirlo en Transportes. Un pedido con mercadería ya registrada en el muelle no se puede anular.</p>
+        </div>
 
         <h2>Métodos de preparación</h2>
         <div class="tabla-scroll">

@@ -27,20 +27,15 @@
                     <tr><td><code>Pendiente</code></td><td>Cargado, sin preparar. Se puede editar y anular.</td><td>Al crearlo.</td></tr>
                     <tr><td><code>Trabajo</code></td><td>En preparación, con documento de picking generado.</td><td>Con "Preparar" desde la consola.</td></tr>
                     <tr><td><code>Trabajo OMC</code></td><td>En preparación, con una OMC hacia el muelle de salida.</td><td>Al crearlo con contenedores.</td></tr>
-                    <tr><td><code>Preparado</code></td><td>Listo para despachar.</td><td>Al confirmar todas las OMC del pedido.</td></tr>
+                    <tr><td><code>Preparado</code></td><td>Listo para despachar.</td><td>Al confirmar todas las OMC del pedido, o al registrar el picking de un pedido en Trabajo.</td></tr>
                     <tr><td><code>Despachado</code></td><td>Salió del depósito.</td><td>Desde Despacho.</td></tr>
                     <tr><td><code>Anulado</code></td><td>Cancelado.</td><td>Al anularlo, o al anular su OMC.</td></tr>
                 </tbody>
             </table>
         </div>
-        <div class="aviso pendiente">
-            <p><strong>Circuito incompleto (a definir).</strong> El paso a <code>Preparado</code> solo ocurre al
-            confirmar una OMC del pedido, y solo los pedidos creados con contenedores tienen OMC (las OMC manuales no
-            se asocian a pedidos). Un pedido que pasa a <code>Trabajo</code> con «Preparar» (documento de picking) no
-            tiene hoy cómo llegar a <code>Preparado</code>; solo se puede anular. Tampoco alcanzaría con marcarlo:
-            el despacho descuenta el stock de los contenedores que las OMC dejaron en el muelle, así que sin OMC no
-            descontaría nada. Falta decidir cómo se registra lo preparado con el documento de picking.</p>
-        </div>
+        <p>Hay dos caminos hasta <code>Preparado</code>: con contenedores enteros (OMC al muelle, que se confirma) o
+        con el documento de picking (Preparar → <a href="#registrar-picking">Registrar picking</a>). En los dos, el
+        despacho saca del muelle los contenedores del pedido.</p>
 
         <h2>Pantallas</h2>
         <h3>Consola (<code>/pedidos</code>)</h3>
@@ -103,11 +98,39 @@
             queda registrado en el documento.</p>
         </div>
 
+        <h2 id="registrar-picking">Registrar picking (<code>/pedidos/preparacion/&lt;id&gt;</code>)</h2>
+        <p>Desde el detalle de un pedido en <code>Trabajo</code>, botón «Registrar picking»
+        (<code>modules/preparacion.py</code>). La pantalla lista, por renglón pendiente, el stock que se puede tomar
+        con las mismas reglas que el documento de picking (ubicaciones activas de un tipo con
+        <code>soporte_picking</code>, stock disponible del tipo pedido, sin vencer) y propone las cantidades en el
+        orden del método de picking del material (<code>priorizar_picking</code>). Al guardar
+        (<code>registrar_picking</code>, una transacción):</p>
+        <ul>
+            <li>Bloquea el pedido (tiene que seguir en Trabajo), sus renglones y cada fila de stock por ID, en ese orden
+                (el mismo que confirmar una OMC).</li>
+            <li>Controla que no se tome más de lo que falta ni de lo disponible, que la ubicación sea de picking y que no
+                esté vencido.</li>
+            <li>Mueve la cantidad del contenedor de origen al <strong>contenedor de salida</strong> en el muelle del
+                transporte, con el mismo lote, tipo de stock y vencimiento, Disponible. El contenedor de salida es nuevo o ya
+                está en el muelle con picking de este pedido; como la clave de <code>stockcontable</code> es
+                (ubicación, material, contenedor), un segundo lote del mismo material va en otro contenedor (se avisa).</li>
+            <li>Registra <code>PICKING</code> en el historial (salida y entrada, documento = número de pedido), una fila en
+                <code>pedidos_picking</code> y suma <code>Cantidad_preparada</code>.</li>
+            <li>El pedido pasa a <code>Preparado</code> cuando todos los renglones están completos, o con «Registrar y
+                terminar con faltantes» (exige que haya algo registrado). Si no, sigue en Trabajo y se puede seguir
+                registrando.</li>
+        </ul>
+        <p>Un pedido en Trabajo con picking registrado ya no se anula (la mercadería está en el muelle). La salida a
+        Intercambio publica el evento <code>preparado</code> como siempre (cambio de estado) y el
+        <code>despachado</code> con las partidas que saca el despacho. Permiso: <code>/pedidos/preparacion/*</code>
+        (grupo Pedidos; la migración <code>add_pedidos_preparacion_permiso.sql</code> lo da a los roles que tienen
+        <code>/pedidos/preparar_masivo</code>).</p>
+
         <h3>Cambiar ruta o transporte</h3>
         <p>Cambia la ruta, el transporte o ambos en todos los pedidos seleccionados.</p>
 
         <h3>Anular</h3>
-        <p>El botón por fila anula pedidos Pendientes; el botón «Eliminar marcados» anula varios a la vez. También se puede anular un pedido en Trabajo mientras no tenga una OMC pendiente o confirmada. El pedido no se borra: queda en estado Anulado. Los pedidos que no cumplen la regla se informan y no se modifican.</p>
+        <p>El botón por fila anula pedidos Pendientes; el botón «Eliminar marcados» anula varios a la vez. También se puede anular un pedido en Trabajo mientras no tenga una OMC pendiente o confirmada ni picking registrado. El pedido no se borra: queda en estado Anulado. Los pedidos que no cumplen la regla se informan y no se modifican.</p>
 
         <h2>Documento de picking</h2>
         <div class="tabla-scroll">

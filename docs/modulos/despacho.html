@@ -35,8 +35,12 @@
         </div>
 
         <div class="aviso">
-            <p><strong>No modifica el stock.</strong> El despacho solo cambia el estado y la fecha del pedido: no
-            descuenta el stock del muelle de salida ni registra movimientos.</p>
+            <p><strong>Saca el stock del muelle.</strong> Toma el estado antes de tocar el stock (un doble despacho no
+            descuenta dos veces) y borra del muelle los contenedores del pedido (<code>_contenedores_del_pedido</code>):
+            los que dejaron sus OMC confirmadas y los contenedores de salida del picking registrado
+            (<code>pedidos_picking</code>, ver <a href="pedidos.html#registrar-picking">Registrar picking</a>). Cada fila
+            queda en el historial como <code>DESPACHO</code> con el número de pedido como documento. Un contenedor sin
+            stock o con movimientos en curso no se descuenta y se avisa.</p>
         </div>
 
         <h2>Rutas y permisos</h2>

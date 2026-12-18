@@ -443,6 +443,29 @@ CREATE INDEX "idx_pd_pedido" ON "pedidos_detalle" ("id_pedido");
 CREATE INDEX "idx_pd_material" ON "pedidos_detalle" ("id_material");
 CREATE INDEX "idx_pedidos_det_tenant" ON "pedidos_detalle" ("tenant_id");
 
+-- --- pedidos_picking ---;
+CREATE TABLE "pedidos_picking" (
+    "id" SERIAL,
+    "id_pedido" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" VARCHAR(100),
+    "tipo_stock" VARCHAR(20) NOT NULL DEFAULT 'Libre Venta',
+    "cantidad" decimal(15,4) NOT NULL DEFAULT 0,
+    "id_ubicacion_origen" INTEGER NOT NULL,
+    "contenedor_origen" VARCHAR(10) NOT NULL,
+    "id_ubicacion_destino" INTEGER NOT NULL,
+    "contenedor_destino" VARCHAR(10) NOT NULL,
+    "usuario" VARCHAR(100),
+    "fecha" datetime NOT NULL,
+    "tenant_id" INTEGER,
+    "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "fk_pedidos_picking_id_pedido" FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "fk_pedidos_picking_id_material" FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX "idx_ppk_pedido" ON "pedidos_picking" ("id_pedido");
+CREATE INDEX "idx_ppk_contenedor" ON "pedidos_picking" ("contenedor_destino");
+CREATE INDEX "idx_ppk_tenant" ON "pedidos_picking" ("tenant_id");
+
 -- --- omc ---;
 CREATE TABLE "omc" (
     "id_omc" SERIAL,

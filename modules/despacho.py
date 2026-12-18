@@ -34,16 +34,25 @@ def _ids(valores):
 
 
 def _contenedores_del_pedido(cursor, id_pedido):
-    """Contenedores que las OMC confirmadas del pedido dejaron en el muelle: [(contenedor, id ubicación, código)]."""
+    """Contenedores del pedido en el muelle: [(contenedor, id ubicación, código)].
+
+    Los que dejaron sus OMC confirmadas y los contenedores de salida del picking registrado
+    (`pedidos_picking`, modules/preparacion.py).
+    """
     cursor.execute("""
-        SELECT DISTINCT COALESCE(oc.id_contenedor_destino, oc.id_contenedor) AS contenedor,
+        SELECT COALESCE(oc.id_contenedor_destino, oc.id_contenedor) AS contenedor,
                o.id_ubicacion_destino AS id_ubicacion, u.codigo AS ubicacion
         FROM omc o
         JOIN omc_contenedores oc ON oc.id_omc = o.id_omc
         JOIN ubicaciones u       ON u.id = o.id_ubicacion_destino
         WHERE o.id_pedido = %s AND o.estado = 'Confirmada'
+        UNION
+        SELECT pp.contenedor_destino, pp.id_ubicacion_destino, u.codigo
+        FROM pedidos_picking pp
+        JOIN ubicaciones u ON u.id = pp.id_ubicacion_destino
+        WHERE pp.id_pedido = %s
         ORDER BY contenedor
-    """, (id_pedido,))
+    """, (id_pedido, id_pedido))
     return [(r['contenedor'], r['id_ubicacion'], r['ubicacion']) for r in cursor.fetchall()]
 
 

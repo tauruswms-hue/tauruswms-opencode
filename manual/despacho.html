@@ -31,7 +31,7 @@
         <h2>Cuidados</h2>
         <ul>
             <li>No despaches un pedido cuyo <a href="movimientos.html">movimiento</a> al muelle todavía esté pendiente.</li>
-            <li>El despacho no vuelve a descontar stock: la mercadería ya se movió al preparar y confirmar. Por eso no repitas la operación si el sistema muestra un error de estado.</li>
+            <li>Al despachar, la mercadería del pedido sale del stock del muelle (lo que se llevó con un movimiento o se registró como picking). No repitas la operación si el sistema muestra un error de estado: no se descuenta dos veces.</li>
             <li>Si la mercadería volvió al depósito después del despacho, avisá al encargado: no cambies el estado del pedido por tu cuenta.</li>
         </ul>
 

@@ -106,7 +106,7 @@ BASES = [
             {'id': 'pedidos', 'titulo': 'Pedidos',
              'desc': 'Lo que piden los clientes: una cabecera por pedido (cliente, clase, ruta y transporte) y un '
                      'renglón de detalle por material.',
-             'tablas': ['clases_pedido', 'pedidos_cabecera', 'pedidos_detalle']},
+             'tablas': ['clases_pedido', 'pedidos_cabecera', 'pedidos_detalle', 'pedidos_picking']},
             {'id': 'omc', 'titulo': 'Órdenes de movimiento (OMC)',
              'desc': 'Los traslados dentro del depósito: cada orden va de una ubicación a otra y puede originarse en '
                      'una recepción (guardado) o en un pedido (preparación).',

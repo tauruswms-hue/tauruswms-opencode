@@ -79,6 +79,7 @@ from modules.omc import omc_bp
 from modules.parametros import parametros_bp
 from modules.pedidos import pedidos_bp
 from modules.permisos_cache import obtener_rutas_cached
+from modules.preparacion import preparacion_bp
 from modules.proveedores import proveedores_bp
 from modules.recepciones import recepciones_bp
 from modules.reportes import reportes_bp
@@ -105,6 +106,7 @@ app.register_blueprint(clientes_bp)
 app.register_blueprint(transportes_bp)
 app.register_blueprint(rutas_bp)
 app.register_blueprint(pedidos_bp)
+app.register_blueprint(preparacion_bp)
 app.register_blueprint(clases_pedido_bp)
 app.register_blueprint(stockcontable_bp)
 app.register_blueprint(recepciones_bp)

@@ -443,6 +443,29 @@ CREATE INDEX `idx_pd_pedido` ON `pedidos_detalle` (`id_pedido`);
 CREATE INDEX `idx_pd_material` ON `pedidos_detalle` (`id_material`);
 CREATE INDEX `idx_pedidos_det_tenant` ON `pedidos_detalle` (`tenant_id`);
 
+-- --- pedidos_picking ---;
+CREATE TABLE `pedidos_picking` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `id_pedido` int NOT NULL,
+    `id_material` int NOT NULL,
+    `lote` varchar(100),
+    `tipo_stock` varchar(20) NOT NULL DEFAULT 'Libre Venta',
+    `cantidad` decimal(15,4) NOT NULL DEFAULT 0,
+    `id_ubicacion_origen` int NOT NULL,
+    `contenedor_origen` varchar(10) NOT NULL,
+    `id_ubicacion_destino` int NOT NULL,
+    `contenedor_destino` varchar(10) NOT NULL,
+    `usuario` varchar(100),
+    `fecha` datetime NOT NULL,
+    `tenant_id` int,
+    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_pedidos_picking_id_pedido` FOREIGN KEY (`id_pedido`) REFERENCES `pedidos_cabecera` (`id_pedido`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_pedidos_picking_id_material` FOREIGN KEY (`id_material`) REFERENCES `materiales` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_ppk_pedido` ON `pedidos_picking` (`id_pedido`);
+CREATE INDEX `idx_ppk_contenedor` ON `pedidos_picking` (`contenedor_destino`);
+CREATE INDEX `idx_ppk_tenant` ON `pedidos_picking` (`tenant_id`);
+
 -- --- omc ---;
 CREATE TABLE `omc` (
     `id_omc` int AUTO_INCREMENT PRIMARY KEY,

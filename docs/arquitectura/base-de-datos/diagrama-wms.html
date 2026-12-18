@@ -15,7 +15,7 @@
         <h1>Diagrama de taurus_wms</h1>
         <p class="bajada">Tablas de la base operativa y cómo se relacionan, divididas en áreas: depósito, materiales, distribución, stock, recepciones, pedidos, órdenes de movimiento e inventarios.</p>
 
-        <p>26 tablas, 32 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
+        <p>27 tablas, 34 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
         <a href="../../inicio/base-de-datos/taurus-wms.html">taurus_wms</a>.</p>
 
         <h2>Cómo leer los diagramas</h2>
@@ -35,7 +35,7 @@
         </ul>
 
         <h2>Mapa general</h2>
-        <p>La base tiene 26 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
+        <p>La base tiene 27 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
         cuáles depende cada una: la flecha apunta al área cuyas tablas se usan. A la izquierda quedan los datos
         maestros, que no dependen de nadie; a la derecha, las operaciones, que se apoyan en ellos. Cada caja
         lleva al diagrama detallado de su área.</p>
@@ -45,13 +45,13 @@
 <path class="rel c0" d="M222,48 C254,48.5 254,29.0 286,29.0" marker-start="url(#flecha-wms-mapa-0)"><title>Clientes y distribución usa tablas de Depósito: transportes → ubicaciones</title></path>
 <path class="rel c0" d="M222,48 C254,48.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-0)"><title>Stock usa tablas de Depósito: stock_movimientos → ubicaciones, stockcontable → ubicaciones</title></path>
 <path class="rel c1" d="M222,182 C254,182.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-1)"><title>Stock usa tablas de Materiales y proveedores: stock_movimientos → materiales, stockcontable → materiales</title></path>
-<path class="rel c1" d="M222,182 C250,182.5 250,151.0 278,151.0 L500,151 C528,151.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales</title></path>
-<path class="rel c0" d="M222,48 C250,48.5 250,3.0 278,3.0 L500,3 C528,3.0 528,96.0 556,96.0" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones</title></path>
-<path class="rel c2" d="M492,29 C524,29.0 524,192.0 556,192.0" marker-start="url(#flecha-wms-mapa-2)"><title>Pedidos usa tablas de Clientes y distribución: pedidos_cabecera → clientes, pedidos_cabecera → rutas, pedidos_cabecera → transportes</title></path>
-<path class="rel c1" d="M222,182 C250,182.5 250,156.0 278,156.0 L500,156 C528,156.0 528,192.0 556,192.0" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales</title></path>
-<path class="rel c0" d="M222,48 C250,48.5 250,161.0 278,161.0 L500,161 C524,161.0 524,166.0 548,166.0 L770,166 C798,166.0 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
-<path class="rel c3" d="M762,96 C794,96.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-3)"><title>Órdenes de movimiento (OMC) usa tablas de Recepciones: omc → recepciones_cabecera</title></path>
-<path class="rel c4" d="M762,192 C794,192.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-4)"><title>Órdenes de movimiento (OMC) usa tablas de Pedidos: omc → pedidos_cabecera</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,151.0 278,151.0 L500,151 C528,151.0 528,86.5 556,86.5" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,3.0 278,3.0 L500,3 C528,3.0 528,86.5 556,86.5" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones</title></path>
+<path class="rel c2" d="M492,29 C524,29.0 524,182.5 556,182.5" marker-start="url(#flecha-wms-mapa-2)"><title>Pedidos usa tablas de Clientes y distribución: pedidos_cabecera → clientes, pedidos_cabecera → rutas, pedidos_cabecera → transportes</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,156.0 278,156.0 L500,156 C528,156.0 528,182.5 556,182.5" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales, pedidos_picking → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,161.0 278,161.0 L500,161 C524,161.0 524,156.5 548,156.5 L770,156 C798,156.5 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
+<path class="rel c3" d="M762,86 C794,86.5 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-3)"><title>Órdenes de movimiento (OMC) usa tablas de Recepciones: omc → recepciones_cabecera</title></path>
+<path class="rel c4" d="M762,182 C794,182.5 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-4)"><title>Órdenes de movimiento (OMC) usa tablas de Pedidos: omc → pedidos_cabecera</title></path>
 <path class="rel c0" d="M222,48 C254,48.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-0)"><title>Inventarios usa tablas de Depósito: inventarios_detalle → ubicaciones</title></path>
 <path class="rel c1" d="M222,182 C254,182.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-1)"><title>Inventarios usa tablas de Materiales y proveedores: inventarios_detalle → materiales</title></path>
 <a href="#area-deposito"><g class="tabla">
@@ -95,21 +95,22 @@
 <text class="col" x="296" y="228">stock_movimientos</text>
 </g></a>
 <a href="#area-recepciones"><g class="tabla">
-<rect class="caja" x="556" y="83" width="206" height="70" rx="5"/>
-<path class="titulo" d="M556,109 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="566" y="100">Recepciones</text>
-<rect class="franja c3" x="756" y="112" width="4" height="38" rx="2"/>
-<text class="col" x="566" y="123">recepciones_cabecera</text>
-<text class="col" x="566" y="142">recepciones_detalle</text>
+<rect class="caja" x="556" y="74" width="206" height="70" rx="5"/>
+<path class="titulo" d="M556,100 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="566" y="90">Recepciones</text>
+<rect class="franja c3" x="756" y="102" width="4" height="38" rx="2"/>
+<text class="col" x="566" y="114">recepciones_cabecera</text>
+<text class="col" x="566" y="132">recepciones_detalle</text>
 </g></a>
 <a href="#area-pedidos"><g class="tabla">
-<rect class="caja" x="556" y="179" width="206" height="89" rx="5"/>
-<path class="titulo" d="M556,205 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="566" y="196">Pedidos</text>
-<rect class="franja c4" x="756" y="208" width="4" height="57" rx="2"/>
-<text class="col" x="566" y="219">clases_pedido</text>
-<text class="col" x="566" y="238">pedidos_cabecera</text>
-<text class="col" x="566" y="257">pedidos_detalle</text>
+<rect class="caja" x="556" y="170" width="206" height="108" rx="5"/>
+<path class="titulo" d="M556,196 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="566" y="186">Pedidos</text>
+<rect class="franja c4" x="756" y="198" width="4" height="76" rx="2"/>
+<text class="col" x="566" y="210">clases_pedido</text>
+<text class="col" x="566" y="228">pedidos_cabecera</text>
+<text class="col" x="566" y="248">pedidos_detalle</text>
+<text class="col" x="566" y="266">pedidos_picking</text>
 </g></a>
 <a href="#area-omc"><g class="tabla">
 <rect class="caja" x="826" y="140" width="206" height="70" rx="5"/>
@@ -136,7 +137,7 @@
                     <tr><td><a href="#area-distribucion">Clientes y distribución</a></td><td><code>rutas</code>, <code>transportes</code>, <code>transporte_rutas</code>, <code>clientes</code>, <code>cliente_contactos</code></td></tr>
                     <tr><td><a href="#area-stock">Stock</a></td><td><code>stockcontable</code>, <code>stock_movimientos</code></td></tr>
                     <tr><td><a href="#area-recepciones">Recepciones</a></td><td><code>recepciones_cabecera</code>, <code>recepciones_detalle</code></td></tr>
-                    <tr><td><a href="#area-pedidos">Pedidos</a></td><td><code>clases_pedido</code>, <code>pedidos_cabecera</code>, <code>pedidos_detalle</code></td></tr>
+                    <tr><td><a href="#area-pedidos">Pedidos</a></td><td><code>clases_pedido</code>, <code>pedidos_cabecera</code>, <code>pedidos_detalle</code>, <code>pedidos_picking</code></td></tr>
                     <tr><td><a href="#area-omc">Órdenes de movimiento (OMC)</a></td><td><code>omc</code>, <code>omc_contenedores</code></td></tr>
                     <tr><td><a href="#area-inventarios">Inventarios</a></td><td><code>inventarios_cabecera</code>, <code>inventarios_detalle</code></td></tr>
                 </tbody>
@@ -484,8 +485,10 @@
 <path class="rel c0" d="M246,52 C288,51.5 288,243.5 330,243.5" marker-start="url(#flecha-wms-pedidos-0)"><title>pedidos_cabecera.id_clase → clases_pedido.id_clase</title></path>
 <path class="rel c2" d="M246,244 C288,243.5 288,262.5 330,262.5" marker-start="url(#flecha-wms-pedidos-2)"><title>pedidos_cabecera.id_ruta → rutas.id_ruta</title></path>
 <path class="rel c3" d="M246,340 C288,339.5 288,281.5 330,281.5" marker-start="url(#flecha-wms-pedidos-3)"><title>pedidos_cabecera.id_transporte → transportes.id_transporte</title></path>
-<path class="rel c5" d="M560,206 C602,205.5 602,195.5 644,195.5" marker-start="url(#flecha-wms-pedidos-5)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
-<path class="rel c4" d="M560,110 C602,109.5 602,214.5 644,214.5" marker-start="url(#flecha-wms-pedidos-4)"><title>pedidos_detalle.id_material → materiales.id</title></path>
+<path class="rel c5" d="M560,206 C602,205.5 602,128.5 644,128.5" marker-start="url(#flecha-wms-pedidos-5)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c4" d="M560,110 C602,109.5 602,147.5 644,147.5" marker-start="url(#flecha-wms-pedidos-4)"><title>pedidos_detalle.id_material → materiales.id</title></path>
+<path class="rel c5" d="M560,206 C602,205.5 602,262.5 644,262.5" marker-start="url(#flecha-wms-pedidos-5)"><title>pedidos_picking.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c4" d="M560,110 C602,109.5 602,281.5 644,281.5" marker-start="url(#flecha-wms-pedidos-4)"><title>pedidos_picking.id_material → materiales.id</title></path>
 <g class="tabla">
 <rect class="caja" x="16" y="16" width="230" height="70" rx="5"/>
 <path class="titulo" d="M16,42 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
@@ -513,16 +516,28 @@
 <text class="resto" x="340" y="305">+ 11 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="644" y="141" width="230" height="108" rx="5"/>
-<path class="titulo" d="M644,167 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="654" y="158">pedidos_detalle</text>
-<text class="col" x="654" y="181">id_detalle</text>
-<text class="marca" x="860" y="181" text-anchor="end">PK</text>
-<text class="col" x="654" y="200">id_pedido</text>
-<text class="marca" x="860" y="200" text-anchor="end">FK</text>
-<text class="col" x="654" y="219">id_material</text>
-<text class="marca" x="860" y="219" text-anchor="end">FK</text>
-<text class="resto" x="654" y="238">+ 6 columnas más</text>
+<rect class="caja" x="644" y="74" width="230" height="108" rx="5"/>
+<path class="titulo" d="M644,100 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="654" y="91">pedidos_detalle</text>
+<text class="col" x="654" y="114">id_detalle</text>
+<text class="marca" x="860" y="114" text-anchor="end">PK</text>
+<text class="col" x="654" y="133">id_pedido</text>
+<text class="marca" x="860" y="133" text-anchor="end">FK</text>
+<text class="col" x="654" y="152">id_material</text>
+<text class="marca" x="860" y="152" text-anchor="end">FK</text>
+<text class="resto" x="654" y="171">+ 6 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="644" y="208" width="230" height="108" rx="5"/>
+<path class="titulo" d="M644,234 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="654" y="225">pedidos_picking</text>
+<text class="col" x="654" y="248">id</text>
+<text class="marca" x="860" y="248" text-anchor="end">PK</text>
+<text class="col" x="654" y="267">id_pedido</text>
+<text class="marca" x="860" y="267" text-anchor="end">FK</text>
+<text class="col" x="654" y="286">id_material</text>
+<text class="marca" x="860" y="286" text-anchor="end">FK</text>
+<text class="resto" x="654" y="305">+ 11 columnas más</text>
 </g>
 <a href="#area-distribucion"><g class="tabla externa">
 <rect class="caja" x="16" y="112" width="230" height="70" rx="5"/>
@@ -705,28 +720,30 @@
 <path class="rel c9" d="M874,320 C916,319.5 916,453.5 958,453.5" marker-start="url(#flecha-wms-todo-9)"><title>clientes.id_transporte_predeterminado → transportes.id_transporte</title></path>
 <path class="rel c3" d="M1188,416 C1230,415.5 1230,434.5 1272,434.5" marker-start="url(#flecha-wms-todo-3)"><title>cliente_contactos.id_cliente → clientes.id_cliente</title></path>
 <path class="rel c3" d="M246,607 C288,607.0 288,482.0 330,482.0" marker-start="url(#flecha-wms-todo-3)"><title>materiales.categoria_id → categorias.id_categoria</title></path>
-<path class="rel c6" d="M560,463 C602,463.0 602,951.5 644,951.5" marker-start="url(#flecha-wms-todo-6)"><title>material_proveedor.id_material → materiales.id</title></path>
-<path class="rel c8" d="M560,712 C602,712.0 602,970.5 644,970.5" marker-start="url(#flecha-wms-todo-8)"><title>material_proveedor.id_proveedor → proveedores.id</title></path>
+<path class="rel c6" d="M560,463 C602,463.0 602,798.5 644,798.5" marker-start="url(#flecha-wms-todo-6)"><title>material_proveedor.id_material → materiales.id</title></path>
+<path class="rel c8" d="M560,712 C602,712.0 602,817.5 644,817.5" marker-start="url(#flecha-wms-todo-8)"><title>material_proveedor.id_proveedor → proveedores.id</title></path>
 <path class="rel c6" d="M560,463 C602,463.0 602,453.5 644,453.5" marker-start="url(#flecha-wms-todo-6)"><title>material_presentaciones.id_material → materiales.id</title></path>
 <path class="rel c5" d="M560,310 C602,310.0 602,70.5 644,70.5" marker-start="url(#flecha-wms-todo-5)"><title>stockcontable.Ubicacion → ubicaciones.id</title></path>
 <path class="rel c6" d="M560,463 C602,463.0 602,89.5 644,89.5" marker-start="url(#flecha-wms-todo-6)"><title>stockcontable.Material → materiales.id</title></path>
-<path class="rel c8" d="M560,712 C602,712.0 602,817.5 644,817.5" marker-start="url(#flecha-wms-todo-8)"><title>recepciones_cabecera.id_proveedor → proveedores.id</title></path>
-<path class="rel c5" d="M560,310 C602,310.0 602,836.5 644,836.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_recep → ubicaciones.id</title></path>
-<path class="rel c5" d="M560,310 C602,310.0 602,855.5 644,855.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_destino → ubicaciones.id</title></path>
-<path class="rel c1" d="M874,798 C916,798.5 916,683.5 958,683.5" marker-start="url(#flecha-wms-todo-1)"><title>recepciones_detalle.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
+<path class="rel c8" d="M560,712 C602,712.0 602,932.5 644,932.5" marker-start="url(#flecha-wms-todo-8)"><title>recepciones_cabecera.id_proveedor → proveedores.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,951.5 644,951.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_recep → ubicaciones.id</title></path>
+<path class="rel c5" d="M560,310 C602,310.0 602,970.5 644,970.5" marker-start="url(#flecha-wms-todo-5)"><title>recepciones_cabecera.id_ubicacion_destino → ubicaciones.id</title></path>
+<path class="rel c1" d="M874,914 C916,913.5 916,683.5 958,683.5" marker-start="url(#flecha-wms-todo-1)"><title>recepciones_detalle.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
 <path class="rel c6" d="M560,463 C598,463.0 598,654.0 636,654.0 L882,654 C920,654.0 920,702.5 958,702.5" marker-start="url(#flecha-wms-todo-6)"><title>recepciones_detalle.id_material → materiales.id</title></path>
 <path class="rel c3" d="M1188,416 C1230,415.5 1230,549.5 1272,549.5" marker-start="url(#flecha-wms-todo-3)"><title>pedidos_cabecera.id_cliente → clientes.id_cliente</title></path>
 <path class="rel c2" d="M1188,320 C1230,319.5 1230,568.5 1272,568.5" marker-start="url(#flecha-wms-todo-2)"><title>pedidos_cabecera.id_clase → clases_pedido.id_clase</title></path>
 <path class="rel c0" d="M874,702 C912,702.5 912,616.0 950,616.0 L1196,616 C1234,616.0 1234,587.5 1272,587.5" marker-start="url(#flecha-wms-todo-0)"><title>pedidos_cabecera.id_ruta → rutas.id_ruta</title></path>
 <path class="rel c9" d="M874,320 C912,319.5 912,493.5 950,493.5 L1196,494 C1234,493.5 1234,606.5 1272,606.5" marker-start="url(#flecha-wms-todo-9)"><title>pedidos_cabecera.id_transporte → transportes.id_transporte</title></path>
-<path class="rel c4" d="M1502,530 C1544,530.5 1544,425.0 1586,425.0" marker-start="url(#flecha-wms-todo-4)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
-<path class="rel c6" d="M560,463 C598,463.0 598,501.0 636,501.0 L882,501 C916,501.0 916,498.5 950,498.5 L1196,498 C1230,498.5 1230,474.5 1264,474.5 L1510,474 C1548,474.5 1548,444.0 1586,444.0" marker-start="url(#flecha-wms-todo-6)"><title>pedidos_detalle.id_material → materiales.id</title></path>
-<path class="rel c5" d="M560,310 C598,310.0 598,381.0 636,381.0 L882,381 C916,381.0 916,503.5 950,503.5 L1196,504 C1230,503.5 1230,479.5 1264,479.5 L1510,480 C1548,479.5 1548,559.0 1586,559.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_origen → ubicaciones.id</title></path>
-<path class="rel c5" d="M560,310 C598,310.0 598,386.0 636,386.0 L882,386 C916,386.0 916,508.5 950,508.5 L1196,508 C1230,508.5 1230,484.5 1264,484.5 L1510,484 C1548,484.5 1548,578.0 1586,578.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_destino → ubicaciones.id</title></path>
-<path class="rel c1" d="M874,798 C912,798.5 912,750.0 950,750.0 L1196,750 C1230,750.0 1230,654.0 1264,654.0 L1510,654 C1548,654.0 1548,597.0 1586,597.0" marker-start="url(#flecha-wms-todo-1)"><title>omc.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
-<path class="rel c4" d="M1502,530 C1544,530.5 1544,616.0 1586,616.0" marker-start="url(#flecha-wms-todo-4)"><title>omc.id_pedido → pedidos_cabecera.id_pedido</title></path>
-<path class="rel c5" d="M1816,540 C1858,540.0 1858,511.0 1900,511.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_omc → omc.id_omc</title></path>
-<path class="rel c5" d="M560,310 C598,310.0 598,391.0 636,391.0 L882,391 C916,391.0 916,367.0 950,367.0 L1196,367 C1230,367.0 1230,489.5 1264,489.5 L1510,490 C1544,489.5 1544,491.5 1578,491.5 L1824,492 C1862,491.5 1862,530.0 1900,530.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_ubicacion_origen → ubicaciones.id</title></path>
+<path class="rel c4" d="M1502,530 C1544,530.5 1544,358.0 1586,358.0" marker-start="url(#flecha-wms-todo-4)"><title>pedidos_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c6" d="M560,463 C598,463.0 598,378.5 636,378.5 L882,378 C916,378.5 916,364.5 950,364.5 L1196,364 C1230,364.5 1230,367.0 1264,367.0 L1510,367 C1548,367.0 1548,377.0 1586,377.0" marker-start="url(#flecha-wms-todo-6)"><title>pedidos_detalle.id_material → materiales.id</title></path>
+<path class="rel c4" d="M1502,530 C1544,530.5 1544,492.0 1586,492.0" marker-start="url(#flecha-wms-todo-4)"><title>pedidos_picking.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c6" d="M560,463 C598,463.0 598,501.0 636,501.0 L882,501 C916,501.0 916,498.5 950,498.5 L1196,498 C1230,498.5 1230,474.5 1264,474.5 L1510,474 C1548,474.5 1548,511.0 1586,511.0" marker-start="url(#flecha-wms-todo-6)"><title>pedidos_picking.id_material → materiales.id</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,383.5 636,383.5 L882,384 C916,383.5 916,503.5 950,503.5 L1196,504 C1230,503.5 1230,479.5 1264,479.5 L1510,480 C1548,479.5 1548,626.0 1586,626.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_origen → ubicaciones.id</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,388.5 636,388.5 L882,388 C916,388.5 916,508.5 950,508.5 L1196,508 C1230,508.5 1230,484.5 1264,484.5 L1510,484 C1548,484.5 1548,645.0 1586,645.0" marker-start="url(#flecha-wms-todo-5)"><title>omc.id_ubicacion_destino → ubicaciones.id</title></path>
+<path class="rel c1" d="M874,914 C912,913.5 912,750.0 950,750.0 L1196,750 C1230,750.0 1230,654.0 1264,654.0 L1510,654 C1548,654.0 1548,664.0 1586,664.0" marker-start="url(#flecha-wms-todo-1)"><title>omc.id_recepcion → recepciones_cabecera.id_recepcion</title></path>
+<path class="rel c4" d="M1502,530 C1544,530.5 1544,683.0 1586,683.0" marker-start="url(#flecha-wms-todo-4)"><title>omc.id_pedido → pedidos_cabecera.id_pedido</title></path>
+<path class="rel c5" d="M1816,607 C1858,607.0 1858,511.0 1900,511.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_omc → omc.id_omc</title></path>
+<path class="rel c5" d="M560,310 C598,310.0 598,393.5 636,393.5 L882,394 C916,393.5 916,369.5 950,369.5 L1196,370 C1230,369.5 1230,489.5 1264,489.5 L1510,490 C1544,489.5 1544,424.5 1578,424.5 L1824,424 C1862,424.5 1862,530.0 1900,530.0" marker-start="url(#flecha-wms-todo-5)"><title>omc_contenedores.id_ubicacion_origen → ubicaciones.id</title></path>
 <path class="rel c7" d="M560,616 C602,616.0 602,568.5 644,568.5" marker-start="url(#flecha-wms-todo-7)"><title>inventarios_detalle.id_inventario → inventarios_cabecera.id</title></path>
 <path class="rel c1 logica" d="M246,415 C288,415.0 288,329.0 330,329.0" marker-start="url(#flecha-wms-todo-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
 <path class="rel c4 logica" d="M246,703 C288,703.0 288,501.0 330,501.0" marker-start="url(#flecha-wms-todo-4)"><title>materiales.unidad_medida_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
@@ -873,14 +890,14 @@
 <text class="resto" x="340" y="544">+ 21 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="644" y="916" width="230" height="89" rx="5"/>
-<path class="titulo" d="M644,942 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="654" y="933">material_proveedor</text>
-<text class="col" x="654" y="956">id_material</text>
-<text class="marca" x="860" y="956" text-anchor="end">PK FK</text>
-<text class="col" x="654" y="975">id_proveedor</text>
-<text class="marca" x="860" y="975" text-anchor="end">PK FK</text>
-<text class="resto" x="654" y="994">+ 3 columnas más</text>
+<rect class="caja" x="644" y="763" width="230" height="89" rx="5"/>
+<path class="titulo" d="M644,789 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="654" y="780">material_proveedor</text>
+<text class="col" x="654" y="803">id_material</text>
+<text class="marca" x="860" y="803" text-anchor="end">PK FK</text>
+<text class="col" x="654" y="822">id_proveedor</text>
+<text class="marca" x="860" y="822" text-anchor="end">PK FK</text>
+<text class="resto" x="654" y="841">+ 3 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="644" y="399" width="230" height="89" rx="5"/>
@@ -926,19 +943,19 @@
 <text class="resto" x="968" y="343">+ 3 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="644" y="763" width="230" height="127" rx="5"/>
-<path class="titulo" d="M644,789 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="654" y="780">recepciones_cabecera</text>
-<rect class="franja c1" x="868" y="792" width="4" height="95" rx="2"/>
-<text class="col" x="654" y="803">id_recepcion</text>
-<text class="marca" x="860" y="803" text-anchor="end">PK</text>
-<text class="col" x="654" y="822">id_proveedor</text>
-<text class="marca" x="860" y="822" text-anchor="end">FK</text>
-<text class="col" x="654" y="841">id_ubicacion_recep</text>
-<text class="marca" x="860" y="841" text-anchor="end">FK</text>
-<text class="col" x="654" y="860">id_ubicacion_destino</text>
-<text class="marca" x="860" y="860" text-anchor="end">FK</text>
-<text class="resto" x="654" y="879">+ 13 columnas más</text>
+<rect class="caja" x="644" y="878" width="230" height="127" rx="5"/>
+<path class="titulo" d="M644,904 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="654" y="895">recepciones_cabecera</text>
+<rect class="franja c1" x="868" y="907" width="4" height="95" rx="2"/>
+<text class="col" x="654" y="918">id_recepcion</text>
+<text class="marca" x="860" y="918" text-anchor="end">PK</text>
+<text class="col" x="654" y="937">id_proveedor</text>
+<text class="marca" x="860" y="937" text-anchor="end">FK</text>
+<text class="col" x="654" y="956">id_ubicacion_recep</text>
+<text class="marca" x="860" y="956" text-anchor="end">FK</text>
+<text class="col" x="654" y="975">id_ubicacion_destino</text>
+<text class="marca" x="860" y="975" text-anchor="end">FK</text>
+<text class="resto" x="654" y="994">+ 13 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="958" y="629" width="230" height="108" rx="5"/>
@@ -970,33 +987,45 @@
 <text class="resto" x="1282" y="630">+ 11 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="1586" y="370" width="230" height="108" rx="5"/>
-<path class="titulo" d="M1586,396 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="1596" y="388">pedidos_detalle</text>
-<text class="col" x="1596" y="410">id_detalle</text>
-<text class="marca" x="1802" y="410" text-anchor="end">PK</text>
-<text class="col" x="1596" y="430">id_pedido</text>
-<text class="marca" x="1802" y="430" text-anchor="end">FK</text>
-<text class="col" x="1596" y="448">id_material</text>
-<text class="marca" x="1802" y="448" text-anchor="end">FK</text>
-<text class="resto" x="1596" y="468">+ 6 columnas más</text>
+<rect class="caja" x="1586" y="304" width="230" height="108" rx="5"/>
+<path class="titulo" d="M1586,330 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="1596" y="320">pedidos_detalle</text>
+<text class="col" x="1596" y="344">id_detalle</text>
+<text class="marca" x="1802" y="344" text-anchor="end">PK</text>
+<text class="col" x="1596" y="362">id_pedido</text>
+<text class="marca" x="1802" y="362" text-anchor="end">FK</text>
+<text class="col" x="1596" y="382">id_material</text>
+<text class="marca" x="1802" y="382" text-anchor="end">FK</text>
+<text class="resto" x="1596" y="400">+ 6 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="1586" y="504" width="230" height="146" rx="5"/>
-<path class="titulo" d="M1586,530 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="1596" y="522">omc</text>
-<rect class="franja c5" x="1810" y="534" width="4" height="114" rx="2"/>
-<text class="col" x="1596" y="544">id_omc</text>
-<text class="marca" x="1802" y="544" text-anchor="end">PK</text>
-<text class="col" x="1596" y="564">id_ubicacion_origen</text>
-<text class="marca" x="1802" y="564" text-anchor="end">FK</text>
-<text class="col" x="1596" y="582">id_ubicacion_destino</text>
-<text class="marca" x="1802" y="582" text-anchor="end">FK</text>
-<text class="col" x="1596" y="602">id_recepcion</text>
-<text class="marca" x="1802" y="602" text-anchor="end">FK</text>
-<text class="col" x="1596" y="620">id_pedido</text>
-<text class="marca" x="1802" y="620" text-anchor="end">FK</text>
-<text class="resto" x="1596" y="640">+ 14 columnas más</text>
+<rect class="caja" x="1586" y="438" width="230" height="108" rx="5"/>
+<path class="titulo" d="M1586,464 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="1596" y="454">pedidos_picking</text>
+<text class="col" x="1596" y="478">id</text>
+<text class="marca" x="1802" y="478" text-anchor="end">PK</text>
+<text class="col" x="1596" y="496">id_pedido</text>
+<text class="marca" x="1802" y="496" text-anchor="end">FK</text>
+<text class="col" x="1596" y="516">id_material</text>
+<text class="marca" x="1802" y="516" text-anchor="end">FK</text>
+<text class="resto" x="1596" y="534">+ 11 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="1586" y="572" width="230" height="146" rx="5"/>
+<path class="titulo" d="M1586,598 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="1596" y="588">omc</text>
+<rect class="franja c5" x="1810" y="600" width="4" height="114" rx="2"/>
+<text class="col" x="1596" y="612">id_omc</text>
+<text class="marca" x="1802" y="612" text-anchor="end">PK</text>
+<text class="col" x="1596" y="630">id_ubicacion_origen</text>
+<text class="marca" x="1802" y="630" text-anchor="end">FK</text>
+<text class="col" x="1596" y="650">id_ubicacion_destino</text>
+<text class="marca" x="1802" y="650" text-anchor="end">FK</text>
+<text class="col" x="1596" y="668">id_recepcion</text>
+<text class="marca" x="1802" y="668" text-anchor="end">FK</text>
+<text class="col" x="1596" y="688">id_pedido</text>
+<text class="marca" x="1802" y="688" text-anchor="end">FK</text>
+<text class="resto" x="1596" y="706">+ 14 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="1900" y="456" width="230" height="108" rx="5"/>
@@ -1068,6 +1097,8 @@
                     <tr><td>Pedidos</td><td><code>pedidos_cabecera.id_transporte</code></td><td><code>transportes.id_transporte</code></td><td>Clave foránea</td></tr>
                     <tr><td>Pedidos</td><td><code>pedidos_detalle.id_material</code></td><td><code>materiales.id</code></td><td>Clave foránea</td></tr>
                     <tr><td>Pedidos</td><td><code>pedidos_detalle.id_pedido</code></td><td><code>pedidos_cabecera.id_pedido</code></td><td>Clave foránea</td></tr>
+                    <tr><td>Pedidos</td><td><code>pedidos_picking.id_material</code></td><td><code>materiales.id</code></td><td>Clave foránea</td></tr>
+                    <tr><td>Pedidos</td><td><code>pedidos_picking.id_pedido</code></td><td><code>pedidos_cabecera.id_pedido</code></td><td>Clave foránea</td></tr>
                     <tr><td>Recepciones</td><td><code>recepciones_cabecera.id_proveedor</code></td><td><code>proveedores.id</code></td><td>Clave foránea</td></tr>
                     <tr><td>Recepciones</td><td><code>recepciones_cabecera.id_ubicacion_destino</code></td><td><code>ubicaciones.id</code></td><td>Clave foránea</td></tr>
                     <tr><td>Recepciones</td><td><code>recepciones_cabecera.id_ubicacion_recep</code></td><td><code>ubicaciones.id</code></td><td>Clave foránea</td></tr>

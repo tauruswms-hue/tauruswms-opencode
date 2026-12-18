@@ -1,24 +1,41 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div style="padding: 20px; max-width: 1000px; margin: auto;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px;">
+<style>
+.pedido-ver { padding: 20px; max-width: 1000px; margin: auto; }
+.pedido-ver-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+.pedido-ver-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pedido-ver-acciones > * { margin-left: 0 !important; }
+.pedido-ver-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-bottom: 25px; }
+@media (max-width: 768px) {
+  .pedido-ver { padding: 10px; }
+  .pedido-ver-acciones > * { flex: 1 1 100%; text-align: center; }
+}
+</style>
+<div class="pedido-ver">
+    <div class="pedido-ver-header">
         <div>
             <h2 style="margin:0;">Pedido: {{ pedido.nro_pedido }}</h2>
             <span class="badge" style="background: #3498db; color: white; padding: 5px 10px; border-radius: 15px;">{{ pedido.estado }}</span>
         </div>
-        <div>
+        <div class="pedido-ver-acciones">
             {% include 'partials/_volver.html' %}
             <a href="{{ url_for('pedidos.listar') }}" class="btn btn-secondary btn-sm" style="text-decoration: none;">
                 <i class="fas fa-arrow-left"></i> Volver
             </a>
+            {% if pedido.estado == 'Trabajo' and tiene_permiso_ruta('/pedidos/preparacion/' ~ pedido.id_pedido) %}
+            <a href="{{ url_for('preparacion.ver', id_pedido=pedido.id_pedido) }}" class="btn" title="Registrar lo tomado con el documento de picking"
+               style="background: #27ae60; color: white; padding: 8px 15px; border-radius: 4px; text-decoration: none; margin-left: 10px;">
+                <i class="fas fa-dolly"></i> Registrar picking
+            </a>
+            {% endif %}
             <button onclick="window.print()" class="btn" style="background: #2c3e50; color: white; padding: 8px 15px; border-radius: 4px; border: none; cursor: pointer; margin-left: 10px;">
                 <i class="fas fa-print"></i> Imprimir Packing List
             </button>
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
+    <div class="pedido-ver-datos">
         <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
             <h4 style="margin-top:0; color: #7f8c8d;"><i class="fas fa-user"></i> Información del Cliente</h4>
             <p><strong>Razón Social:</strong> {{ pedido.cliente_nombre }} ({{ pedido.cliente_codigo }})</p>
@@ -36,7 +53,8 @@
 
     <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
         <h4 style="margin-top:0;"><i class="fas fa-list"></i> Detalle de Materiales</h4>
-        <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+        <div class="table-responsive">
+        <table style="width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 560px;">
             <thead>
                 <tr style="background: #f8f9fa; text-align: left; border-bottom: 2px solid #eee;">
                     <th scope="col" style="padding: 12px;">SKU</th>
@@ -82,6 +100,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 

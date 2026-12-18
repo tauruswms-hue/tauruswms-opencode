@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+.prep { padding: 20px; max-width: 1150px; margin: auto; }
+.prep-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+               border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 18px; }
+.prep-header h2 { margin: 0; }
+.prep-estado { display: inline-block; background: #3498db; color: white; padding: 3px 10px; border-radius: 12px; font-size: .85rem; }
+.prep-card { background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,.06); padding: 16px 18px; margin-bottom: 16px; }
+.prep-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 18px; }
+.prep-datos div span { display: block; font-size: .78rem; color: #6b7280; font-weight: bold; }
+.prep-salida { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.prep-salida label { font-size: .8rem; font-weight: bold; color: #444; display: block; margin-bottom: 3px; }
+.prep-salida input { padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px; font-size: .95rem; width: 160px;
+                     text-transform: uppercase; box-sizing: border-box; }
+.prep-salida p { margin: 0; font-size: .82rem; color: #6b7280; flex: 1 1 260px; }
+.prep-renglon h3 { margin: 0 0 4px; font-size: 1rem; }
+.prep-cifras { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: #555; margin-bottom: 10px; }
+.prep-cifras strong { color: #1a202c; }
+.prep-completo { color: #27ae60; font-weight: bold; }
+.prep-tabla { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 640px; }
+.prep-tabla th { text-align: left; background: #f8f9fa; padding: 7px 8px; border-bottom: 2px solid #eee; white-space: nowrap; font-size: .8rem; }
+.prep-tabla td { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+.prep-tabla .num { text-align: right; white-space: nowrap; }
+.prep-tabla input { width: 100%; box-sizing: border-box; padding: 6px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: .9rem; }
+.prep-tabla input.prep-cantidad { max-width: 110px; text-align: right; }
+.prep-tabla input.prep-destino { max-width: 130px; text-transform: uppercase; }
+.prep-tabla tr.prep-tomada td { background: #f0fff4; }
+.prep-prioridad { display: inline-block; min-width: 22px; text-align: center; background: #edf2f7; border-radius: 10px; padding: 1px 6px; font-size: .78rem; }
+.prep-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; position: sticky; bottom: 0;
+                 background: #f8f9fa; padding: 12px 0; border-top: 1px solid #e5e7eb; }
+.prep-acciones button { border: none; border-radius: 4px; padding: 10px 18px; font-weight: bold; cursor: pointer; color: white; }
+.prep-vacio { color: #888; font-size: .88rem; margin: 4px 0; }
+.prep-aviso { border-left: 4px solid #e67e22; background: #fffaf0; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; font-size: .9rem; }
+.prep-aviso.error { border-color: #e53e3e; background: #fff5f5; }
+@media (max-width: 768px) {
+    .prep { padding: 10px; }
+    .prep-acciones button { flex: 1 1 100%; }
+    .prep-salida > div, .prep-salida input { width: 100%; }
+}
+</style>
+
+<div class="prep">
+    <div class="prep-header">
+        <div>
+            <h2><i class="fas fa-dolly"></i> Preparación del pedido {{ pedido.nro_pedido }}</h2>
+            <span class="prep-estado">{{ pedido.estado }}</span>
+        </div>
+        <a href="{{ url_for('pedidos.ver_detalle', id_pedido=pedido.id_pedido) }}" class="btn btn-secondary btn-sm" style="text-decoration:none;">
+            <i class="fas fa-arrow-left"></i> Volver al pedido
+        </a>
+    </div>
+
+    <div class="prep-card prep-datos">
+        <div><span>Cliente</span>{{ pedido.cliente_nombre }} ({{ pedido.cliente_codigo }})</div>
+        <div><span>Transporte</span>{{ pedido.transporte_nombre or 'Sin transporte' }}</div>
+        <div><span>Muelle de salida</span>{% if muelle %}<strong>{{ muelle.codigo }}</strong>{% else %}<span style="color:#c0392b; font-weight:normal; display:inline;">Sin definir</span>{% endif %}</div>
+    </div>
+
+    {% if pedido.estado != 'Trabajo' %}
+    <div class="prep-aviso">El picking se registra mientras el pedido está en <strong>Trabajo</strong> (después de «Preparar» en la consola). Este pedido está {{ pedido.estado }}.</div>
+    {% elif not muelle %}
+    <div class="prep-aviso error">El transporte del pedido no tiene un muelle de salida activo. Definilo en <strong>Transportes</strong> (o cambiá el transporte del pedido) para poder registrar el picking.</div>
+    {% else %}
+    <form method="post" action="{{ url_for('preparacion.registrar', id_pedido=pedido.id_pedido) }}" id="formPicking">
+        <div class="prep-card prep-salida">
+            <div>
+                <label for="contenedor_salida">Contenedor de salida</label>
+                <input type="text" id="contenedor_salida" name="contenedor_salida" value="{{ contenedor_sugerido }}"
+                       maxlength="{{ contenedor_max }}" required autocomplete="off">
+            </div>
+            <p>Lo tomado va a este contenedor en el muelle <strong>{{ muelle.codigo }}</strong>, salvo que en la fila indiques otro.
+               Un contenedor lleva un solo lote de cada material.</p>
+        </div>
+
+        {% if vencidas %}
+        <div class="prep-aviso">{{ vencidas | length }} posición(es) con stock vencido no se ofrecen.</div>
+        {% endif %}
+
+        {% for r in renglones %}
+        <div class="prep-card prep-renglon">
+            <h3><code>{{ r.material_codigo }}</code> {{ r.material_nombre }}</h3>
+            <div class="prep-cifras">
+                <span>Tipo de stock: <strong>{{ r.tipo_stock }}</strong></span>
+                <span>Pedido: <strong>{{ texto_cantidad(r.cantidad) }}</strong> {{ r.unidad_nombre or '' }}</span>
+                <span>Preparado: <strong>{{ texto_cantidad(r.preparada) }}</strong></span>
+                {% if r.pendiente > 0 %}<span>Falta: <strong data-falta="{{ r.pendiente }}">{{ texto_cantidad(r.pendiente) }}</strong></span>
+                {% else %}<span class="prep-completo"><i class="fas fa-check"></i> Completo</span>{% endif %}
+            </div>
+            {% if r.pendiente > 0 %}
+                {% if r.candidatas %}
+                <div class="table-responsive">
+                <table class="prep-tabla">
+                    <thead><tr>
+                        <th scope="col" title="Orden en que conviene tomar según el método de picking del material">Orden</th>
+                        <th scope="col">Ubicación</th>
+                        <th scope="col">Contenedor</th>
+                        <th scope="col">Lote</th>
+                        <th scope="col" class="num">Disponible</th>
+                        <th scope="col">Tomar</th>
+                        <th scope="col">Contenedor de salida</th>
+                        <th scope="col">Vence</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for f in r.candidatas %}
+                    <tr{% if f.sugerida > 0 %} class="prep-tomada"{% endif %}>
+                        <td><span class="prep-prioridad">{{ f.prioridad }}</span></td>
+                        <td><strong>{{ f.ubicacion_codigo }}</strong></td>
+                        <td><code>{{ f.id_contenedor }}</code></td>
+                        <td>{{ f.lote }}</td>
+                        <td class="num">{{ texto_cantidad(f.stock_disponible) }}</td>
+                        <td>
+                            <input type="hidden" name="stock_id[]" value="{{ f.id_stock }}">
+                            <input type="text" inputmode="decimal" class="prep-cantidad" name="cantidad[]"
+                                   value="{{ texto_cantidad(f.sugerida) if f.sugerida > 0 else '' }}"
+                                   aria-label="Cantidad a tomar de {{ f.id_contenedor }} en {{ f.ubicacion_codigo }}">
+                        </td>
+                        <td><input type="text" class="prep-destino" name="destino[]" maxlength="{{ contenedor_max }}"
+                                   value="{{ f.destino or '' }}" placeholder="{{ contenedor_sugerido }}" autocomplete="off"
+                                   {% if f.destino %}title="Otro lote de este material ya va al contenedor de salida general"{% endif %}
+                                   aria-label="Contenedor de salida (vacío: el de arriba)"></td>
+                        <td>{{ f.fecha_vencimiento.strftime('%d/%m/%Y') if f.fecha_vencimiento else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                <p class="prep-vacio"><i class="fas fa-exclamation-triangle" style="color:#e67e22;"></i> No hay stock disponible de este material y tipo de stock en ubicaciones de picking.</p>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <input type="hidden" name="terminar" id="terminar" value="0">
+        <div class="prep-acciones">
+            <button type="submit" style="background:#27ae60;" onclick="document.getElementById('terminar').value='0'">
+                <i class="fas fa-check"></i> Registrar picking
+            </button>
+            <button type="submit" style="background:#e67e22;"
+                    onclick="document.getElementById('terminar').value='1'; return confirm('¿Terminar la preparación?\n\nEl pedido pasa a Preparado con lo registrado hasta ahora (más lo de esta pantalla), aunque falte mercadería.');">
+                <i class="fas fa-flag-checkered"></i> Registrar y terminar con faltantes
+            </button>
+        </div>
+    </form>
+    {% endif %}
+
+    {% if registrado %}
+    <div class="prep-card">
+        <h3 style="margin:0 0 10px; font-size:1rem;"><i class="fas fa-history"></i> Picking registrado</h3>
+        <div class="table-responsive">
+        <table class="prep-tabla">
+            <thead><tr>
+                <th scope="col">Fecha</th><th scope="col">Material</th><th scope="col">Lote</th>
+                <th scope="col">Desde</th><th scope="col">Hacia</th><th scope="col" class="num">Cantidad</th><th scope="col">Usuario</th>
+            </tr></thead>
+            <tbody>
+            {% for p in registrado %}
+            <tr>
+                <td style="white-space:nowrap;">{{ p.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td><code>{{ p.material_codigo }}</code> {{ p.material_nombre }}</td>
+                <td>{{ p.lote or '' }}</td>
+                <td>{{ p.ubicacion_origen }} · <code>{{ p.contenedor_origen }}</code></td>
+                <td>{{ p.ubicacion_destino }} · <code>{{ p.contenedor_destino }}</code></td>
+                <td class="num">{{ texto_cantidad(p.cantidad) }}</td>
+                <td>{{ p.usuario or '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// El contenedor de salida de arriba se ve como sugerencia en cada fila que no tenga uno propio
+(function () {
+    var general = document.getElementById('contenedor_salida');
+    if (!general) return;
+    general.addEventListener('input', function () {
+        document.querySelectorAll('.prep-destino').forEach(function (campo) { campo.placeholder = general.value.toUpperCase(); });
+    });
+    document.querySelectorAll('.prep-cantidad').forEach(function (campo) {
+        campo.addEventListener('input', function () {
+            campo.closest('tr').classList.toggle('prep-tomada', parseFloat(campo.value.replace(',', '.')) > 0);
+        });
+    });
+})();
+</script>
+{% endblock %}

@@ -235,6 +235,7 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedido
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/importar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/plantilla/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/picking_json');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/preparacion/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/preparar_masivo');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/resumen_preparar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/pedidos/cambiar_ruta_transporte');
@@ -762,6 +763,29 @@ CREATE TABLE IF NOT EXISTS "pedidos_detalle" (
 CREATE INDEX IF NOT EXISTS "idx_pd_pedido" ON "pedidos_detalle" ("id_pedido");
 CREATE INDEX IF NOT EXISTS "idx_pd_material" ON "pedidos_detalle" ("id_material");
 CREATE INDEX IF NOT EXISTS "idx_pedidos_det_tenant" ON "pedidos_detalle" ("tenant_id");
+
+-- --- pedidos_picking ---;
+CREATE TABLE IF NOT EXISTS "pedidos_picking" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_pedido" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" TEXT,
+    "tipo_stock" TEXT NOT NULL DEFAULT 'Libre Venta',
+    "cantidad" REAL NOT NULL DEFAULT 0,
+    "id_ubicacion_origen" INTEGER NOT NULL,
+    "contenedor_origen" TEXT NOT NULL,
+    "id_ubicacion_destino" INTEGER NOT NULL,
+    "contenedor_destino" TEXT NOT NULL,
+    "usuario" TEXT,
+    "fecha" TEXT NOT NULL,
+    "tenant_id" INTEGER,
+    "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_ppk_pedido" ON "pedidos_picking" ("id_pedido");
+CREATE INDEX IF NOT EXISTS "idx_ppk_contenedor" ON "pedidos_picking" ("contenedor_destino");
+CREATE INDEX IF NOT EXISTS "idx_ppk_tenant" ON "pedidos_picking" ("tenant_id");
 
 -- --- omc ---;
 CREATE TABLE IF NOT EXISTS "omc" (

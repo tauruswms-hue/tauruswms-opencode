@@ -771,6 +771,38 @@ WMS_TABLES = [
         ],
     },
     {
+        # Picking registrado sobre un pedido en Trabajo (modules/preparacion.py): qué se tomó de qué
+        # contenedor y a qué contenedor de salida del muelle fue. El despacho saca esos contenedores.
+        "name": "pedidos_picking",
+        "columns": [
+            {"name": "id",                  "type": "int",           "pk": True, "autoincrement": True},
+            {"name": "id_pedido",           "type": "int",           "not_null": True},
+            {"name": "id_material",         "type": "int",           "not_null": True},
+            {"name": "lote",                "type": "varchar(100)"},
+            {"name": "tipo_stock",          "type": "varchar(20)",   "not_null": True, "default": "'Libre Venta'"},
+            {"name": "cantidad",            "type": "decimal(15,4)", "not_null": True, "default": 0},
+            {"name": "id_ubicacion_origen", "type": "int",           "not_null": True},
+            {"name": "contenedor_origen",   "type": "varchar(10)",   "not_null": True},
+            {"name": "id_ubicacion_destino","type": "int",           "not_null": True},
+            {"name": "contenedor_destino",  "type": "varchar(10)",   "not_null": True},
+            {"name": "usuario",             "type": "varchar(100)"},
+            {"name": "fecha",               "type": "datetime",      "not_null": True},
+            {"name": "tenant_id",           "type": "int"},
+            {"name": "created_at",          "type": "datetime", "not_null": True, "default": "CURRENT_TIMESTAMP"},
+        ],
+        "indexes": [
+            {"columns": ["id_pedido"],          "name": "idx_ppk_pedido"},
+            {"columns": ["contenedor_destino"], "name": "idx_ppk_contenedor"},
+            {"columns": ["tenant_id"],          "name": "idx_ppk_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_pedido"],   "ref_table": "pedidos_cabecera", "ref_columns": ["id_pedido"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
+            {"columns": ["id_material"], "ref_table": "materiales",       "ref_columns": ["id"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+        ],
+    },
+    {
         "name": "omc",
         "columns": [
             {"name": "id_omc",                "type": "int",          "pk": True, "autoincrement": True},
@@ -1313,7 +1345,7 @@ ROUTE_CATALOG = [
     {"grupo": "Pedidos", "rutas": [
         "/pedidos", "/pedidos/nuevo", "/pedidos/ver/*", "/pedidos/editar/*",
         "/pedidos/guardar", "/pedidos/eliminar/*", "/pedidos/eliminar_masivo", "/pedidos/importar",
-        "/pedidos/plantilla/*", "/pedidos/picking_json",
+        "/pedidos/plantilla/*", "/pedidos/picking_json", "/pedidos/preparacion/*",
         "/pedidos/verificar_stock_masivo", "/pedidos/preparar_masivo",
         "/pedidos/resumen_preparar", "/pedidos/cambiar_ruta_transporte",
         "/pedidos/buscar_contenedores", "/pedidos/filtros/*", "/pedidos/contenedor_stock",
@@ -1389,7 +1421,7 @@ ROUTES_OPERADOR = [
     "/rutas/importar", "/rutas/exportar/*", "/rutas/plantilla/*",
     "/pedidos", "/pedidos/nuevo", "/pedidos/ver/*", "/pedidos/editar/*",
     "/pedidos/guardar", "/pedidos/eliminar/*", "/pedidos/eliminar_masivo", "/pedidos/importar",
-    "/pedidos/plantilla/*", "/pedidos/picking_json",
+    "/pedidos/plantilla/*", "/pedidos/picking_json", "/pedidos/preparacion/*",
     "/pedidos/preparar_masivo", "/pedidos/resumen_preparar",
     "/pedidos/cambiar_ruta_transporte", "/pedidos/filtros/*", "/pedidos/contenedor_stock",
     "/recepciones", "/recepciones/nueva", "/recepciones/guardar",
