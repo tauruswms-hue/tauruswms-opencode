@@ -64,7 +64,9 @@ if not exist "%RESP_DIR%" mkdir "%RESP_DIR%"
 cd /d "%APP_DIR%" || exit /b 1
 
 echo === Commit actual ===
-git rev-parse --short HEAD
+set "COMMIT_ANTERIOR="
+for /f %%C in ('git rev-parse --short HEAD') do set "COMMIT_ANTERIOR=%%C"
+echo %COMMIT_ANTERIOR%
 
 for /f "delims=" %%L in ('git status --porcelain') do (
     echo Cambio local detectado: %%L
@@ -136,12 +138,15 @@ if errorlevel 2 (
 )
 
 echo === Aplicando migraciones ===
+set "BASE_FALLIDA=admin"
 "%PY%" migrate.py --db admin
-if errorlevel 1 goto :abort
+if errorlevel 1 goto :fallo_migracion
+set "BASE_FALLIDA=wms"
 "%PY%" migrate.py --db wms
-if errorlevel 1 goto :abort
+if errorlevel 1 goto :fallo_migracion
+set "BASE_FALLIDA=intercambio"
 "%PY%" migrate.py --db intercambio
-if errorlevel 1 goto :abort
+if errorlevel 1 goto :fallo_migracion
 
 echo === Iniciando servicios ===
 "%NSSM%" start TaurusWMS
@@ -159,6 +164,55 @@ echo CANCELADO.
 pause
 endlocal
 exit /b 1
+
+:fallo_migracion
+rem Una migracion fallo: el codigo nuevo no funciona sobre la base a medio migrar.
+rem Los servicios quedan DETENIDOS hasta que alguien lo resuelva.
+set "AVISO=%LOG_DIR%\FALLO_MIGRACION_%STAMP%.txt"
+(
+    echo FALLO UNA MIGRACION - %DATE% %TIME%
+    echo Base: %BASE_FALLIDA%
+    echo Commit anterior: %COMMIT_ANTERIOR%
+    echo Respaldo previo: %BACKUP%
+    echo Servicios TaurusWMS y TaurusAdmin DETENIDOS.
+) > "%AVISO%"
+color 4F
+echo.
+echo ##########################################################################
+echo ##                                                                      ##
+echo ##        FALLO UNA MIGRACION - LOS SERVICIOS QUEDAN DETENIDOS          ##
+echo ##                                                                      ##
+echo ##########################################################################
+echo.
+echo   Base que fallo:   %BASE_FALLIDA%
+echo   Commit anterior:  %COMMIT_ANTERIOR%
+echo   Respaldo previo:  %BACKUP%
+echo   Aviso guardado:   %AVISO%
+echo.
+echo   El error de la migracion esta mas arriba en esta ventana.
+echo   Las migraciones anteriores a la que fallo SI quedaron aplicadas.
+echo   TaurusWMS y TaurusAdmin NO se iniciaron: el WMS no esta disponible.
+echo.
+echo   Para seguir, una de dos:
+echo    a) Corregir el problema y completar las migraciones:
+echo         cd /d %APP_DIR%
+echo         .venv\Scripts\python migrate.py --db %BASE_FALLIDA%
+echo       (y las bases que siguen: admin, wms, intercambio)
+echo       y despues iniciar los servicios:
+echo         "%NSSM%" start TaurusWMS
+echo         "%NSSM%" start TaurusAdmin
+echo    b) Volver atras: restaurar el respaldo y el commit anterior
+echo         %APP_DIR%\restaurar_bases.bat %BACKUP%
+echo       (responder N a aplicar migraciones) y despues
+echo         git -C %APP_DIR% checkout %COMMIT_ANTERIOR%
+echo       e iniciar los servicios.
+echo.
+echo ##########################################################################
+echo.
+pause
+color
+endlocal
+exit /b 2
 
 :abort
 echo === Restaurando servicios tras abortar ===

@@ -92,6 +92,15 @@
         <p>Aplica las migraciones, inicia los servicios y muestra el commit desplegado. Lo esperado:
         <code>[OK] 3 migraciones aplicadas.</code> en wms (o 1 si las de recepciones ya estaban registradas),
         <code>[OK] 1 migraciones aplicadas.</code> en intercambio, y al final <code>OK.</code></p>
+        <div class="aviso atencion">
+            <p><strong>Si falla una migración</strong>, el script <strong>no</strong> vuelve a iniciar los servicios (el código
+            nuevo no funciona sobre una base a medio migrar): la ventana se pone en rojo con el cartel «FALLO UNA MIGRACION - LOS
+            SERVICIOS QUEDAN DETENIDOS», indica la base que falló, el commit anterior y el respaldo, y deja esos datos en
+            <code>C:\taurus\logs\FALLO_MIGRACION_&lt;fecha&gt;.txt</code>. El error está más arriba en la misma ventana. Las
+            migraciones anteriores a la que falló quedan aplicadas. Para seguir: corregir y completar las migraciones con
+            <code>.venv\Scripts\python migrate.py --db &lt;base&gt;</code> e iniciar los servicios, o
+            <a href="#si-algo-sale-mal-volver-atras">volver atrás</a>. Consultar con desarrollo antes de reintentar.</p>
+        </div>
 
         <h3>5. Verificar el servidor</h3>
 <pre><code>C:\taurus\app\verificar_servidor.bat</code></pre>
