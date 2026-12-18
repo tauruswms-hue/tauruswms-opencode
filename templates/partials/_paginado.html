@@ -1,0 +1,51 @@
+{# Listados paginados en el servidor (modules/listado_paginado.py). Estilos: .paginado-* en style.css #}
+
+{# Encabezado de columna que ordena el listado #}
+{% macro th_orden(pag, clave, rotulo, extra='', titulo='') -%}
+<th scope="col"{% if titulo %} title="{{ titulo }}"{% endif %}{% if pag.orden == clave %} aria-sort="{{ 'descending' if pag.dir == 'desc' else 'ascending' }}"{% endif %}>
+    <a class="paginado-orden{% if pag.orden == clave %} activo{% endif %}" href="{{ pag.url_orden(clave) }}">{{ rotulo }}{{ extra | safe }}
+        <i class="fas {{ ('fa-sort-down' if pag.dir == 'desc' else 'fa-sort-up') if pag.orden == clave else 'fa-sort' }}" aria-hidden="true"></i></a>
+</th>
+{%- endmacro %}
+
+{# Parámetros de la URL que un formulario GET de filtros tiene que conservar #}
+{% macro ocultos(pag, excluir) -%}
+{% for nombre, valor in pag.ocultos(excluir) %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+{%- endmacro %}
+
+{# Buscador de texto libre (va dentro del formulario de filtros de la pantalla) #}
+{% macro buscador(pag, placeholder) -%}
+<div class="paginado-buscador">
+    <label for="paginado_q">Buscar</label>
+    <div class="paginado-buscador-campo">
+        <input type="search" id="paginado_q" name="q" value="{{ pag.q }}" placeholder="{{ placeholder }}" autocomplete="off">
+        <button type="submit" title="Buscar" aria-label="Buscar"><i class="fas fa-search"></i></button>
+    </div>
+</div>
+{%- endmacro %}
+
+{# Cantidad, filas por página y páginas #}
+{% macro navegacion(pag) -%}
+<nav class="paginado-nav" aria-label="Páginas del listado">
+    <span class="paginado-info">
+        {% if pag.total %}Mostrando {{ pag.desde }} a {{ pag.hasta }} de {{ '{:,}'.format(pag.total).replace(',', '.') }}{% else %}Sin resultados{% endif %}
+    </span>
+    <form method="get" class="paginado-por-pagina">
+        {{ ocultos(pag, ['por_pagina']) }}
+        <label>Mostrar
+            <select name="por_pagina" onchange="this.form.submit()">
+                {% for n in [25, 50, 100, 200] %}<option value="{{ n }}"{% if n == pag.por_pagina %} selected{% endif %}>{{ n }}</option>{% endfor %}
+            </select>
+        </label>
+    </form>
+    {% if pag.paginas > 1 %}
+    <ul class="paginado-paginas">
+        <li>{% if pag.pagina > 1 %}<a href="{{ pag.url(pagina=pag.pagina - 1) }}" aria-label="Página anterior">&lsaquo;</a>{% else %}<span class="deshabilitada">&lsaquo;</span>{% endif %}</li>
+        {% for n in pag.numeros() %}
+        <li>{% if n is none %}<span class="salto">…</span>{% elif n == pag.pagina %}<span class="actual" aria-current="page">{{ n }}</span>{% else %}<a href="{{ pag.url(pagina=n) }}">{{ n }}</a>{% endif %}</li>
+        {% endfor %}
+        <li>{% if pag.pagina < pag.paginas %}<a href="{{ pag.url(pagina=pag.pagina + 1) }}" aria-label="Página siguiente">&rsaquo;</a>{% else %}<span class="deshabilitada">&rsaquo;</span>{% endif %}</li>
+    </ul>
+    {% endif %}
+</nav>
+{%- endmacro %}

@@ -3,7 +3,6 @@
 import io
 import re
 import uuid
-from pathlib import Path
 
 import pytest
 from werkzeug.datastructures import FileStorage
@@ -259,7 +258,7 @@ def test_estado_activo_o_inactivo(logged_client, wms):
     lista = html[html.index('id="form_activo"'):]
     lista = lista[:lista.index('</select>')]
     assert '<option value="1">Activo</option>' in lista and '<option value="0">Inactivo</option>' in lista
-    assert '>Estado</th>' in html
+    assert 'orden=estado' in html and 'Estado' in html          # columna Estado, ordenable
     for codigo, texto in ((activo, 'Activo</span>'), (inactivo, 'Inactivo</span>')):
         fila = html[html.index(f'<code>{codigo}</code>'):]
         assert texto in fila[:fila.index('</tr>')]
@@ -1011,11 +1010,15 @@ def test_el_pedido_conserva_su_material_inactivo_al_editarlo(logged_client, wms,
     assert f'"codigo": "{del_pedido}"' not in logged_client.get('/pedidos/nuevo').get_data(as_text=True)
 
 
-def test_la_grilla_filtra_por_el_material_viniendo_desde_un_pedido():
-    """El enlace del detalle de pedido pasa ?material=<código> y la grilla lo aplica."""
-    js = (Path(__file__).resolve().parents[1] / 'static' / 'js' / 'materiales.js').read_text(encoding='utf-8')
-    assert "URLSearchParams(window.location.search).get('material')" in js
-    assert 'tabla.column(0).search' in js
+@requires_db
+def test_la_grilla_filtra_por_el_material_viniendo_desde_un_pedido(logged_client, wms):
+    """El enlace del detalle de pedido pasa ?material=<código> y el servidor trae solo ese material."""
+    buscado, otro = _codigo(), _codigo()
+    _guardar(logged_client, codigo=buscado)
+    _guardar(logged_client, codigo=otro)
+    html = logged_client.get(f'/materiales?material={buscado}').get_data(as_text=True)
+    assert f'<code>{buscado}</code>' in html and f'<code>{otro}</code>' not in html
+    assert f'Material: {buscado}' in html                    # con el aviso para quitar el filtro
 
 
 @requires_db

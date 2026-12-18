@@ -1,4 +1,5 @@
 ﻿{% extends "base.html" %}
+{% from 'partials/_paginado.html' import th_orden, ocultos, buscador, navegacion %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
@@ -83,18 +84,38 @@
         </div>
     </div>
 
+    <form method="get" class="paginado-filtros" role="search" aria-label="Filtros de clientes">
+        {{ ocultos(pag, ['q', 'estado']) }}
+        {{ buscador(pag, 'Código, razón social, CUIT, mail, ruta o transporte') }}
+        <div>
+            <label for="filtro_estado">Estado</label>
+            <select id="filtro_estado" name="estado" onchange="this.form.submit()">
+                <option value="">Todos</option>
+                <option value="activos"{% if request.args.get('estado') == 'activos' %} selected{% endif %}>Activos</option>
+                <option value="inactivos"{% if request.args.get('estado') == 'inactivos' %} selected{% endif %}>Inactivos</option>
+            </select>
+        </div>
+        {% if request.args.get('cliente') %}
+        <span style="align-self:center;"><span style="background:#2b6cb0; color:white; font-size:0.78rem; padding:3px 10px; border-radius:12px; white-space:nowrap;">
+            Cliente: {{ request.args.get('cliente') }}
+            <a href="{{ pag.url(cliente=None, pagina=None) }}" style="color:white;" aria-label="Quitar filtro de cliente">&times;</a>
+        </span></span>
+        {% endif %}
+        {% if pag.q or request.args.get('estado') %}<a class="paginado-limpiar" href="{{ pag.url(q=None, estado=None, pagina=None) }}"><i class="fas fa-times"></i> Quitar filtros</a>{% endif %}
+    </form>
+
     <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
         <table id="tablaClientes" class="display cell-border hover stripe" style="width:100%; min-width: 700px;">
             <thead>
                 <tr>
-                    <th scope="col">Código</th>
-                    <th scope="col">Razón Social</th>
+                    {{ th_orden(pag, 'codigo', 'Código') }}
+                    {{ th_orden(pag, 'razonsocial', 'Razón Social') }}
                     <th scope="col">Mail y sitio web</th>
                     <th scope="col">Contactos</th>
-                    <th scope="col">Ruta</th>
-                    <th scope="col">Transporte</th>
-                    <th scope="col">Pedidos</th>
-                    <th scope="col">Estado</th>
+                    {{ th_orden(pag, 'ruta', 'Ruta') }}
+                    {{ th_orden(pag, 'transporte', 'Transporte') }}
+                    {{ th_orden(pag, 'pedidos', 'Pedidos') }}
+                    {{ th_orden(pag, 'estado', 'Estado') }}
                     <th scope="col">Acciones</th>
                 </tr>
             </thead>
@@ -145,6 +166,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        {{ navegacion(pag) }}
     </div>
 </div>
 

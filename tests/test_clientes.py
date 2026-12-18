@@ -2,7 +2,6 @@
 
 import io
 import uuid
-from pathlib import Path
 
 import pytest
 
@@ -16,11 +15,15 @@ def _codigo():
     return PREFIJO + uuid.uuid4().hex[:8].upper()
 
 
-def test_la_grilla_filtra_por_el_cliente_viniendo_desde_pedidos():
-    """El enlace de la consola de pedidos pasa ?cliente=<código> y la grilla lo aplica."""
-    js = (Path(__file__).resolve().parents[1] / 'static' / 'js' / 'clientes.js').read_text(encoding='utf-8')
-    assert "URLSearchParams(window.location.search).get('cliente')" in js
-    assert 'tabla.column(0).search' in js
+@requires_db
+def test_la_grilla_filtra_por_el_cliente_viniendo_desde_pedidos(logged_client, wms):
+    """El enlace de la consola de pedidos pasa ?cliente=<código> y el servidor trae solo ese cliente."""
+    buscado, otro = _codigo(), _codigo()
+    _guardar(logged_client, codigo=buscado)
+    _guardar(logged_client, codigo=otro)
+    html = logged_client.get(f'/clientes?cliente={buscado}').get_data(as_text=True)
+    assert f'<code>{buscado}</code>' in html and f'<code>{otro}</code>' not in html
+    assert f'Cliente: {buscado}' in html
 
 
 @requires_db

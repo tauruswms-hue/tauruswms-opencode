@@ -82,36 +82,19 @@ function validarEAN(barcode) {
 $(document).ready(function() {
     $('.mat-tab-btn').on('click', function() { mostrarPestana($(this).data('tab')); });
 
-    var tabla = $('#tablaMateriales').DataTable({
-        "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
-        "scrollY": "calc(100vh - 300px)",
+    // Paginada, filtrada y ordenada en el servidor (modules/listado_paginado.py): la
+    // grilla solo maneja el scroll y el encabezado fijo de las filas de la página.
+    $('#tablaMateriales').DataTable({
+        "paging": false,
+        "searching": false,
+        "ordering": false,
+        "info": false,
+        "scrollY": "calc(100vh - 360px)",
         "scrollX": true,
         "scrollCollapse": true,
-        "language": {
-            sProcessing:   "Procesando...",
-            sLengthMenu:   "Mostrar _MENU_ registros",
-            sZeroRecords:  "No se encontraron resultados",
-            sEmptyTable:   "Ningún dato disponible",
-            sInfo:         "Mostrando _START_ a _END_ de _TOTAL_ registros",
-            sInfoEmpty:    "Mostrando 0 a 0 de 0 registros",
-            sInfoFiltered: "(filtrado de _MAX_ registros totales)",
-            sSearch:       "Buscar:",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst:    "« Primero",
-                sLast:     "Último »",
-                sNext:     "Siguiente »",
-                sPrevious: "« Anterior"
-            }
-        }
+        "autoWidth": false,
+        "language": { sEmptyTable: "No hay materiales para los filtros elegidos." }
     });
-
-    // El detalle de un pedido enlaza al material con ?material=<código>: se filtra
-    // la grilla para que se vea directamente la ficha buscada.
-    var material = new URLSearchParams(window.location.search).get('material');
-    if (material) {
-        tabla.column(0).search('^' + $.fn.dataTable.util.escapeRegex(material) + '$', true, false).draw();
-    }
 
     $('#formMateriales').on('submit', function(e) {
         var barcode = $('#form_codigo_barras').val();

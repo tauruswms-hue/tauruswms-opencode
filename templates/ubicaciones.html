@@ -1,4 +1,5 @@
 ﻿{% extends "base.html" %}
+{% from 'partials/_paginado.html' import th_orden, ocultos, buscador, navegacion %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
@@ -16,9 +17,7 @@
 #tablaUbicaciones_wrapper .dataTables_scrollBody td,
 #tablaUbicaciones_wrapper .dataTables_scrollHead th { font-size: 0.7rem; padding: 1px 5px; }
 #tablaUbicaciones_wrapper .dataTables_filter input { max-width: 100%; box-sizing: border-box; }
-.ubicaciones-filtros { display:grid; grid-template-columns:1.5fr repeat(4, 1fr); gap:14px; }
 @media (max-width: 768px) {
-  .ubicaciones-filtros { grid-template-columns: 1fr; }
   .ubicaciones-header { flex-direction: column; align-items: stretch !important; margin: 0 0 12px 0 !important; padding: 8px 0 !important; }
   .ubicaciones-acciones { width: 100%; }
   .ubicaciones-acciones > .mat-dropdown, .ubicaciones-acciones > button { flex: 1 1 calc(50% - 10px); }
@@ -42,10 +41,7 @@
                     <a href="{{ url_for('ubicaciones.exportar', formato='csv') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-csv" style="color:#27ae60; width:16px;"></i> CSV</a>
                     <a href="{{ url_for('ubicaciones.exportar', formato='xlsx') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-excel" style="color:#217346; width:16px;"></i> Excel (XLSX)</a>
                     <a href="{{ url_for('ubicaciones.exportar', formato='json') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-code" style="color:#e67e22; width:16px;"></i> JSON</a>
-                    <a href="#" id="linkEtiquetas" title="Una etiqueta por cada ubicación que muestra la grilla con los filtros actuales" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-barcode" style="color:#1a365d; width:16px;"></i> Etiquetas (PDF)</a>
-                    <form id="formEtiquetas" method="POST" action="{{ url_for('ubicaciones.etiquetas') }}" target="_blank" style="display:none;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    </form>
+                    <a href="{{ url_for('ubicaciones.etiquetas', filtrado=1, **request.args.to_dict(flat=False)) }}" target="_blank" rel="noopener" id="linkEtiquetas" title="Una etiqueta por cada ubicación que muestra la grilla con los filtros actuales (todas las páginas)" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-barcode" style="color:#1a365d; width:16px;"></i> Etiquetas (PDF)</a>
                 </div>
             </div>
             <button class="btn-add" onclick="openModalImportar()" style="background:#3498db; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
@@ -57,101 +53,58 @@
         </div>
     </div>
 
-    <!-- Filtros -->
-    <div class="ubicaciones-filtros" style="background:#f8f9fa; padding:14px 16px; border-radius:8px; margin-bottom:16px; border:1px solid #e0e0e0;">
-
-        <!-- Código: texto libre -->
-        <div>
-            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Código:</label>
-            <input type="text" id="filtroCodigo" placeholder="Buscar código..."
-                   style="width:100%; padding:5px 8px; border:1px solid #ccc; border-radius:4px; font-size:0.9rem; box-sizing:border-box;">
-        </div>
-
-        <!-- Tipo: multi-select -->
-        <div style="position:relative;">
-            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Tipo:</label>
-            <div id="tipoDropdown" onclick="toggleFiltroMenu('tipoMenu', event)"
-                 style="padding:5px 8px; background:white; border:1px solid #ccc; border-radius:4px; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
-                <span id="tipoLabel">Todos</span>
-                <i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i>
-            </div>
-            <div id="tipoMenu" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.12); z-index:1000; padding:6px 0; max-height:220px; overflow-y:auto;">
-                {% for t in tipos %}
-                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
-                    <input type="checkbox" value="{{ t['descripcion'] }}" class="chkTipo"> {{ t['descripcion'] }}
-                </label>
+    <!-- Filtros: se aplican en el servidor (modules/listado_paginado.py) -->
+    {% macro multi(nombre, rotulo, opciones, elegidos, todos) -%}
+    <div>
+        <span class="paginado-multi-rotulo" style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px; color:#444;">{{ rotulo }}</span>
+        <details class="paginado-multi">
+            {%- set nombres = opciones | selectattr('id', 'in', elegidos) | map(attribute='texto') | list %}
+            <summary aria-label="{{ rotulo }}"><span>{{ nombres | join(', ') if nombres else todos }}</span><i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i></summary>
+            <div class="paginado-multi-menu">
+                {% for o in opciones %}
+                <label><input type="checkbox" name="{{ nombre }}" value="{{ o.id }}"{% if o.id in elegidos %} checked{% endif %}> {{ o.texto }}</label>
+                {% else %}
+                <label style="color:#999;">Sin opciones cargadas</label>
                 {% endfor %}
+                <div class="paginado-multi-aplicar"><button type="submit">Aplicar</button></div>
             </div>
-        </div>
-
-        <!-- Zona: multi-select -->
-        <div style="position:relative;">
-            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Zona:</label>
-            <div id="zonaDropdown" onclick="toggleFiltroMenu('zonaMenu', event)"
-                 style="padding:5px 8px; background:white; border:1px solid #ccc; border-radius:4px; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
-                <span id="zonaLabel">Todas</span>
-                <i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i>
-            </div>
-            <div id="zonaMenu" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.12); z-index:1000; padding:6px 0; max-height:220px; overflow-y:auto;">
-                {% for z in zonas %}
-                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
-                    <input type="checkbox" value="{{ z.codigo }}" class="chkZona"> {{ z.codigo }}{% if z.nombre %} — {{ z.nombre }}{% endif %}{% if not z.activo %} (inactiva){% endif %}
-                </label>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Tipo de almacenamiento: multi-select -->
-        <div style="position:relative;">
-            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Almacenamiento:</label>
-            <div id="almacenamientoDropdown" onclick="toggleFiltroMenu('almacenamientoMenu', event)"
-                 style="padding:5px 8px; background:white; border:1px solid #ccc; border-radius:4px; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
-                <span id="almacenamientoLabel">Todos</span>
-                <i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i>
-            </div>
-            <div id="almacenamientoMenu" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.12); z-index:1000; padding:6px 0; max-height:220px; overflow-y:auto;">
-                {% for ta in tipos_almacenamiento %}
-                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
-                    <input type="checkbox" value="{{ ta.codigo }}" class="chkAlmacenamiento"> {{ ta.codigo }}{% if ta.nombre %} — {{ ta.nombre }}{% endif %}{% if not ta.activo %} (inactivo){% endif %}
-                </label>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Estado: multi-select -->
-        <div style="position:relative;">
-            <label style="font-size:0.8rem; font-weight:bold; display:block; margin-bottom:3px;">Estado:</label>
-            <div id="estadoDropdown" onclick="toggleFiltroMenu('estadoMenu', event)"
-                 style="padding:5px 8px; background:white; border:1px solid #ccc; border-radius:4px; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
-                <span id="estadoLabel">Todos</span>
-                <i class="fas fa-chevron-down" style="font-size:0.7rem; color:#666;"></i>
-            </div>
-            <div id="estadoMenu" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.12); z-index:1000; padding:6px 0;">
-                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
-                    <input type="checkbox" value="Activa"   class="chkEstado" checked> Activa
-                </label>
-                <label style="display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; font-size:0.85rem;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background=''">
-                    <input type="checkbox" value="Inactiva" class="chkEstado" checked> Inactiva
-                </label>
-            </div>
-        </div>
-
+        </details>
     </div>
+    {%- endmacro %}
+    <form method="get" class="paginado-filtros" role="search" aria-label="Filtros de ubicaciones">
+        {{ ocultos(pag, ['q', 'tipo', 'zona', 'almacenamiento', 'estado']) }}
+        {{ buscador(pag, 'Código o descripción') }}
+        {% set op_tipos = [] %}{% for t in tipos %}{% set _ = op_tipos.append({'id': t.id, 'texto': t['descripcion']}) %}{% endfor %}
+        {{ multi('tipo', 'Tipo', op_tipos, filtro.tipo, 'Todos') }}
+        {% set op_zonas = [] %}{% for z in zonas %}{% set _ = op_zonas.append({'id': z.id, 'texto': z.codigo ~ (' — ' ~ z.nombre if z.nombre else '') ~ ('' if z.activo else ' (inactiva)')}) %}{% endfor %}
+        {{ multi('zona', 'Zona', op_zonas, filtro.zona, 'Todas') }}
+        {% set op_alm = [] %}{% for ta in tipos_almacenamiento %}{% set _ = op_alm.append({'id': ta.id, 'texto': ta.codigo ~ (' — ' ~ ta.nombre if ta.nombre else '') ~ ('' if ta.activo else ' (inactivo)')}) %}{% endfor %}
+        {{ multi('almacenamiento', 'Almacenamiento', op_alm, filtro.almacenamiento, 'Todos') }}
+        <div>
+            <label for="filtro_estado">Estado</label>
+            <select id="filtro_estado" name="estado" onchange="this.form.submit()">
+                <option value="">Todas</option>
+                <option value="activos"{% if request.args.get('estado') == 'activos' %} selected{% endif %}>Activas</option>
+                <option value="inactivos"{% if request.args.get('estado') == 'inactivos' %} selected{% endif %}>Inactivas</option>
+            </select>
+        </div>
+        {% if pag.q or filtro.tipo or filtro.zona or filtro.almacenamiento or request.args.get('estado') %}<a class="paginado-limpiar" href="{{ pag.url(q=None, tipo=None, zona=None, almacenamiento=None, estado=None, pagina=None) }}"><i class="fas fa-times"></i> Quitar filtros</a>{% endif %}
+    </form>
 
     <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto; overflow-x:auto;">
         <table id="tablaUbicaciones" class="display cell-border hover stripe" style="width:100%">
             <thead>
                 <tr>
-                    <th scope="col">Código</th>
-                    <th scope="col">Descripción</th>
-                    <th scope="col">Tipo</th>
-                    <th scope="col" title="Estructura física: rack, mezzanine, VLM, piso...">Tipo de Almacenamiento</th>
-                    <th scope="col">Zona</th>
-                    <th scope="col">Orden Picking</th>
+                    {{ th_orden(pag, 'codigo', 'Código') }}
+                    {{ th_orden(pag, 'descripcion', 'Descripción') }}
+                    {{ th_orden(pag, 'tipo', 'Tipo') }}
+                    {{ th_orden(pag, 'almacenamiento', 'Tipo de Almacenamiento', titulo='Estructura física: rack, mezzanine, VLM, piso...') }}
+                    {{ th_orden(pag, 'zona', 'Zona') }}
+                    {{ th_orden(pag, 'orden_picking', 'Orden Picking') }}
                     <th scope="col">Coordenadas</th>
                     <th scope="col">Capacidad</th>
                     <th scope="col" title="Si la ubicación admite ingresos y egresos de mercadería">Entrada / Salida</th>
-                    <th scope="col">Estado</th>
+                    {{ th_orden(pag, 'estado', 'Estado') }}
                     <th scope="col">Acciones</th>
                 </tr>
             </thead>
@@ -226,6 +179,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        {{ navegacion(pag) }}
     </div>
 </div>
 
@@ -237,114 +191,11 @@
 <script src="{{ url_for('static', filename='js/ubicaciones.js') }}"></script>
 <script src="{{ url_for('static', filename='js/batch_ui.js') }}"></script>
 <script>
-(function() {
-    // Espera a que ubicaciones.js inicialice DataTables
-    $(document).ready(function() {
-        const table = $('#tablaUbicaciones').DataTable();
-
-        // Etiquetas: las ubicaciones que la grilla muestra con los filtros aplicados
-        $('#linkEtiquetas').on('click', function(e) {
-            e.preventDefault();
-            const form = document.getElementById('formEtiquetas');
-            form.querySelectorAll('input[name="ids"]').forEach(i => i.remove());
-            const ids = table.rows({search: 'applied'}).nodes().toArray().map(tr => tr.dataset.id).filter(Boolean);
-            if (!ids.length) { alert('No hay ubicaciones en la grilla con los filtros actuales.'); return; }
-            ids.forEach(id => {
-                const input = document.createElement('input');
-                input.type = 'hidden'; input.name = 'ids'; input.value = id;
-                form.appendChild(input);
-            });
-            form.submit();
-        });
-
-        // ── Helpers ──────────────────────────────────────────────
-        function getChecked(cls) {
-            return [...document.querySelectorAll('.' + cls + ':checked')].map(c => c.value);
-        }
-
-        function updateLabel(spanId, values, totalCount, allText) {
-            const span = document.getElementById(spanId);
-            if (values.length === 0)             span.textContent = 'Ninguno';
-            else if (values.length === totalCount) span.textContent = allText;
-            else                                   span.textContent = values.join(', ');
-        }
-
-        // ── Toggle menú ──────────────────────────────────────────
-        window.toggleFiltroMenu = function(menuId, e) {
-            e.stopPropagation();
-            ['tipoMenu','zonaMenu','almacenamientoMenu','estadoMenu'].forEach(id => {
-                if (id !== menuId) document.getElementById(id).style.display = 'none';
-            });
-            const m = document.getElementById(menuId);
-            m.style.display = m.style.display === 'none' ? 'block' : 'none';
-        };
-
-        $(document).on('click', function(e) {
-            if (!$(e.target).closest('[id$="Dropdown"],[id$="Menu"]').length) {
-                ['tipoMenu','zonaMenu','almacenamientoMenu','estadoMenu'].forEach(id => {
-                    document.getElementById(id).style.display = 'none';
-                });
-            }
-        });
-
-        // ── Filtro personalizado ─────────────────────────────────
-        const totalTipos  = document.querySelectorAll('.chkTipo').length;
-        const totalZonas  = document.querySelectorAll('.chkZona').length;
-        const totalAlmac  = document.querySelectorAll('.chkAlmacenamiento').length;
-        const totalEstado = 2;
-
-        $.fn.dataTable.ext.search.push(function(settings, data) {
-            if (settings.nTable.id !== 'tablaUbicaciones') return true;
-
-            const tipos   = getChecked('chkTipo');
-            const zonas   = getChecked('chkZona');
-            const almac   = getChecked('chkAlmacenamiento');
-            const estados = getChecked('chkEstado');
-
-            // Tipo (col 2): si hay selección, la celda debe coincidir
-            if (tipos.length > 0 && !tipos.some(v => data[2].trim() === v)) return false;
-
-            // Tipo de almacenamiento (col 3): la celda trae el código
-            if (almac.length > 0 && !almac.some(v => data[3].trim() === v)) return false;
-
-            // Zona (col 4): si hay selección, la celda debe ser ese código (Z1 no trae las de Z10)
-            if (zonas.length > 0 && !zonas.some(v => data[4].trim() === v)) return false;
-
-            // Estado (col 9)
-            if (estados.length === 0) return false;
-            if (!estados.some(v => data[9].trim() === v)) return false;
-
-            return true;
-        });
-
-        // ── Eventos ──────────────────────────────────────────────
-        $('#filtroCodigo').on('keyup', function() {
-            table.column(0).search(this.value).draw();
-        });
-
-        $(document).on('change', '.chkTipo', function() {
-            updateLabel('tipoLabel', getChecked('chkTipo'), totalTipos, 'Todos');
-            table.draw();
-        });
-
-        $(document).on('change', '.chkZona', function() {
-            updateLabel('zonaLabel', getChecked('chkZona'), totalZonas, 'Todas');
-            table.draw();
-        });
-
-        $(document).on('change', '.chkAlmacenamiento', function() {
-            updateLabel('almacenamientoLabel', getChecked('chkAlmacenamiento'), totalAlmac, 'Todos');
-            table.draw();
-        });
-
-        $(document).on('change', '.chkEstado', function() {
-            updateLabel('estadoLabel', getChecked('chkEstado'), totalEstado, 'Todos');
-            table.draw();
-        });
-
-        // Aplicar filtro inicial
-        table.draw();
+// Un solo menú de filtro abierto a la vez; un clic afuera los cierra
+document.addEventListener('click', function(e) {
+    document.querySelectorAll('details.paginado-multi[open]').forEach(function(d) {
+        if (!d.contains(e.target)) d.removeAttribute('open');
     });
-})();
+});
 </script>
 {% endblock %}

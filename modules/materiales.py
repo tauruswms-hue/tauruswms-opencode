@@ -33,7 +33,8 @@ from modules.batch_utils import (
 from modules.context import get_tenant_filter
 from modules.db_config import _get_admin_connection, get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
-from modules.sql_dialect import cast_as_char, execute_insert, is_duplicate_key_error
+from modules.listado_paginado import Pagina, condicion_estado, condicion_texto, paginar, volver_al_listado
+from modules.sql_dialect import cast_as_char, execute_insert, in_clause_sql, is_duplicate_key_error
 
 load_dotenv()
 materiales_bp = Blueprint('materiales', __name__)
@@ -357,17 +358,28 @@ def validar_gtin14(barcode):
     return True, None
 
 
+# Listado: columnas por las que se puede ordenar y en las que busca el texto libre
+ORDENES_LISTADO = {
+    'nuevos': ['m.id'],
+    'codigo': ['m.codigo'],
+    'nombre': ['m.nombre', 'm.codigo'],
+    'categoria': ['c.nombre', 'm.codigo'],
+    'proveedor': ['p.razonsocial', 'm.codigo'],
+    'estado': ['m.activo', 'm.codigo'],
+}
+BUSQUEDA_LISTADO = ('m.codigo', 'm.nombre', 'm.codigo_alternativo', 'm.codigo_proveedor', 'm.codigo_barras',
+                    'c.nombre', 'p.razonsocial')
+
+
 @materiales_bp.route('/materiales')
 def listar():
     tenant_id = get_tenant_filter()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            sql_mat = """
-                SELECT m.*, c.nombre as categoria_nombre,
-                       p.razonsocial as proveedor_habitual,
-                       u.nombre as unidad_medida_nombre, u.simbolo as unidad_medida_simbolo,
-                       uv.simbolo as volumen_unidad_simbolo
+            # Solo la página pedida: búsqueda, estado, orden y página van en la URL
+            pag = Pagina(request.args, ORDENES_LISTADO, 'nuevos', 'desc')
+            desde_where = """
                 FROM materiales m
                 LEFT JOIN unidades_medida uv ON m.volumen_unidad_id = uv.id_unidad
                 LEFT JOIN categorias c ON m.categoria_id = c.id_categoria AND (%s IS NULL OR c.tenant_id = %s)
@@ -375,10 +387,21 @@ def listar():
                 LEFT JOIN proveedores p ON p.id = mp.id_proveedor AND (%s IS NULL OR p.tenant_id = %s)
                 LEFT JOIN unidades_medida u ON m.unidad_medida_id = u.id_unidad AND (%s IS NULL OR u.tenant_id = %s)
                 WHERE (%s IS NULL OR m.tenant_id = %s)
-                ORDER BY m.id DESC
             """
-            cursor.execute(sql_mat, (tenant_id, tenant_id, tenant_id, tenant_id, tenant_id, tenant_id, tenant_id, tenant_id, tenant_id, tenant_id))
-            materiales = [dict(m) for m in cursor.fetchall()]
+            params = [tenant_id] * 10
+            # El detalle de un pedido enlaza con ?material=<código>: la ficha de ese material
+            if (request.args.get('material') or '').strip():
+                desde_where += ' AND m.codigo = %s'
+                params.append(request.args['material'].strip())
+            texto, params_texto = condicion_texto(pag.q, BUSQUEDA_LISTADO)
+            desde_where += texto + condicion_estado(request.args.get('estado'), 'm.activo')
+            params += params_texto
+            materiales = paginar(cursor, pag, """
+                SELECT m.*, c.nombre as categoria_nombre,
+                       p.razonsocial as proveedor_habitual,
+                       u.nombre as unidad_medida_nombre, u.simbolo as unidad_medida_simbolo,
+                       uv.simbolo as volumen_unidad_simbolo""", desde_where, params)
+            ids_pagina = [m['id'] for m in materiales]
             for m in materiales:
                 # Hay bases con el enum en mayúsculas ('LOTE'): la pantalla trabaja en minúsculas
                 m['trazabilidad'] = (m.get('trazabilidad') or 'ninguna').lower()
@@ -406,22 +429,27 @@ def listar():
             # Unidades en que se puede expresar el volumen: las de magnitud VOLUMEN
             unidades_volumen = [u for u in unidades if str(u['tipo_magnitud'] or '').upper() == 'VOLUMEN']
 
-            cursor.execute("SELECT mp.* FROM material_proveedor mp WHERE %s IS NULL OR mp.tenant_id = %s", (tenant_id, tenant_id))
-            relaciones = cursor.fetchall()
+            # Proveedores y presentaciones solo de los materiales de la página (los usa el botón Editar)
+            relaciones, presentaciones = [], []
+            if ids_pagina:
+                cursor.execute(f"SELECT mp.* FROM material_proveedor mp WHERE (%s IS NULL OR mp.tenant_id = %s) "
+                               f"AND mp.id_material IN ({in_clause_sql(ids_pagina)})", (tenant_id, tenant_id, *ids_pagina))
+                relaciones = cursor.fetchall()
 
-            cursor.execute(f"""
-                SELECT id, id_material, nombre, codigo_barras,
-                       {cast_as_char('cantidad_unidades')} AS cantidad_unidades,
-                       peso_bruto, peso_neto
-                FROM material_presentaciones
-                WHERE activo = 1 AND (%s IS NULL OR tenant_id = %s)
-                ORDER BY id_material, cantidad_unidades
-            """, (tenant_id, tenant_id))
-            presentaciones = cursor.fetchall()
+                cursor.execute(f"""
+                    SELECT id, id_material, nombre, codigo_barras,
+                           {cast_as_char('cantidad_unidades')} AS cantidad_unidades,
+                           peso_bruto, peso_neto
+                    FROM material_presentaciones
+                    WHERE activo = 1 AND (%s IS NULL OR tenant_id = %s) AND id_material IN ({in_clause_sql(ids_pagina)})
+                    ORDER BY id_material, cantidad_unidades
+                """, (tenant_id, tenant_id, *ids_pagina))
+                presentaciones = cursor.fetchall()
 
         metodos_habilitados, metodo_default = _picking_del_tenant(tenant_id)
         return render_template('materiales.html',
                                materiales=materiales,
+                               pag=pag,
                                categorias=categorias,
                                proveedores=proveedores,
                                relaciones=relaciones,
@@ -644,7 +672,7 @@ def guardar():
             flash(error_interno("Error al guardar el material", e), "danger")
     finally:
         conn.close()
-    return redirect(url_for('materiales.listar'))
+    return volver_al_listado('materiales.listar')
 
 
 @materiales_bp.route('/materiales/importar', methods=['POST'])
@@ -1244,4 +1272,4 @@ def eliminar(id):
         flash(error_interno("No se pudo eliminar el material", e), "danger")
     finally:
         conn.close()
-    return redirect(url_for('materiales.listar'))
+    return volver_al_listado('materiales.listar')

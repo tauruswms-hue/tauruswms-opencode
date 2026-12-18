@@ -24,8 +24,9 @@ from modules.context import destino_volver, get_tenant_filter
 from modules.cuit import cuit_para_guardar, cuit_para_mostrar
 from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
+from modules.listado_paginado import Pagina, condicion_estado, condicion_texto, paginar, volver_al_listado
 from modules.pedidos import completar_logistica_pendientes, detalle_completar_logistica
-from modules.sql_dialect import execute_insert, is_duplicate_key_error
+from modules.sql_dialect import execute_insert, in_clause_sql, is_duplicate_key_error
 
 clientes_bp = Blueprint('clientes', __name__)
 
@@ -155,7 +156,7 @@ def _redirect_listado(codigo=None):
     """Vuelve al listado conservando el origen (?desde=) y, si aplica, el filtro del cliente."""
     desde = (request.form.get('desde') or '').strip().lower()
     if not destino_volver(desde):
-        return redirect(url_for('clientes.listar'))
+        return volver_al_listado('clientes.listar')
     params = {'desde': desde}
     if codigo:
         params['cliente'] = codigo
@@ -170,23 +171,45 @@ def _activo(valor, por_defecto=True):
     return valor in ('1', 'on', 'true', 'si', 'sí', 'yes')
 
 
+# Listado: columnas por las que se puede ordenar y en las que busca el texto libre
+ORDENES_LISTADO = {
+    'codigo': ['c.codigo'],
+    'razonsocial': ['c.razonsocial', 'c.codigo'],
+    'ruta': ['r.nombre_ruta', 'c.razonsocial'],
+    'transporte': ['t.razonsocial', 'c.razonsocial'],
+    'pedidos': ['pedidos', 'c.razonsocial'],
+    'estado': ['c.activo', 'c.razonsocial'],
+}
+BUSQUEDA_LISTADO = ('c.codigo', 'c.razonsocial', 'c.nombre_fantasia', 'c.cuit', 'c.email', 'r.nombre_ruta', 't.razonsocial')
+
+
 @clientes_bp.route('/clientes')
 def listar():
     tenant_id = get_tenant_filter()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            sql = """
-                SELECT c.*, r.nombre_ruta, t.razonsocial as nombre_transporte,
-                       (SELECT COUNT(*) FROM pedidos_cabecera p WHERE p.id_cliente = c.id_cliente) AS pedidos
+            # Solo la página pedida: búsqueda, estado, orden y página van en la URL
+            pag = Pagina(request.args, ORDENES_LISTADO, 'razonsocial')
+            desde_where = """
                 FROM clientes c
                 LEFT JOIN rutas r ON c.id_ruta = r.id_ruta
                 LEFT JOIN transportes t ON c.id_transporte_predeterminado = t.id_transporte
                 WHERE (%s IS NULL OR c.tenant_id = %s)
-                ORDER BY c.razonsocial ASC
             """
-            cursor.execute(sql, (tenant_id, tenant_id))
-            clientes = [dict(c) for c in cursor.fetchall()]
+            params = [tenant_id, tenant_id]
+            # La consola de pedidos enlaza con ?cliente=<código>: la ficha de ese cliente
+            if (request.args.get('cliente') or '').strip():
+                desde_where += ' AND c.codigo = %s'
+                params.append(request.args['cliente'].strip())
+            texto, params_texto = condicion_texto(pag.q, BUSQUEDA_LISTADO)
+            desde_where += texto + condicion_estado(request.args.get('estado'), 'c.activo')
+            params += params_texto
+            clientes = paginar(cursor, pag, """
+                SELECT c.*, r.nombre_ruta, t.razonsocial as nombre_transporte,
+                       (SELECT COUNT(*) FROM pedidos_cabecera p WHERE p.id_cliente = c.id_cliente) AS pedidos""",
+                               desde_where, params)
+            ids_pagina = [c['id_cliente'] for c in clientes]
             for c in clientes:
                 # Los CUIT cargados antes sin guiones se muestran y editan ya formateados
                 c['cuit'] = cuit_para_mostrar(c.get('cuit'))
@@ -208,10 +231,14 @@ def listar():
             cursor.execute("SELECT id_transporte, id_ruta FROM transporte_rutas WHERE (%s IS NULL OR tenant_id = %s)", (tenant_id, tenant_id))
             rel_transp_rutas = cursor.fetchall()
 
-            cursor.execute("""SELECT id_cliente, nombre, apellido, departamento, rol, telefono, email
-                              FROM cliente_contactos WHERE (%s IS NULL OR tenant_id = %s) ORDER BY id""",
-                           (tenant_id, tenant_id))
-            contactos = cursor.fetchall()
+            # Contactos solo de los clientes de la página (los usa el botón Editar)
+            contactos = []
+            if ids_pagina:
+                cursor.execute(f"""SELECT id_cliente, nombre, apellido, departamento, rol, telefono, email
+                                   FROM cliente_contactos WHERE (%s IS NULL OR tenant_id = %s)
+                                     AND id_cliente IN ({in_clause_sql(ids_pagina)}) ORDER BY id""",
+                               (tenant_id, tenant_id, *ids_pagina))
+                contactos = cursor.fetchall()
             por_cliente = {}
             for ct in contactos:
                 por_cliente.setdefault(ct['id_cliente'], []).append(ct)
@@ -223,6 +250,7 @@ def listar():
 
         return render_template('clientes.html',
                                clientes=clientes,
+                               pag=pag,
                                rutas=rutas,
                                transportes_all=transportes_all,
                                rel_transp_rutas=rel_transp_rutas,

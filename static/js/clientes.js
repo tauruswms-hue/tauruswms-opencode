@@ -1,35 +1,17 @@
 $(document).ready(function() {
+    // Paginada, filtrada y ordenada en el servidor (modules/listado_paginado.py): la
+    // grilla solo maneja el scroll y el encabezado de las filas de la página.
     const tabla = $('#tablaClientes').DataTable({
-        "paging": false,                    // todas las filas en el cuerpo; el scroll lo maneja la grilla
-        "scrollY": "calc(100vh - 300px)",
+        "paging": false,
+        "searching": false,
+        "ordering": false,
+        "info": false,
+        "scrollY": "calc(100vh - 360px)",
         "scrollX": true,
         "scrollCollapse": true,
         "autoWidth": false,
-        "language": {
-            sProcessing:   "Procesando...",
-            sLengthMenu:   "Mostrar _MENU_ registros",
-            sZeroRecords:  "No se encontraron resultados",
-            sEmptyTable:   "Ningún dato disponible",
-            sInfo:         "Mostrando _START_ a _END_ de _TOTAL_ registros",
-            sInfoEmpty:    "Mostrando 0 a 0 de 0 registros",
-            sInfoFiltered: "(filtrado de _MAX_ registros totales)",
-            sSearch:       "Buscar:",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst:    "« Primero",
-                sLast:     "Último »",
-                sNext:     "Siguiente »",
-                sPrevious: "« Anterior"
-            }
-        }
+        "language": { sEmptyTable: "No hay clientes para los filtros elegidos." }
     });
-
-    // La consola de pedidos enlaza al cliente con ?cliente=<código>: se filtra
-    // la grilla para que se vea directamente la ficha buscada.
-    const codigo = new URLSearchParams(window.location.search).get('cliente');
-    if (codigo) {
-        tabla.column(0).search('^' + $.fn.dataTable.util.escapeRegex(codigo) + '$', true, false).draw();
-    }
 
     // En móvil el ancho cambia (rotación / barra de direcciones): reajustar columnas.
     $(window).on('resize orientationchange', function() {

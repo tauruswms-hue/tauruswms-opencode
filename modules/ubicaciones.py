@@ -2,10 +2,8 @@ from flask import (
     Blueprint,
     flash,
     jsonify,
-    redirect,
     render_template,
     request,
-    url_for,
 )
 
 from modules.batch_utils import (
@@ -21,7 +19,8 @@ from modules.batch_utils import (
 from modules.context import get_tenant_filter
 from modules.db_config import get_db_connection
 from modules.errores import error_archivo, error_interno, razon_fila
-from modules.sql_dialect import is_duplicate_key_error, quote
+from modules.listado_paginado import Pagina, condicion_estado, condicion_texto, ids_elegidos, paginar, volver_al_listado
+from modules.sql_dialect import in_clause_sql, is_duplicate_key_error, limit_sql, quote
 
 ubicaciones_bp = Blueprint('ubicaciones', __name__)
 
@@ -242,27 +241,60 @@ def _aviso_muelle(cursor, id_ubicacion):
             f' Es el muelle de salida de {n} transportes, que la conservan; conviene asignarles otro.')
 
 
+# Listado: columnas por las que se puede ordenar
+ORDENES_LISTADO = {
+    'zona': ['z.codigo', 'u.orden_picking', 'u.codigo'],
+    'codigo': ['u.codigo'],
+    'descripcion': ['u.descipcion', 'u.codigo'],
+    'tipo': [f"t.{quote('descripcion')}", 'u.codigo'],
+    'almacenamiento': ['ta.codigo', 'u.codigo'],
+    'orden_picking': ['u.orden_picking', 'u.codigo'],
+    'estado': ['u.activo', 'u.codigo'],
+}
+
+
+def _filtro_listado(args, q, tenant_id):
+    """FROM/WHERE del listado con sus filtros: texto, tipo, zona, almacenamiento (ids) y estado.
+
+    Lo comparten la grilla y las etiquetas, que imprimen lo que la grilla filtra (todas las páginas).
+    """
+    desde_where = """
+        FROM ubicaciones u
+        LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
+        LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id
+        LEFT JOIN zonas z ON u.id_zona = z.id
+        WHERE (%s IS NULL OR u.tenant_id = %s)
+    """
+    params = [tenant_id, tenant_id]
+    texto, params_texto = condicion_texto(q, ('u.codigo', 'u.descipcion'))
+    desde_where += texto
+    params += params_texto
+    for nombre, columna in (('tipo', 'u.tipoubicacion'), ('zona', 'u.id_zona'),
+                            ('almacenamiento', 'u.id_tipo_almacenamiento')):
+        ids = ids_elegidos(args, nombre) if args else []
+        if ids:
+            desde_where += f' AND {columna} IN ({in_clause_sql(ids)})'
+            params += ids
+    desde_where += condicion_estado((args or {}).get('estado'), 'u.activo')
+    return desde_where, params
+
+
 @ubicaciones_bp.route('/ubicaciones')
 def listar():
     tenant_id = get_tenant_filter()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(f"""
+            # Solo la página pedida: búsqueda, filtros, orden y página van en la URL
+            pag = Pagina(request.args, ORDENES_LISTADO, 'zona')
+            desde_where, params = _filtro_listado(request.args, pag.q, tenant_id)
+            ubicaciones = paginar(cursor, pag, f"""
                 SELECT u.*, t.{quote('descripcion')} AS tipo_nombre,
                        ta.codigo AS tipo_almacenamiento_codigo,
                        ta.nombre AS tipo_almacenamiento_nombre,
-                       z.codigo AS zona_codigo, z.nombre AS zona_nombre
-                FROM ubicaciones u
-                LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id
-                LEFT JOIN zonas z ON u.id_zona = z.id
-                WHERE (%s IS NULL OR u.tenant_id = %s)
-                ORDER BY z.codigo, u.orden_picking, u.codigo
-            """, (tenant_id, tenant_id))
-            ubicaciones = [dict(u) for u in cursor.fetchall()]
+                       z.codigo AS zona_codigo, z.nombre AS zona_nombre""", desde_where, params)
             from modules.capacidad import ocupacion, porcentaje
-            ocupadas = ocupacion(cursor, tenant_id)
+            ocupadas = ocupacion(cursor, tenant_id, [u['id'] for u in ubicaciones]) if ubicaciones else {}
             for u in ubicaciones:
                 u['ocupacion'] = ocupadas.get(u['id'])
                 u['ocupacion_pct'] = porcentaje(u, u['ocupacion'])
@@ -281,6 +313,10 @@ def listar():
 
         return render_template('ubicaciones.html',
                                ubicaciones=ubicaciones,
+                               pag=pag,
+                               filtro={'tipo': ids_elegidos(request.args, 'tipo'),
+                                       'zona': ids_elegidos(request.args, 'zona'),
+                                       'almacenamiento': ids_elegidos(request.args, 'almacenamiento')},
                                tipos=tipos,
                                tipos_almacenamiento=tipos_almacenamiento,
                                zonas=zonas,
@@ -360,7 +396,7 @@ def guardar():
             flash(error_interno("Error al guardar la ubicación", e), "danger")
     finally:
         conn.close()
-    return redirect(url_for('ubicaciones.listar'))
+    return volver_al_listado('ubicaciones.listar')
 
 
 @ubicaciones_bp.route('/ubicaciones/eliminar/<int:id>', methods=['POST'])
@@ -375,14 +411,14 @@ def eliminar(id):
             ubicacion = cursor.fetchone()
             if not ubicacion:
                 flash("Ubicación no encontrada.", "warning")
-                return redirect(url_for('ubicaciones.listar'))
+                return volver_al_listado('ubicaciones.listar')
             if not ubicacion['activo']:
                 flash(f'La ubicación "{ubicacion["codigo"]}" ya estaba inactiva.', "info")
-                return redirect(url_for('ubicaciones.listar'))
+                return volver_al_listado('ubicaciones.listar')
             motivo = _impide_inactivar(cursor, id)
             if motivo:
                 flash(f'No se puede inactivar la ubicación "{ubicacion["codigo"]}": {motivo}.', "danger")
-                return redirect(url_for('ubicaciones.listar'))
+                return volver_al_listado('ubicaciones.listar')
 
             cursor.execute("UPDATE ubicaciones SET activo = %s WHERE id = %s", (False, id))
             aviso = _aviso_muelle(cursor, id)
@@ -394,7 +430,7 @@ def eliminar(id):
         flash(error_interno("No se pudo inactivar la ubicación", e), "danger")
     finally:
         conn.close()
-    return redirect(url_for('ubicaciones.listar'))
+    return volver_al_listado('ubicaciones.listar')
 
 
 # ── Batch: definición de columnas ─────────────────────────────────────────────
@@ -481,7 +517,8 @@ def importar():
 
 @ubicaciones_bp.route('/ubicaciones/exportar/etiquetas', methods=['GET', 'POST'])
 def etiquetas():
-    """PDF de etiquetas con código de barras: las ubicaciones elegidas (ids) o todas las activas."""
+    """PDF de etiquetas con código de barras: las ubicaciones elegidas (ids), las que filtra el
+    listado (`?filtrado=1` con sus mismos parámetros) o todas las activas."""
     from io import BytesIO
 
     from flask import send_file
@@ -497,20 +534,18 @@ def etiquetas():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            sql = f"""
-                SELECT u.id, u.codigo, u.descipcion, t.{quote('descripcion')} AS tipo_nombre, z.codigo AS zona_codigo
-                FROM ubicaciones u
-                LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                LEFT JOIN zonas z ON u.id_zona = z.id
-                WHERE (%s IS NULL OR u.tenant_id = %s)
-            """
-            params = [tenant_id, tenant_id]
-            if ids:
-                sql += f" AND u.id IN ({', '.join(['%s'] * len(ids[:MAXIMO]))})"
-                params.extend(ids[:MAXIMO])
+            if request.values.get('filtrado'):
+                sql, params = _filtro_listado(request.values, (request.values.get('q') or '').strip()[:100], tenant_id)
             else:
-                sql += " AND u.activo = 1"
-            cursor.execute(sql + " ORDER BY z.codigo, u.orden_picking, u.codigo", params)
+                sql, params = _filtro_listado(None, '', tenant_id)
+                if ids:
+                    sql += f" AND u.id IN ({in_clause_sql(ids[:MAXIMO])})"
+                    params.extend(ids[:MAXIMO])
+                else:
+                    sql += " AND u.activo = 1"
+            cursor.execute(f"""SELECT u.id, u.codigo, u.descipcion, t.{quote('descripcion')} AS tipo_nombre,
+                                      z.codigo AS zona_codigo {sql}
+                               ORDER BY z.codigo, u.orden_picking, u.codigo {limit_sql(MAXIMO)}""", params)
             filas = cursor.fetchall()
     finally:
         conn.close()

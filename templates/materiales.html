@@ -1,4 +1,5 @@
 ﻿{% extends "base.html" %}
+{% from 'partials/_paginado.html' import th_orden, ocultos, buscador, navegacion %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
@@ -25,14 +26,14 @@
 
 <div class="materiales-container" style="padding: 0 20px 20px 20px; height: calc(100vh - 50px); display: flex; flex-direction: column;">
     <div class="header-actions materiales-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; position: sticky; top: 0; z-index: 10; background: #f8f9fa; margin: -20px -20px 20px -20px; padding: 10px 20px 8px 20px; gap:10px; flex-wrap:wrap;">
-        <h1 style="margin:0;"><i class="fas fa-boxes"></i> Gesti?n de Materiales</h1>
+        <h1 style="margin:0;"><i class="fas fa-boxes"></i> Gestión de Materiales</h1>
         <div class="materiales-acciones" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             {% include 'partials/_volver.html' %}
             {% set material_filtro = request.args.get('material', '') %}
             {% if material_filtro %}
             <span style="background:#2b6cb0; color:white; font-size:0.78rem; padding:3px 10px; border-radius:12px; white-space:nowrap;">
                 Material: {{ material_filtro }}
-                <a href="{{ url_for('materiales.listar', desde=request.args.get('desde', ''), id_pedido=request.args.get('id_pedido', '')) if request.args.get('desde') else url_for('materiales.listar') }}"
+                <a href="{{ pag.url(material=None, pagina=None) }}"
                    style="color:white;" aria-label="Quitar filtro de material">&times;</a>
             </span>
             {% endif %}
@@ -67,19 +68,33 @@
         </div>
     </div>
 
+    <form method="get" class="paginado-filtros" role="search" aria-label="Filtros de materiales">
+        {{ ocultos(pag, ['q', 'estado']) }}
+        {{ buscador(pag, 'Código, nombre, código de barras, categoría o proveedor') }}
+        <div>
+            <label for="filtro_estado">Estado</label>
+            <select id="filtro_estado" name="estado" onchange="this.form.submit()">
+                <option value="">Todos</option>
+                <option value="activos"{% if request.args.get('estado') == 'activos' %} selected{% endif %}>Activos</option>
+                <option value="inactivos"{% if request.args.get('estado') == 'inactivos' %} selected{% endif %}>Inactivos</option>
+            </select>
+        </div>
+        {% if pag.q or request.args.get('estado') %}<a class="paginado-limpiar" href="{{ pag.url(q=None, estado=None, pagina=None) }}"><i class="fas fa-times"></i> Quitar filtros</a>{% endif %}
+    </form>
+
     <div class="table-card" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); flex: 1; min-height: 0; overflow: auto;">
         <table id="tablaMateriales" class="display cell-border hover stripe" style="width:100%; min-width: 900px;">
             <thead>
                 <tr>
-                    <th scope="col">Código</th>
-                    <th scope="col">Nombre</th>
-                    <th scope="col">Categoría</th>
+                    {{ th_orden(pag, 'codigo', 'Código') }}
+                    {{ th_orden(pag, 'nombre', 'Nombre') }}
+                    {{ th_orden(pag, 'categoria', 'Categoría') }}
                     <th scope="col">Cód. Barras</th>
-                    <th scope="col">Proveedor<small>habitual</small></th>
+                    {{ th_orden(pag, 'proveedor', 'Proveedor', '<small>habitual</small>') }}
                     <th scope="col" title="Stock mínimo / de reposición / máximo">Stock<small>mín / rep / máx</small></th>
                     <th scope="col" style="text-align:center;">Lote<small>o serie</small></th>
                     <th scope="col" style="text-align:center;">Picking</th>
-                    <th scope="col" style="text-align:center;">Estado</th>
+                    {{ th_orden(pag, 'estado', 'Estado') }}
                     <th scope="col">Acciones</th>
                 </tr>
             </thead>
@@ -149,6 +164,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        {{ navegacion(pag) }}
     </div>
 </div>
 

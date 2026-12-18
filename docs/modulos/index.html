@@ -43,6 +43,14 @@
         de importación (CSV / JSON / XLSX, vía <code>modules/batch_utils.py</code>). Todos se pueden cargar con los
         archivos de prueba de <code>Importaciones/</code>, que <code>tests/test_importaciones.py</code> importa
         completos. Uso: <a href="../../manual/maestros.html">Datos de base</a> en el manual.</p>
+        <p>Materiales, Clientes y Ubicaciones traen una sola página (50 filas por defecto) con la búsqueda, los
+        filtros, el orden y la página en la URL (<code>?q=&amp;estado=&amp;orden=&amp;dir=&amp;pagina=&amp;por_pagina=</code>,
+        más <code>tipo</code>/<code>zona</code>/<code>almacenamiento</code> en Ubicaciones), vía
+        <code>modules/listado_paginado.py</code>: con 5.000 registros la página pasó de 12–17 MB a unos 200 KB. Los
+        datos auxiliares del botón Editar (proveedores y presentaciones del material, contactos del cliente) se
+        leen solo para las filas de la página. Guardar y eliminar vuelven a la misma página
+        (<code>volver_al_listado</code>). Las etiquetas de ubicaciones reciben los mismos filtros
+        (<code>?filtrado=1</code>) e imprimen todas las páginas.</p>
 
         <h2>Operación</h2>
         <div class="tabla-scroll">
@@ -99,6 +107,7 @@
                     <tr><td><code>modules/estados.py</code></td><td>Cambio de estado condicionado (<code>tomar_estado</code> / <code>exigir_estado</code>): toda confirmación o anulación que mueve stock lo toma antes de tocarlo.</td></tr>
                     <tr><td><code>modules/numeracion.py</code></td><td>Números de documento <code>REC-</code>, <code>PED-</code>, <code>OMC-</code>, <code>INV-</code>; reintenta ante un duplicado.</td></tr>
                     <tr><td><code>modules/filtro_fechas.py</code></td><td>Rango Desde/Hasta de los listados en el servidor, con los pendientes siempre visibles.</td></tr>
+                    <tr><td><code>modules/listado_paginado.py</code></td><td>Maestros grandes (materiales, clientes, ubicaciones) paginados, buscados y ordenados en el servidor; macros en <code>templates/partials/_paginado.html</code>.</td></tr>
                     <tr><td><code>modules/errores.py</code></td><td>Mensaje genérico con código de referencia; el detalle va al log.</td></tr>
                     <tr><td><code>modules/auditoria.py</code></td><td><code>registrar_movimiento()</code>: historial de stock.</td></tr>
                     <tr><td><code>modules/batch_utils.py</code></td><td>Importación y exportación CSV / JSON / XLSX.</td></tr>

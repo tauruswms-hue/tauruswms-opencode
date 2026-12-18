@@ -38,6 +38,8 @@
 
         // Formularios clásicos: campo oculto al cargar y al enviar (cubre formularios dinámicos)
         function addToken(form) {
+            // Un formulario de búsqueda (method="get") no lo necesita: dejaría el token en la URL
+            if ((form.getAttribute('method') || '').toLowerCase() === 'get') return;
             if (!form.querySelector('input[name="csrf_token"]')) {
                 var input = document.createElement('input');
                 input.type = 'hidden';

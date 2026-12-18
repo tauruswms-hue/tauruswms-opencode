@@ -1,27 +1,16 @@
 $(document).ready(function() {
+    // Paginada, filtrada y ordenada en el servidor (modules/listado_paginado.py): la
+    // grilla solo maneja el scroll y el encabezado de las filas de la página.
     $('#tablaUbicaciones').DataTable({
-        scrollY: "calc(100vh - 490px)",
+        paging: false,
+        searching: false,
+        ordering: false,
+        info: false,
+        scrollY: "calc(100vh - 430px)",
         scrollX: true,
         scrollCollapse: true,
-        pageLength: 15,
-        lengthMenu: [15, 25, 50, 100],
-        language: {
-            sProcessing:   "Procesando...",
-            sLengthMenu:   "Mostrar _MENU_ registros",
-            sZeroRecords:  "No se encontraron resultados",
-            sEmptyTable:   "Ningún dato disponible",
-            sInfo:         "Mostrando _START_ a _END_ de _TOTAL_ registros",
-            sInfoEmpty:    "Mostrando 0 a 0 de 0 registros",
-            sInfoFiltered: "(filtrado de _MAX_ registros totales)",
-            sSearch:       "Buscar:",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst:    "Primero",
-                sLast:     "Último",
-                sNext:     "Siguiente",
-                sPrevious: "Anterior"
-            }
-        }
+        autoWidth: false,
+        language: { sEmptyTable: "No hay ubicaciones para los filtros elegidos." }
     });
     $('#form_tipo').on('change', function() {
         aplicarReglasTipoUbicacion();
