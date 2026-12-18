@@ -64,7 +64,8 @@ CREATE TABLE IF NOT EXISTS "tenants" (
     "intercambio_frecuencia_min" INTEGER,
     "intercambio_ultima_corrida" TEXT,
     "dias_aviso_vencimiento" INTEGER NOT NULL DEFAULT 30,
-    "bloquear_vencidos" INTEGER NOT NULL DEFAULT 1
+    "bloquear_vencidos" INTEGER NOT NULL DEFAULT 1,
+    "conteo_ciclico_dias" INTEGER
 );
 CREATE INDEX IF NOT EXISTS "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX IF NOT EXISTS "idx_activo" ON "tenants" ("activo");

@@ -63,9 +63,19 @@
                     <tr><td>Origen y destino son distintos, salvo que haya contenedor de destino.</td><td>Origen y destino no pueden ser la misma ubicación.</td></tr>
                     <tr><td>El contenedor de destino no tiene movimientos pendientes.</td><td>El contenedor destino tiene movimientos pendientes.</td></tr>
                     <tr><td>Cada contenedor figura una sola vez.</td><td>El contenedor está duplicado.</td></tr>
+                    <tr><td>El destino tiene lugar: con lo que llega no supera su <code>capacidad_maxima</code> (unidades),
+                        <code>peso_maximo</code> (kg) ni <code>volumen_maximo</code> (m³).</td><td>La ubicación X no tiene lugar: quedaría con
+                        N y admite M.</td></tr>
                 </tbody>
             </table>
         </div>
+        <p>La capacidad la controla <code>verificar()</code> de <code>modules/capacidad.py</code>, llamada desde
+        <code>_crear_stock_entrando</code> (alta y modificación de la OMC), después de reservar el origen y dentro de la misma
+        transacción: si lanza <code>CapacidadExcedida</code> (un <code>DatoInvalido</code>) se deshace todo. Ocupación =
+        <code>StockTotal + StockEntrando</code> del destino; peso con <code>materiales.peso_bruto</code> (kg), volumen con
+        <code>materiales.volumen</code> en la unidad del material (<code>conversion_a_base</code>, base litro; sin unidad, litros),
+        en m³. Un material sin peso o volumen no suma en esa medida. Mismo origen y destino (cambio de contenedor) no se
+        controla. El envío a muelle al guardar un pedido y la recepción no controlan capacidad.</p>
 
         <h2>Confirmar</h2>
         <div class="aviso atencion">

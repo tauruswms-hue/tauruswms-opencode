@@ -25,6 +25,7 @@
                     <tr><td>Recepciones</td><td>Revisar las recepciones y su estado.</td></tr>
                     <tr><td>Pedidos</td><td>Revisar los pedidos, su estado y su avance.</td></tr>
                     <tr><td>Vencimientos</td><td>Ver qué lotes están vencidos o por vencer, y bloquear los vencidos.</td></tr>
+                    <tr><td>Productividad</td><td>Ver cuánto trabajo hizo cada operario en un período.</td></tr>
                     <tr><td>Reposición</td><td>Saber qué materiales hay que pedir y cuánto.</td></tr>
                 </tbody>
             </table>
@@ -38,6 +39,10 @@
             <li>Un contenedor con un movimiento en curso no se bloquea hasta que ese movimiento se confirme o se anule; la pantalla lo marca como «OMC en curso».</li>
             <li>Lo bloqueado deja de aparecer en la lista y queda registrado en los movimientos del stock.</li>
         </ul>
+
+        <h2>Productividad por operario</h2>
+        <p>La pestaña <strong>Productividad</strong> muestra, para cada usuario y en el período elegido (al entrar, los últimos 30 días), cuántas OMC confirmó y cuántos contenedores movió con ellas, cuántas recepciones cerró, cuántas líneas de inventario contó y cuántos pedidos despachó. <strong>Tareas</strong> suma todo eso. También muestra cuántos movimientos de stock generó y en cuántos días distintos trabajó.</p>
+        <p>Los procesos automáticos (las tareas programadas) no se cuentan. Sirve para comparar períodos o ver la carga de cada uno; no mide tiempos.</p>
 
         <h2>Qué reponer</h2>
         <p>La pestaña <strong>Reposición</strong> lista los materiales que llegaron a su punto de reposición, con la cantidad sugerida para pedir. Usa los valores de stock mínimo, de reposición y máximo de la ficha de cada material: un material sin mínimo ni punto de reposición no aparece.</p>

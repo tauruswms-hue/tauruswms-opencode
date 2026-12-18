@@ -65,7 +65,8 @@ CREATE TABLE `tenants` (
     `intercambio_frecuencia_min` int,
     `intercambio_ultima_corrida` datetime,
     `dias_aviso_vencimiento` int NOT NULL DEFAULT 30,
-    `bloquear_vencidos` TINYINT(1) NOT NULL DEFAULT TRUE
+    `bloquear_vencidos` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `conteo_ciclico_dias` int
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_codigo` ON `tenants` (`codigo`);
 CREATE INDEX `idx_activo` ON `tenants` (`activo`);
@@ -442,6 +443,8 @@ CREATE TABLE `ubicaciones` (
     `coordenadaC` varchar(20),
     `coordenadaD` varchar(20),
     `capacidad_maxima` int NOT NULL DEFAULT 0,
+    `peso_maximo` decimal(12,3) NOT NULL DEFAULT 0,
+    `volumen_maximo` decimal(12,3) NOT NULL DEFAULT 0,
     `ocupado` int NOT NULL DEFAULT 0,
     `disponible_entrada` TINYINT(1) NOT NULL DEFAULT TRUE,
     `disponible_salida` TINYINT(1) NOT NULL DEFAULT TRUE,
@@ -635,6 +638,7 @@ CREATE TABLE `stock_movimientos` (
     `tipo_stock` varchar(50),
     `cantidad` decimal(15,4),
     `detalle` varchar(500),
+    `documento` varchar(30),
     `salida_publicada` TINYINT(1) NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_stockmov_tenant` ON `stock_movimientos` (`tenant_id`);
@@ -643,6 +647,7 @@ CREATE INDEX `idx_stockmov_fecha` ON `stock_movimientos` (`fecha`);
 CREATE INDEX `idx_stockmov_material` ON `stock_movimientos` (`id_material`);
 CREATE INDEX `idx_stockmov_ubicacion` ON `stock_movimientos` (`id_ubicacion`);
 CREATE INDEX `idx_stockmov_contenedor` ON `stock_movimientos` (`id_contenedor`);
+CREATE INDEX `idx_stockmov_documento` ON `stock_movimientos` (`tenant_id`, `documento`);
 
 -- --- clases_pedido ---;
 CREATE TABLE `clases_pedido` (
@@ -823,6 +828,7 @@ CREATE TABLE `inventarios_cabecera` (
     `usuario_anulacion` varchar(100),
     `fecha_ajuste` datetime,
     `usuario_ajuste` varchar(100),
+    `origen` varchar(20) NOT NULL DEFAULT 'manual',
     `tenant_id` int,
     UNIQUE KEY `uk_inventarios_numero_tenant` (`numero`, `tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

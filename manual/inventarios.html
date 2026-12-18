@@ -27,6 +27,15 @@
         </ol>
         <p>El inventario queda <strong>Abierto</strong> y el sistema genera una línea por cada posición con stock dentro del alcance elegido.</p>
 
+        <h2>Conteo cíclico</h2>
+        <p>Si el administrador configuró el conteo cíclico para tu empresa, no hace falta frenar el depósito para un inventario general: cada día se cuenta una tanda chica de ubicaciones, y en la cantidad de días del ciclo se cuentan todas las que tienen stock.</p>
+        <ul>
+            <li>Cada mañana el sistema genera solo un inventario «Conteo cíclico» (marcado <strong>Cíclico</strong> en la grilla) con las ubicaciones que hace más tiempo no se cuentan; las que nunca se contaron van primero.</li>
+            <li>Arriba de la grilla se ve el estado del ciclo: cuántas ubicaciones tienen stock, cuántas tocan por día y cuántas están atrasadas.</li>
+            <li>Si hace falta antes, apretá <strong>Generar conteo de hoy</strong>.</li>
+            <li>Se cuenta, se cierra y se ajusta como cualquier otro inventario. Mientras el del día anterior siga abierto no se genera otro: terminalo o anulalo.</li>
+        </ul>
+
         <h2>Contar</h2>
         <ol>
             <li>En el listado, apretá <strong>Contar</strong> en el inventario correspondiente.</li>

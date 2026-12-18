@@ -4,6 +4,7 @@ $(document).ready(function() {
         scrollX: true,
         scrollCollapse: true,
         pageLength: 15,
+        lengthMenu: [15, 25, 50, 100],
         language: {
             sProcessing:   "Procesando...",
             sLengthMenu:   "Mostrar _MENU_ registros",
@@ -152,6 +153,8 @@ function editUbicacion(data) {
     $('#form_capacidad_ilimitada').prop('checked', ilimitada);
     $('#form_capacidad').val(ilimitada ? 0 : data.capacidad_maxima);
     aplicarCapacidadIlimitada();
+    $('#form_peso_maximo').val(parseFloat(data.peso_maximo) || 0);
+    $('#form_volumen_maximo').val(parseFloat(data.volumen_maximo) || 0);
     $('#form_entrada').prop('checked', data.disponible_entrada == 1);
     $('#form_salida').prop('checked', data.disponible_salida == 1);
     aplicarReglasTipoUbicacion();

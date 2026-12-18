@@ -179,6 +179,40 @@ def _evento_pedido(cursor_wms, pedido, evento):
     return pedido['updated_at'], None
 
 
+def _con_partidas(cursor_wms, pedido, items):
+    """Items del despacho con lo que salió de cada uno: [{contenedor, lote, ubicacion_codigo, cantidad}].
+
+    Sale del historial DESPACHO del pedido (stock_movimientos.documento = nro de pedido).
+    Cada partida va al item del mismo material y tipo de stock (al primero, si se repite).
+    """
+    cursor_wms.execute("""
+        SELECT m.codigo AS material_codigo, s.tipo_stock, s.id_contenedor, s.lote, s.cantidad,
+               u.codigo AS ubicacion_codigo
+        FROM stock_movimientos s
+        LEFT JOIN materiales m ON m.id = s.id_material
+        LEFT JOIN ubicaciones u ON u.id = s.id_ubicacion
+        WHERE s.accion = 'DESPACHO' AND s.documento = %s AND s.tenant_id = %s
+        ORDER BY s.id
+    """, (pedido['nro_pedido'], pedido['tenant_id']))
+    lineas = [{**i, 'partidas': []} for i in items]
+    for mov in cursor_wms.fetchall():
+        destino = next((li for li in lineas if li['material_codigo'] == mov['material_codigo']
+                        and li['tipo_stock'] == mov['tipo_stock']), None)
+        if destino is None:
+            destino = next((li for li in lineas if li['material_codigo'] == mov['material_codigo']), None)
+        if destino is None:   # salió algo que el pedido no tenía: se informa igual, en su propia línea
+            destino = {'material_codigo': mov['material_codigo'], 'tipo_stock': mov['tipo_stock'],
+                       'cantidad_pedida': 0, 'cantidad_preparada': 0, 'partidas': []}
+            lineas.append(destino)
+        destino['partidas'].append({
+            'contenedor': mov['id_contenedor'],
+            'lote': None if (mov['lote'] or LOTE_UNICO) == LOTE_UNICO else mov['lote'],
+            'ubicacion_codigo': mov['ubicacion_codigo'],
+            'cantidad': _valor_json(-mov['cantidad']) if mov['cantidad'] is not None else None,
+        })
+    return lineas
+
+
 def _publicar_pedidos(cursor_wms, cursor_int, conn_int, conn_wms, tenants, tenant_id, res):
     cursor_wms.execute(f"""
         SELECT p.id_pedido, p.nro_pedido, p.estado, p.salida_estado, p.fecha_despacho, p.usuario_despacho,
@@ -203,13 +237,14 @@ def _publicar_pedidos(cursor_wms, cursor_int, conn_int, conn_wms, tenants, tenan
                 FROM pedidos_detalle d JOIN materiales m ON m.id = d.id_material
                 WHERE d.id_pedido = %s ORDER BY d.id_detalle
             """, (ped['id_pedido'],))
-            items_json = _json(cursor_wms.fetchall())
+            items = [dict(i) for i in cursor_wms.fetchall()]
             for evento in eventos:
                 fecha, usuario = _evento_pedido(cursor_wms, ped, evento)
+                lineas = _con_partidas(cursor_wms, ped, items) if evento == 'despachado' else items
                 _insertar(cursor_int, 'intercambio_salida_pedidos', {
                     'tenant_codigo': codigo, 'id_pedido_wms': ped['id_pedido'], 'nro_pedido': ped['nro_pedido'],
                     'cliente_codigo': ped['cliente_codigo'], 'evento': evento, 'fecha_evento': fecha,
-                    'usuario': usuario, 'items_json': items_json,
+                    'usuario': usuario, 'items_json': _json(lineas),
                 })
                 res.ok('salida_pedidos', codigo)
             publicados.append((ped['id_pedido'], ped['estado']))

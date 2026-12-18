@@ -65,7 +65,8 @@ CREATE TABLE "tenants" (
     "intercambio_frecuencia_min" INTEGER,
     "intercambio_ultima_corrida" datetime,
     "dias_aviso_vencimiento" INTEGER NOT NULL DEFAULT 30,
-    "bloquear_vencidos" BOOLEAN NOT NULL DEFAULT TRUE
+    "bloquear_vencidos" BOOLEAN NOT NULL DEFAULT TRUE,
+    "conteo_ciclico_dias" INTEGER
 );
 CREATE INDEX "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX "idx_activo" ON "tenants" ("activo");
@@ -442,6 +443,8 @@ CREATE TABLE "ubicaciones" (
     "coordenadaC" VARCHAR(20),
     "coordenadaD" VARCHAR(20),
     "capacidad_maxima" INTEGER NOT NULL DEFAULT 0,
+    "peso_maximo" decimal(12,3) NOT NULL DEFAULT 0,
+    "volumen_maximo" decimal(12,3) NOT NULL DEFAULT 0,
     "ocupado" INTEGER NOT NULL DEFAULT 0,
     "disponible_entrada" BOOLEAN NOT NULL DEFAULT TRUE,
     "disponible_salida" BOOLEAN NOT NULL DEFAULT TRUE,
@@ -635,6 +638,7 @@ CREATE TABLE "stock_movimientos" (
     "tipo_stock" VARCHAR(50),
     "cantidad" decimal(15,4),
     "detalle" VARCHAR(500),
+    "documento" VARCHAR(30),
     "salida_publicada" BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX "idx_stockmov_tenant" ON "stock_movimientos" ("tenant_id");
@@ -643,6 +647,7 @@ CREATE INDEX "idx_stockmov_fecha" ON "stock_movimientos" ("fecha");
 CREATE INDEX "idx_stockmov_material" ON "stock_movimientos" ("id_material");
 CREATE INDEX "idx_stockmov_ubicacion" ON "stock_movimientos" ("id_ubicacion");
 CREATE INDEX "idx_stockmov_contenedor" ON "stock_movimientos" ("id_contenedor");
+CREATE INDEX "idx_stockmov_documento" ON "stock_movimientos" ("tenant_id", "documento");
 
 -- --- clases_pedido ---;
 CREATE TABLE "clases_pedido" (
@@ -823,6 +828,7 @@ CREATE TABLE "inventarios_cabecera" (
     "usuario_anulacion" VARCHAR(100),
     "fecha_ajuste" datetime,
     "usuario_ajuste" VARCHAR(100),
+    "origen" VARCHAR(20) NOT NULL DEFAULT 'manual',
     "tenant_id" INTEGER
 );
 CREATE INDEX "idx_inventarios_cab_tenant" ON "inventarios_cabecera" ("tenant_id");

@@ -67,7 +67,8 @@ CREATE TABLE [tenants] (
     [intercambio_frecuencia_min] INT,
     [intercambio_ultima_corrida] DATETIME2,
     [dias_aviso_vencimiento] INT NOT NULL DEFAULT 30,
-    [bloquear_vencidos] BIT NOT NULL DEFAULT 1
+    [bloquear_vencidos] BIT NOT NULL DEFAULT 1,
+    [conteo_ciclico_dias] INT
 );
 CREATE INDEX [idx_codigo] ON [tenants] ([codigo]);
 CREATE INDEX [idx_activo] ON [tenants] ([activo]);
@@ -446,6 +447,8 @@ CREATE TABLE [ubicaciones] (
     [coordenadaC] NVARCHAR(20),
     [coordenadaD] NVARCHAR(20),
     [capacidad_maxima] INT NOT NULL DEFAULT 0,
+    [peso_maximo] decimal(12,3) NOT NULL DEFAULT 0,
+    [volumen_maximo] decimal(12,3) NOT NULL DEFAULT 0,
     [ocupado] INT NOT NULL DEFAULT 0,
     [disponible_entrada] BIT NOT NULL DEFAULT 1,
     [disponible_salida] BIT NOT NULL DEFAULT 1,
@@ -639,6 +642,7 @@ CREATE TABLE [stock_movimientos] (
     [tipo_stock] NVARCHAR(50),
     [cantidad] decimal(15,4),
     [detalle] NVARCHAR(500),
+    [documento] NVARCHAR(30),
     [salida_publicada] BIT NOT NULL DEFAULT 0
 );
 CREATE INDEX [idx_stockmov_tenant] ON [stock_movimientos] ([tenant_id]);
@@ -647,6 +651,7 @@ CREATE INDEX [idx_stockmov_fecha] ON [stock_movimientos] ([fecha]);
 CREATE INDEX [idx_stockmov_material] ON [stock_movimientos] ([id_material]);
 CREATE INDEX [idx_stockmov_ubicacion] ON [stock_movimientos] ([id_ubicacion]);
 CREATE INDEX [idx_stockmov_contenedor] ON [stock_movimientos] ([id_contenedor]);
+CREATE INDEX [idx_stockmov_documento] ON [stock_movimientos] ([tenant_id], [documento]);
 
 -- --- clases_pedido ---;
 CREATE TABLE [clases_pedido] (
@@ -827,6 +832,7 @@ CREATE TABLE [inventarios_cabecera] (
     [usuario_anulacion] NVARCHAR(100),
     [fecha_ajuste] DATETIME2,
     [usuario_ajuste] NVARCHAR(100),
+    [origen] NVARCHAR(20) NOT NULL DEFAULT 'manual',
     [tenant_id] INT
 );
 CREATE INDEX [idx_inventarios_cab_tenant] ON [inventarios_cabecera] ([tenant_id]);

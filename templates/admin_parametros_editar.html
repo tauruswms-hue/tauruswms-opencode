@@ -179,6 +179,12 @@
                                            value="{{ 30 if param.dias_aviso_vencimiento is none else param.dias_aviso_vencimiento }}" min="0" max="3650">
                                     <div class="form-text">Los lotes que vencen en esos días se avisan en el inicio y en Reportes.</div>
                                 </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label" for="conteo_ciclico_dias">Conteo cíclico (días del ciclo)</label>
+                                    <input type="number" class="form-control" id="conteo_ciclico_dias" name="conteo_ciclico_dias"
+                                           value="{{ param.conteo_ciclico_dias or '' }}" min="1" max="3650" placeholder="Apagado">
+                                    <div class="form-text">Cada ubicación con stock se cuenta una vez cada esos días, de a una tanda diaria. Vacío = apagado.</div>
+                                </div>
                                 <div class="col-md-8 mb-3 d-flex align-items-center">
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" role="switch" id="bloquear_vencidos" name="bloquear_vencidos" value="1" {{ 'checked' if param.bloquear_vencidos }}>

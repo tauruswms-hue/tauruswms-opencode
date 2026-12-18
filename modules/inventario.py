@@ -68,16 +68,86 @@ def listar():
             """, (tenant_id, tenant_id))
             materiales = cursor.fetchall()
 
+        from modules import conteo_ciclico
+        dias = conteo_ciclico.dias_ciclo(tenant_id) if tenant_id else None
+        ciclo = conteo_ciclico.resumen(conn, tenant_id, dias) if dias else None
         return render_template('inventario.html',
                                inventarios=inventarios,
                                rango=rango,
                                ubicaciones=ubicaciones,
-                               materiales=materiales)
+                               materiales=materiales,
+                               ciclo=ciclo)
     finally:
         conn.close()
 
 
 # ── Crear nuevo inventario ────────────────────────────────────────────────────
+
+def crear_inventario(cursor, tenant_id, usuario, descripcion=None, ubicaciones=None, material=None, origen='manual'):
+    """Crea un inventario Abierto con las posiciones de stock del alcance. Devuelve (numero, id, posiciones).
+
+    Alcance: todas las posiciones con stock, las de `ubicaciones` (ids) o las de `material` (id).
+    `origen`: 'manual' o 'ciclico' (conteo cíclico, modules/conteo_ciclico.py). Devuelve None si
+    no hay posiciones. No hace commit.
+    """
+    where_extra = "AND (sc.StockTotal > 0 OR sc.StockDisponible > 0)"
+    params = []
+    if material:
+        where_extra += " AND sc.Material = %s"
+        params.append(int(material))
+    elif ubicaciones:
+        where_extra += f" AND sc.Ubicacion IN ({in_clause_sql(ubicaciones)})"
+        params.extend(int(x) for x in ubicaciones)
+    cursor.execute(f"""
+        SELECT sc.Ubicacion, sc.Material, sc.IDContenedor, sc.Lote,
+               sc.TipoStock, sc.StockTotal
+        FROM stockcontable sc
+        WHERE 1=1 AND (%s IS NULL OR sc.tenant_id = %s) {where_extra}
+        ORDER BY sc.Ubicacion, sc.Material, sc.IDContenedor
+    """, (tenant_id, tenant_id, *params))
+    posiciones = cursor.fetchall()
+    if not posiciones:
+        return None
+    numero, id_inventario = insertar_numerado(
+        cursor, 'inventario', tenant_id,
+        "INSERT INTO inventarios_cabecera (numero, descripcion, usuario_creacion, origen, tenant_id) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (descripcion or None, usuario, origen, tenant_id))
+    cursor.executemany("""
+        INSERT INTO inventarios_detalle
+            (id_inventario, id_ubicacion, id_material, id_contenedor, lote, tipo_stock, stock_sistema, tenant_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+    """, [
+        (id_inventario, p['Ubicacion'], p['Material'],
+         p['IDContenedor'], p['Lote'], p['TipoStock'], p['StockTotal'], tenant_id)
+        for p in posiciones
+    ])
+    return numero, id_inventario, len(posiciones)
+
+
+@inventario_bp.route('/inventario/ciclico/generar', methods=['POST'])
+def generar_ciclico():
+    """Genera ahora el conteo cíclico del día (lo mismo que hace la tarea conteo_ciclico.py)."""
+    from modules import conteo_ciclico
+    tenant_id = get_tenant_filter()
+    dias = conteo_ciclico.dias_ciclo(tenant_id) if tenant_id else None
+    if not dias:
+        flash('El conteo cíclico no está configurado para su empresa.', 'warning')
+        return redirect(url_for('inventario.listar'))
+    conn = get_db_connection()
+    try:
+        numero, id_inventario, ubicaciones, posiciones = conteo_ciclico.generar(
+            conn, tenant_id, session.get('nombre', 'sistema'), dias)
+        flash(f'Conteo cíclico {numero} generado: {ubicaciones} ubicación(es), {posiciones} posición(es).', 'success')
+        return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
+    except conteo_ciclico.ConteoNoGenerado as e:
+        flash(str(e), 'warning')
+    except Exception as e:
+        flash(error_interno('No se pudo generar el conteo cíclico', e), 'danger')
+    finally:
+        conn.close()
+    return redirect(url_for('inventario.listar'))
+
 
 @inventario_bp.route('/inventario/crear', methods=['POST'])
 def crear():
@@ -91,48 +161,17 @@ def crear():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            where_extra = "AND (sc.StockTotal > 0 OR sc.StockDisponible > 0)"
-            params = []
-
-            if modo == 'material' and id_material:
-                where_extra += " AND sc.Material = %s"
-                params.append(int(id_material))
-
-            elif modo == 'ubicaciones' and id_ubicaciones:
-                placeholders = in_clause_sql(id_ubicaciones)
-                where_extra += f" AND sc.Ubicacion IN ({placeholders})"
-                params.extend([int(x) for x in id_ubicaciones])
-
-            cursor.execute(f"""
-                SELECT sc.Ubicacion, sc.Material, sc.IDContenedor, sc.Lote,
-                       sc.TipoStock, sc.StockTotal
-                FROM stockcontable sc
-                WHERE 1=1 AND (%s IS NULL OR sc.tenant_id = %s) {where_extra}
-                ORDER BY sc.Ubicacion, sc.Material, sc.IDContenedor
-            """, (tenant_id, tenant_id, *tuple(params)))
-            posiciones = cursor.fetchall()
-
-            if not posiciones:
+            creado = crear_inventario(
+                cursor, tenant_id, usuario, descripcion,
+                ubicaciones=id_ubicaciones if modo == 'ubicaciones' else None,
+                material=id_material if modo == 'material' and id_material else None)
+            if not creado:
                 flash('No se encontraron posiciones de stock con los filtros seleccionados.', 'warning')
                 return redirect(url_for('inventario.listar'))
-
-            numero, id_inventario = insertar_numerado(
-                cursor, 'inventario', tenant_id,
-                "INSERT INTO inventarios_cabecera (numero, descripcion, usuario_creacion, tenant_id) VALUES (%s, %s, %s, %s)",
-                (descripcion or None, usuario, tenant_id))
-
-            cursor.executemany("""
-                INSERT INTO inventarios_detalle
-                    (id_inventario, id_ubicacion, id_material, id_contenedor, lote, tipo_stock, stock_sistema, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, [
-                (id_inventario, p['Ubicacion'], p['Material'],
-                 p['IDContenedor'], p['Lote'], p['TipoStock'], p['StockTotal'], tenant_id)
-                for p in posiciones
-            ])
+            numero, id_inventario, cantidad = creado
 
         conn.commit()
-        flash(f'Inventario {numero} creado con {len(posiciones)} posiciones.', 'success')
+        flash(f'Inventario {numero} creado con {cantidad} posiciones.', 'success')
         return redirect(url_for('inventario.detalle', id_inventario=id_inventario))
     except Exception as e:
         conn.rollback()

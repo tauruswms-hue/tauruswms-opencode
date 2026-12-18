@@ -65,7 +65,8 @@ CREATE TABLE "tenants" (
     "intercambio_frecuencia_min" INTEGER,
     "intercambio_ultima_corrida" datetime,
     "dias_aviso_vencimiento" INTEGER NOT NULL DEFAULT 30,
-    "bloquear_vencidos" BOOLEAN NOT NULL DEFAULT TRUE
+    "bloquear_vencidos" BOOLEAN NOT NULL DEFAULT TRUE,
+    "conteo_ciclico_dias" INTEGER
 );
 CREATE INDEX "idx_codigo" ON "tenants" ("codigo");
 CREATE INDEX "idx_activo" ON "tenants" ("activo");

@@ -423,6 +423,74 @@ _EJEMPLO_IMPORT = ['UB-001', 'MAT001', 'CONT-001',
                    'LOTE-2024-01', 'Libre Venta', '100', '', '2027-12-31']
 
 
+SERIE_MAXIMA = 500
+
+
+@stockcontable_bp.route('/stockcontable/exportar/etiquetas')
+def etiquetas_contenedores():
+    """PDF de etiquetas de contenedores: los que tienen stock (modo=stock) o una serie nueva (modo=serie)."""
+    from io import BytesIO
+
+    from flask import send_file
+
+    from modules.etiquetas_pdf import MAXIMO, codigo_imprimible, generar_etiquetas_pdf
+    tenant_id = get_tenant_filter()
+    modo = request.args.get('modo', 'stock')
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if modo == 'serie':
+                try:
+                    prefijo = (request.args.get('prefijo') or '').strip().upper()
+                    desde = int(request.args.get('desde') or 1)
+                    cantidad = int(request.args.get('cantidad') or 24)
+                    digitos = int(request.args.get('digitos') or 6)
+                    if desde < 0 or not 1 <= cantidad <= SERIE_MAXIMA or not 1 <= digitos <= 9:
+                        raise DatoInvalido(f'Revisá la serie: desde 0 en adelante, de 1 a {SERIE_MAXIMA} etiquetas '
+                                           'y de 1 a 9 dígitos.')
+                    codigos = [f'{prefijo}{n:0{digitos}d}' for n in range(desde, desde + cantidad)]
+                    if len(codigos[-1]) > CONTENEDOR_MAX:
+                        raise DatoInvalido(f'El contenedor {codigos[-1]} tiene más de {CONTENEDOR_MAX} caracteres: '
+                                           'acortá el prefijo o usá menos dígitos.')
+                    if not codigo_imprimible(codigos[0]):
+                        raise DatoInvalido('El prefijo solo admite letras sin acento, números y signos comunes.')
+                except (TypeError, ValueError, DatoInvalido) as e:
+                    flash(str(e) if isinstance(e, DatoInvalido) else 'Revisá los números de la serie.', 'error')
+                    return redirect(url_for('stockcontable.listar'))
+                cursor.execute(f"""SELECT DISTINCT IDContenedor FROM stockcontable
+                                   WHERE IDContenedor IN ({in_clause_sql(codigos)}) AND (%s IS NULL OR tenant_id = %s)""",
+                               (*codigos, tenant_id, tenant_id))
+                en_uso = {f['IDContenedor'] for f in cursor.fetchall()}
+                etiquetas = [{'codigo': c, 'titulo': 'Contenedor',
+                              'detalle': 'YA TIENE STOCK: no lo uses para otro' if c in en_uso else ''} for c in codigos]
+            else:
+                ubicacion = (request.args.get('ubicacion') or '').strip()
+                contenedor = (request.args.get('contenedor') or '').strip()
+                cursor.execute(f"""
+                    SELECT sc.IDContenedor, u.codigo AS ubicacion, MIN(m.codigo) AS material,
+                           COUNT(DISTINCT sc.Material) AS materiales
+                    FROM stockcontable sc
+                    JOIN ubicaciones u ON u.id = sc.Ubicacion
+                    JOIN materiales m ON m.id = sc.Material
+                    WHERE sc.StockTotal > 0 AND sc.IDContenedor <> ''
+                      AND u.codigo LIKE %s AND sc.IDContenedor LIKE %s
+                      AND (%s IS NULL OR sc.tenant_id = %s)
+                    GROUP BY sc.IDContenedor, u.codigo
+                    ORDER BY u.codigo, sc.IDContenedor
+                    {limit_sql(MAXIMO)}
+                """, (f'%{ubicacion}%', f'%{contenedor}%', tenant_id, tenant_id))
+                etiquetas = [{
+                    'codigo': f['IDContenedor'], 'titulo': 'Contenedor',
+                    'detalle': f"En {f['ubicacion']} · {f['material']}"
+                               + (f" y {f['materiales'] - 1} material(es) más" if f['materiales'] > 1 else ''),
+                } for f in cursor.fetchall()]
+    finally:
+        conn.close()
+    pdf = generar_etiquetas_pdf(etiquetas, 'Etiquetas de contenedores')
+    return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=False,
+                     download_name='etiquetas-contenedores.pdf')
+
+
 @stockcontable_bp.route('/stockcontable/exportar/<formato>')
 def exportar(formato):
     tenant_id = get_tenant_filter()

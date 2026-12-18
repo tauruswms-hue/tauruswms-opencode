@@ -45,6 +45,14 @@
         el tipo de stock, el lote y el vencimiento (<code>POST /stockcontable/editar/&lt;id&gt;</code>). La edición está
         bloqueada si el contenedor tiene una OMC pendiente, y se registra en el historial como <code>AJUSTE</code>.</p>
 
+        <h2>Etiquetas de contenedores</h2>
+        <p><code>GET /stockcontable/exportar/etiquetas</code> (mismo permiso que exportar): <code>modo=stock</code> imprime los
+        contenedores con stock (filtros <code>ubicacion</code> y <code>contenedor</code>, "contiene"), <code>modo=serie</code> una
+        serie nueva <code>prefijo</code> + número con <code>digitos</code> cifras desde <code>desde</code> (hasta 500 y hasta 10
+        caracteres, el largo de <code>IDContenedor</code>; las que ya tienen stock se marcan). El PDF lo arma
+        <code>modules/etiquetas_pdf.py</code>: A4 de 3 × 8 etiquetas de 70 × 37 mm, Code 128 (si el código no es ASCII
+        imprimible, la etiqueta sale sin barras), hasta 2000 por PDF. Las de ubicaciones salen de la misma función.</p>
+
         <h2>Vencimientos</h2>
         <p><code>modules/vencimientos.py</code> controla el stock Libre Venta y Calidad con vencimiento. Un lote está
         vencido cuando su <code>FechaVencimiento</code> es anterior a hoy (el día del vencimiento todavía se usa).</p>
@@ -62,8 +70,8 @@
                 tarea programada <code>bloquear_vencidos.py</code> (diaria, <code>--tenant &lt;id&gt;</code> opcional), que solo
                 actúa en las empresas activas con <code>tenants.bloquear_vencidos</code> encendido (por defecto, sí).</li>
         </ul>
-        <p>El método de picking FEFO se guarda en el material, pero la preparación todavía no ordena por vencimiento: el
-        bloqueo es lo que evita que se despache stock vencido.</p>
+        <p>El documento de picking también saca lo vencido de las candidatas y prioriza por vencimiento a los materiales
+        FEFO (ver <a href="pedidos.html">Pedidos</a>).</p>
 
         <h2>Movimientos</h2>
         <p>Al elegir uno o varios materiales se muestra el historial de <code>stock_movimientos</code> de esos materiales.

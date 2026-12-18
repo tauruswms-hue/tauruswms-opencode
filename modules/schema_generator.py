@@ -104,6 +104,8 @@ ADMIN_TABLES = [
             # Vencimientos: aviso con N días de anticipación y bloqueo de lo vencido (modules/vencimientos.py)
             {"name": "dias_aviso_vencimiento", "type": "int", "not_null": True, "default": 30},
             {"name": "bloquear_vencidos", "type": "boolean", "not_null": True, "default": True},
+            # Conteo cíclico: cada ubicación con stock se cuenta cada N días (NULL = apagado)
+            {"name": "conteo_ciclico_dias", "type": "int"},
         ],
         "indexes": [
             {"columns": ["codigo"],  "name": "idx_codigo"},
@@ -338,6 +340,9 @@ WMS_TABLES = [
             {"name": "coordenadaC",        "type": "varchar(20)"},
             {"name": "coordenadaD",        "type": "varchar(20)"},
             {"name": "capacidad_maxima",   "type": "int", "not_null": True, "default": 0},
+            # Máximos de peso (kg) y volumen (m³); 0 = sin límite. Ver modules/capacidad.py
+            {"name": "peso_maximo",        "type": "decimal(12,3)", "not_null": True, "default": 0},
+            {"name": "volumen_maximo",     "type": "decimal(12,3)", "not_null": True, "default": 0},
             {"name": "ocupado",            "type": "int", "not_null": True, "default": 0},
             {"name": "disponible_entrada", "type": "boolean", "not_null": True, "default": True},
             {"name": "disponible_salida",  "type": "boolean", "not_null": True, "default": True},
@@ -586,6 +591,9 @@ WMS_TABLES = [
             {"name": "tipo_stock",    "type": "varchar(50)"},
             {"name": "cantidad",      "type": "decimal(15,4)"},
             {"name": "detalle",       "type": "varchar(500)"},
+            # Documento que originó el movimiento (por ahora, el nro de pedido en DESPACHO): la salida de
+            # Intercambio informa con él los lotes y contenedores despachados
+            {"name": "documento",     "type": "varchar(30)"},
             # Intercambio de salida: los ajustes (AJUSTE, AJUSTE_INVENTARIO, IMPORTACION) ya copiados a
             # intercambio_salida_stock. El resto de los movimientos no se publica y queda en 0.
             {"name": "salida_publicada", "type": "boolean",  "not_null": True, "default": False},
@@ -597,6 +605,7 @@ WMS_TABLES = [
             {"columns": ["id_material"],   "name": "idx_stockmov_material"},
             {"columns": ["id_ubicacion"],  "name": "idx_stockmov_ubicacion"},
             {"columns": ["id_contenedor"], "name": "idx_stockmov_contenedor"},
+            {"columns": ["tenant_id", "documento"], "name": "idx_stockmov_documento"},
         ],
     },
     {
@@ -844,6 +853,8 @@ WMS_TABLES = [
             {"name": "usuario_anulacion","type": "varchar(100)"},
             {"name": "fecha_ajuste",     "type": "datetime"},
             {"name": "usuario_ajuste",   "type": "varchar(100)"},
+            # 'manual' o 'ciclico' (conteo cíclico programado, modules/conteo_ciclico.py)
+            {"name": "origen",           "type": "varchar(20)",  "not_null": True, "default": "'manual'"},
             {"name": "tenant_id",        "type": "int"},
         ],
         "indexes": [

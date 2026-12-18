@@ -1082,7 +1082,8 @@ def filtros_contenedores():
                        u.id           AS ubicacion_id,
                        u.codigo       AS ubicacion_codigo,
                        u.descipcion   AS ubicacion_nombre,
-                       SUM(sc.StockDisponible) AS total_disponible
+                       SUM(sc.StockDisponible) AS total_disponible,
+                       MIN(sc.FechaVencimiento) AS vencimiento
                 FROM stockcontable sc
                 JOIN ubicaciones u    ON sc.Ubicacion    = u.id
                 JOIN tipoubicacion tu ON u.tipoubicacion = tu.id
@@ -1110,7 +1111,7 @@ def filtros_contenedores():
                 {limit_sql(300)}
             """
             cursor.execute(sql, params)
-            return jsonify(cursor.fetchall())
+            return jsonify(_con_vencimiento(cursor.fetchall()))
     finally:
         conn.close()
 
@@ -1171,6 +1172,72 @@ def _picking_serial(obj):
     if isinstance(obj, Decimal):
         return float(obj)
     raise TypeError(f"Type {type(obj)} not serializable")
+
+
+def _clave_picking(fila, metodo):
+    """Orden dentro de un material: FEFO por vencimiento, FIFO/LIFO por entrada, si no el recorrido."""
+    recorrido = fila['_recorrido']
+    if metodo == 'fefo':
+        venc = fila.get('fecha_vencimiento')
+        return (venc is None, str(venc or ''), recorrido)
+    if metodo in ('fifo', 'lifo'):
+        entrada = fila.get('ultima_entrada')
+        if entrada is None:
+            return (1, 0.0, recorrido)            # sin fecha de entrada: al final
+        segundos = entrada.timestamp() if isinstance(entrada, datetime) else 0.0
+        return (0, segundos if metodo == 'fifo' else -segundos, recorrido)
+    return (0, 0.0, recorrido)
+
+
+def _con_vencimiento(filas):
+    """Contenedores para elegir a mano: el vencimiento más cercano como texto y marcado si ya venció.
+
+    Se ordenan por ese vencimiento (los que no vencen, al final), así se ofrece primero lo que
+    vence antes (FEFO). """
+    hoy = date.today()
+    salida = []
+    for f in filas:
+        f = dict(f)
+        venc = f.pop('vencimiento', None)
+        if isinstance(venc, datetime):
+            venc = venc.date()
+        f['vencimiento'] = venc.strftime('%d/%m/%Y') if venc else ''
+        f['vencido'] = bool(venc and venc < hoy)
+        f['_orden'] = (venc is None, venc or date.max)
+        salida.append(f)
+    salida.sort(key=lambda f: f['_orden'])   # estable: dentro de la misma fecha, el orden por ubicación
+    for f in salida:
+        del f['_orden']
+    return salida
+
+
+def priorizar_picking(filas, hoy):
+    """Aplica el método de picking de cada material al stock candidato del documento de picking.
+
+    Lo vencido (vencimiento anterior a hoy) sale de las candidatas: se devuelve aparte. A cada
+    fila restante le pone `prioridad` (1 = tomar primero) dentro de su material y tipo de stock:
+    FEFO por vencimiento (sin vencimiento, al final), FIFO por última entrada (la más vieja
+    primero), LIFO al revés y Libre en el orden de recorrido. Las filas conservan el orden de
+    recorrido de las ubicaciones. Devuelve (filas, vencidas).
+    """
+    vigentes, vencidas = [], []
+    for f in filas:
+        venc = f.get('fecha_vencimiento')
+        if isinstance(venc, datetime):
+            venc = venc.date()
+        (vencidas if venc and venc < hoy else vigentes).append(f)
+    grupos = defaultdict(list)
+    for recorrido, f in enumerate(vigentes):
+        f['_recorrido'] = recorrido
+        grupos[(f['id_material'], f.get('tipo_stock'))].append(f)
+    for grupo in grupos.values():
+        metodo = (grupo[0].get('metodo_picking') or 'libre').lower()
+        for prioridad, f in enumerate(sorted(grupo, key=lambda f, m=metodo: _clave_picking(f, m)), start=1):
+            f['prioridad'] = prioridad
+            f['metodo_picking'] = metodo
+    for f in vigentes:
+        del f['_recorrido']
+    return vigentes, vencidas
 
 
 @pedidos_bp.route('/pedidos/picking_json', methods=['POST'])
@@ -1249,6 +1316,7 @@ def picking_json():
 
         ubicaciones_list = []
         stock_list       = []
+        vencidos_excluidos = []
 
         if material_ids:
             ph2 = in_clause_sql(material_ids)
@@ -1289,7 +1357,9 @@ def picking_json():
                                sc.TipoStock     AS tipo_stock,
                                sc.StockTotal    AS stock_total,
                                sc.StockDisponible AS stock_disponible,
-                               sc.FechaVencimiento AS fecha_vencimiento
+                               sc.FechaVencimiento AS fecha_vencimiento,
+                               sc.UltimaEntrada AS ultima_entrada,
+                               m.metodo_picking
                         FROM stockcontable sc
                         JOIN ubicaciones u ON sc.Ubicacion = u.id
                         JOIN materiales m  ON sc.Material  = m.id
@@ -1304,6 +1374,7 @@ def picking_json():
                         row['stock_total']      = float(row['stock_total']      or 0)
                         row['stock_disponible'] = float(row['stock_disponible'] or 0)
                         stock_list.append(row)
+                    stock_list, vencidos_excluidos = priorizar_picking(stock_list, date.today())
 
         # ── Armar documento ───────────────────────────────────────────────
         ahora   = datetime.now()
@@ -1320,6 +1391,7 @@ def picking_json():
             "pedidos":             pedidos_list,
             "ubicaciones_picking": ubicaciones_list,
             "stock_picking":       stock_list,
+            "stock_vencido_excluido": vencidos_excluidos,
         }
 
         # ── Guardar en picking_docs/YYYY-MM/ ─────────────────────────────

@@ -115,10 +115,19 @@
                     <tr><td><code>pedidos</code></td><td>Cabecera y detalle de cada pedido.</td></tr>
                     <tr><td><code>ubicaciones_picking</code></td><td>Ubicaciones que admiten picking y tienen stock de los materiales pedidos,
                         en el orden de recorrido (<code>orden_picking</code>).</td></tr>
-                    <tr><td><code>stock_picking</code></td><td>Stock disponible en esas ubicaciones: contenedor, lote, tipo de stock y vencimiento.</td></tr>
+                    <tr><td><code>stock_picking</code></td><td>Stock disponible en esas ubicaciones: contenedor, lote, tipo de stock y vencimiento,
+                        en el orden de recorrido. Cada fila trae <code>metodo_picking</code> (el del material) y <code>prioridad</code>
+                        (1 = tomar primero) dentro de su material y tipo de stock.</td></tr>
+                    <tr><td><code>stock_vencido_excluido</code></td><td>Stock con vencimiento anterior a hoy: no se ofrece para preparar.</td></tr>
                 </tbody>
             </table>
         </div>
+        <p>La prioridad sale de <code>priorizar_picking</code> (<code>modules/pedidos.py</code>) según el método de picking del
+        material: <strong>FEFO</strong> por vencimiento (lo que vence antes primero; sin vencimiento, al final),
+        <strong>FIFO</strong> por <code>UltimaEntrada</code> (lo más viejo primero), <strong>LIFO</strong> al revés y
+        <strong>Libre</strong> en el orden de recorrido. Al elegir contenedores a mano en el pedido
+        (<code>/pedidos/filtros/contenedores</code>) se ofrecen primero los que vencen antes, con el vencimiento a la vista
+        y marcados si ya vencieron.</p>
 
         <h2>Importación</h2>
         <p>Desde la consola se importan pedidos en CSV, JSON o XLSX. Plantillas en

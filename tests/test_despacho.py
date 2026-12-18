@@ -56,6 +56,10 @@ def test_despachar_saca_el_stock_del_muelle(logged_client, wms, datos, usuario_w
     assert _flashes(logged_client) == [f'Pedido {nro} despachado.']
     assert _stock(wms, datos) == {('B', ajeno): (3, 3, 0, 0)}        # salió lo del pedido y nada más
     assert sorted(_despachos(wms, datos)) == [-6.0, -4.0]             # y quedó en el historial como salida
+    cur = wms.cursor()                                                # con el pedido como documento (salida)
+    cur.execute("SELECT DISTINCT documento FROM stock_movimientos WHERE id_material = %s AND accion = 'DESPACHO'",
+                (datos['material'],))
+    assert [r['documento'] for r in cur.fetchall()] == [nro]
     p = _pedido_fila(wms, id_pedido)
     assert p['estado'] == 'Despachado' and p['fecha_despacho'] and p['usuario_despacho']
 

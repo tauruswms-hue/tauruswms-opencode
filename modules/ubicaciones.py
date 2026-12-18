@@ -59,6 +59,22 @@ def _entero(valor, rotulo):
     return int(numero)
 
 
+def _decimal(valor, rotulo, maximo=999999999):
+    """Número no negativo con decimales (vacío = 0; acepta coma decimal)."""
+    texto = str(valor if valor is not None else '').strip().replace(',', '.')
+    if not texto:
+        return 0
+    try:
+        numero = round(float(texto), 3)
+    except (ValueError, OverflowError):
+        raise DatoInvalido(f'{rotulo}: "{texto}" no es un número.') from None
+    if numero < 0:
+        raise DatoInvalido(f'{rotulo}: no puede ser negativo.')
+    if numero > maximo:
+        raise DatoInvalido(f'{rotulo}: el valor es demasiado grande.')
+    return numero
+
+
 def _validar(datos):
     """Datos propios de una ubicación (formulario o fila importada), verificados."""
     # Capacidad 0 = ilimitada (tilde del formulario o texto "ilimitada" en un archivo).
@@ -74,6 +90,8 @@ def _validar(datos):
         'descipcion': _texto(datos, 'descipcion', 'Descripción', LARGOS['descipcion']),
         'orden_picking': _entero(datos.get('orden_picking'), 'Orden de picking'),
         'capacidad_maxima': capacidad_maxima,
+        'peso_maximo': _decimal(datos.get('peso_maximo'), 'Peso máximo (kg)'),
+        'volumen_maximo': _decimal(datos.get('volumen_maximo'), 'Volumen máximo (m³)'),
     }
     for eje, campo in zip('ABCD', _COORDENADAS, strict=True):
         validos[campo] = _texto(datos, campo, f'Coordenada {eje}', LARGOS['coordenada'])
@@ -242,7 +260,12 @@ def listar():
                 WHERE (%s IS NULL OR u.tenant_id = %s)
                 ORDER BY z.codigo, u.orden_picking, u.codigo
             """, (tenant_id, tenant_id))
-            ubicaciones = cursor.fetchall()
+            ubicaciones = [dict(u) for u in cursor.fetchall()]
+            from modules.capacidad import ocupacion, porcentaje
+            ocupadas = ocupacion(cursor, tenant_id)
+            for u in ubicaciones:
+                u['ocupacion'] = ocupadas.get(u['id'])
+                u['ocupacion_pct'] = porcentaje(u, u['ocupacion'])
 
             cursor.execute(f"SELECT * FROM tipoubicacion WHERE (%s IS NULL OR tenant_id = %s) ORDER BY {quote('descripcion')}", (tenant_id, tenant_id))
             tipos = cursor.fetchall()
@@ -304,20 +327,23 @@ def guardar():
             tipo_almacenamiento_id = _tipo_almacenamiento(cursor, d.get('id_tipo_almacenamiento'), tenant_id)
             valores = (datos['codigo'], datos['descipcion'], tipo_id, tipo_almacenamiento_id,
                        _zona(cursor, d.get('id_zona'), tenant_id), orden_picking,
-                       *coordenadas, datos['capacidad_maxima'],
+                       *coordenadas, datos['capacidad_maxima'], datos['peso_maximo'], datos['volumen_maximo'],
                        disponible_entrada, disponible_salida, activo)
             if u_id:
                 cursor.execute("""UPDATE ubicaciones SET
                          codigo=%s, descipcion=%s, tipoubicacion=%s, id_tipo_almacenamiento=%s, id_zona=%s, orden_picking=%s,
                          coordenadaA=%s, coordenadaB=%s, coordenadaC=%s, coordenadaD=%s,
-                         capacidad_maxima=%s, disponible_entrada=%s, disponible_salida=%s, activo=%s
+                         capacidad_maxima=%s, peso_maximo=%s, volumen_maximo=%s,
+                         disponible_entrada=%s, disponible_salida=%s, activo=%s
                          WHERE id=%s""", (*valores, u_id))
             else:
                 cursor.execute("""INSERT INTO ubicaciones
                          (codigo, descipcion, tipoubicacion, id_tipo_almacenamiento, id_zona, orden_picking,
                           coordenadaA, coordenadaB, coordenadaC, coordenadaD,
-                          capacidad_maxima, disponible_entrada, disponible_salida, activo, tenant_id)
-                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", (*valores, tenant_id))
+                          capacidad_maxima, peso_maximo, volumen_maximo, disponible_entrada, disponible_salida, activo,
+                          tenant_id)
+                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                               (*valores, tenant_id))
 
             conn.commit()
             flash("Ubicación guardada", "success")
@@ -379,14 +405,15 @@ _CAMPOS_EXPORT = ['codigo', 'descipcion', 'tipo_nombre', 'tipoubicacion',
                   'tipo_almacenamiento',
                   'zona_codigo', 'id_zona', 'orden_picking',
                   'coordenadaA', 'coordenadaB', 'coordenadaC', 'coordenadaD',
-                  'capacidad_maxima', 'disponible_entrada', 'disponible_salida', 'activo']
+                  'capacidad_maxima', 'peso_maximo', 'volumen_maximo', 'disponible_entrada', 'disponible_salida', 'activo']
 _CAMPOS_IMPORT = ['codigo', 'descipcion', 'tipoubicacion', 'tipo_almacenamiento', 'id_zona',
                   'orden_picking', 'coordenadaA', 'coordenadaB', 'coordenadaC', 'coordenadaD',
-                  'capacidad_maxima', 'disponible_entrada', 'disponible_salida', 'activo']
+                  'capacidad_maxima', 'peso_maximo', 'volumen_maximo', 'disponible_entrada', 'disponible_salida',
+                  'activo']
 # El tipo, el tipo de almacenamiento y la zona del ejemplo van vacíos: dependen de los
 # catálogos de cada instalación
 _EJEMPLO_IMPORT = ['UB-001', 'Pasillo A - Estante 1', '', '', '',
-                   '10', 'A1', 'B2', 'C3', '', '100', '1', '1', '1']
+                   '10', 'A1', 'B2', 'C3', '', '100', '0', '0', '1', '1', '1']
 
 
 def _si_no(valor, por_defecto=True):
@@ -428,13 +455,15 @@ def importar():
                         INSERT INTO ubicaciones
                             (codigo, descipcion, tipoubicacion, id_tipo_almacenamiento, id_zona, orden_picking,
                              coordenadaA, coordenadaB, coordenadaC, coordenadaD,
-                             capacidad_maxima, disponible_entrada, disponible_salida, activo, tenant_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                             capacidad_maxima, peso_maximo, volumen_maximo, disponible_entrada, disponible_salida,
+                             activo, tenant_id)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         datos['codigo'], datos['descipcion'],
                         tipo_id, tipo_almacenamiento_id,
                         _zona(cursor, row.get('id_zona'), tenant_id, por_codigo=True),
                         orden_picking, *coordenadas, datos['capacidad_maxima'],
+                        datos['peso_maximo'], datos['volumen_maximo'],
                         disponible_entrada, disponible_salida,
                         _activo(row.get('activo')), tenant_id,
                     ))
@@ -450,6 +479,51 @@ def importar():
     return jsonify({'insertados': insertados, 'omitidos': omitidos, 'errores': errores})
 
 
+@ubicaciones_bp.route('/ubicaciones/exportar/etiquetas', methods=['GET', 'POST'])
+def etiquetas():
+    """PDF de etiquetas con código de barras: las ubicaciones elegidas (ids) o todas las activas."""
+    from io import BytesIO
+
+    from flask import send_file
+
+    from modules.etiquetas_pdf import MAXIMO, generar_etiquetas_pdf
+    tenant_id = get_tenant_filter()
+    ids = []
+    for valor in request.values.getlist('ids'):
+        try:
+            ids.append(int(valor))
+        except (TypeError, ValueError):
+            continue
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            sql = f"""
+                SELECT u.id, u.codigo, u.descipcion, t.{quote('descripcion')} AS tipo_nombre, z.codigo AS zona_codigo
+                FROM ubicaciones u
+                LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
+                LEFT JOIN zonas z ON u.id_zona = z.id
+                WHERE (%s IS NULL OR u.tenant_id = %s)
+            """
+            params = [tenant_id, tenant_id]
+            if ids:
+                sql += f" AND u.id IN ({', '.join(['%s'] * len(ids[:MAXIMO]))})"
+                params.extend(ids[:MAXIMO])
+            else:
+                sql += " AND u.activo = 1"
+            cursor.execute(sql + " ORDER BY z.codigo, u.orden_picking, u.codigo", params)
+            filas = cursor.fetchall()
+    finally:
+        conn.close()
+    etiquetas = [{
+        'codigo': f['codigo'],
+        'titulo': 'Ubicación' + (f" · {f['tipo_nombre']}" if f['tipo_nombre'] else ''),
+        'detalle': ' · '.join(x for x in (f['descipcion'], f"Zona {f['zona_codigo']}" if f['zona_codigo'] else None) if x),
+    } for f in filas]
+    pdf = generar_etiquetas_pdf(etiquetas, 'Etiquetas de ubicaciones')
+    return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=False,
+                     download_name='etiquetas-ubicaciones.pdf')
+
+
 @ubicaciones_bp.route('/ubicaciones/exportar/<formato>')
 def exportar(formato):
     tenant_id = get_tenant_filter()
@@ -461,7 +535,8 @@ def exportar(formato):
                        ta.codigo AS tipo_almacenamiento_codigo, u.id_tipo_almacenamiento,
                        z.codigo AS zona_codigo, u.id_zona, u.orden_picking,
                        u.coordenadaA, u.coordenadaB, u.coordenadaC, u.coordenadaD,
-                       u.capacidad_maxima, u.disponible_entrada, u.disponible_salida, u.activo
+                       u.capacidad_maxima, u.peso_maximo, u.volumen_maximo,
+                       u.disponible_entrada, u.disponible_salida, u.activo
                 FROM ubicaciones u
                 LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
                 LEFT JOIN tipos_almacenamiento ta ON u.id_tipo_almacenamiento = ta.id

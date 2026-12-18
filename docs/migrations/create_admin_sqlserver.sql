@@ -67,7 +67,8 @@ CREATE TABLE [tenants] (
     [intercambio_frecuencia_min] INT,
     [intercambio_ultima_corrida] DATETIME2,
     [dias_aviso_vencimiento] INT NOT NULL DEFAULT 30,
-    [bloquear_vencidos] BIT NOT NULL DEFAULT 1
+    [bloquear_vencidos] BIT NOT NULL DEFAULT 1,
+    [conteo_ciclico_dias] INT
 );
 CREATE INDEX [idx_codigo] ON [tenants] ([codigo]);
 CREATE INDEX [idx_activo] ON [tenants] ([activo]);

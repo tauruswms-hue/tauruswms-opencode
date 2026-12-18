@@ -21,13 +21,15 @@
             <li>La cabecera y los materiales de cada pedido.</li>
             <li>Las ubicaciones de picking con stock, <strong>en el orden de recorrido</strong> que conviene seguir.</li>
             <li>Para cada ubicación: contenedor, lote, tipo de stock, vencimiento y cantidad disponible.</li>
+            <li>Para cada material, la <strong>prioridad</strong> de cada lote: 1 es el que hay que tomar primero. Sale del método de picking del material: si es FEFO, primero lo que vence antes; si es FIFO, lo que entró primero; si es LIFO, lo último que entró.</li>
         </ul>
+        <p>Lo vencido no aparece en la lista: no se prepara.</p>
         <p>Descargá la lista antes de salir al depósito. Si tu equipo no tiene impresora, podés consultarla también desde la <a href="movil.html">terminal móvil</a>.</p>
 
         <h2>Cómo trabajar la lista</h2>
         <ol>
             <li>Empezá por la primera ubicación del recorrido y no saltes de un lugar a otro sin nombrar lo que tomaste.</li>
-            <li>Para cada material, tomá la cantidad indicada del contenedor y lote que figura en la lista.</li>
+            <li>Para cada material, tomá la cantidad indicada empezando por el lote de prioridad 1; si no alcanza, seguí con el 2, y así.</li>
             <li> Si el vencimiento o el lote no coinciden con lo indicado, no lo reemplaces por otro: anotá la novedad y avisá al encargado.</li>
             <li>Agrupá lo preparado por pedido o por cliente, según el método de preparación elegido.</li>
             <li>Cuando termines, llevá la mercadería al muelle del transporte indicado en el pedido.</li>

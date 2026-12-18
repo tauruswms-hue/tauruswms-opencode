@@ -1445,7 +1445,7 @@ def parametros_editar(tenant_id):
             SELECT id, nombre, razon_social, cuit, direccion, telefono, email,
                    nombredelalmacen, metodosdepicking, metodo_picking_default,
                    bajostock, dias_filtro_fechas, proveedor_api_ia, api_key, modelo_api_ia,
-                   contexto, prompt, api_token, dias_aviso_vencimiento, bloquear_vencidos
+                   contexto, prompt, api_token, dias_aviso_vencimiento, bloquear_vencidos, conteo_ciclico_dias
             FROM tenants WHERE id = %s
         """, (tenant_id,))
         tenant_actual = cursor_admin.fetchone()
@@ -1464,6 +1464,9 @@ def parametros_editar(tenant_id):
                 dias_filtro = int(d.get('dias_filtro_fechas') or 30)
                 dias_vencimiento = int(d.get('dias_aviso_vencimiento') or 30)
                 if not 0 <= dias_vencimiento <= 3650:
+                    raise ValueError
+                conteo_dias = int(d.get('conteo_ciclico_dias') or 0) or None
+                if conteo_dias is not None and not 1 <= conteo_dias <= 3650:
                     raise ValueError
             except (TypeError, ValueError):
                 flash('Los valores numéricos de los parámetros no son válidos.', 'danger')
@@ -1492,6 +1495,7 @@ def parametros_editar(tenant_id):
                     dias_filtro_fechas = %s,
                     dias_aviso_vencimiento = %s,
                     bloquear_vencidos = %s,
+                    conteo_ciclico_dias = %s,
                     proveedor_api_ia = %s,
                     api_key = %s,
                     modelo_api_ia = %s,
@@ -1512,6 +1516,7 @@ def parametros_editar(tenant_id):
                 dias_filtro,
                 dias_vencimiento,
                 bool(d.get('bloquear_vencidos')),
+                conteo_dias,
                 d.get('proveedor_api_ia', ''),
                 d.get('api_key') or tenant_actual['api_key'] or '',
                 d.get('modelo_api_ia', ''),
@@ -1541,6 +1546,7 @@ def parametros_editar(tenant_id):
             'dias_filtro_fechas': tenant_actual.get('dias_filtro_fechas') or 30,
             'dias_aviso_vencimiento': tenant_actual.get('dias_aviso_vencimiento'),
             'bloquear_vencidos': bool(tenant_actual.get('bloquear_vencidos')),
+            'conteo_ciclico_dias': tenant_actual.get('conteo_ciclico_dias'),
             'proveedor_api_ia': tenant_actual.get('proveedor_api_ia') or '',
             'api_key': '',
             'api_key_configurada': bool(tenant_actual.get('api_key')),

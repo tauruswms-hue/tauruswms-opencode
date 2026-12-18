@@ -65,6 +65,14 @@
         <p>El código de barras se imprime en <strong>Code 128</strong> con el código de barras del material. Si el material no tiene uno, se usa su código. Cuando el código tiene caracteres que ese formato no admite, la ficha lo indica en lugar de las barras.</p>
         <p>El PDF se abre en una pestaña nueva: desde ahí se puede imprimir o guardar. Entran tres fichas por hoja A4.</p>
 
+        <h2>Capacidad de las ubicaciones</h2>
+        <p>Cada ubicación puede tener una capacidad máxima en <strong>unidades</strong>, en <strong>peso</strong> (kg) y en <strong>volumen</strong> (m³). En 0 no hay límite. La grilla muestra los límites y una barra con lo ocupado (lo que hay más lo que está llegando): verde, naranja desde el 80 % y roja al llenarse. Pasando el mouse se ven las cantidades.</p>
+        <p>El peso y el volumen se calculan con el peso bruto y el volumen de cada material: si un material no los tiene cargados, no suma en esa medida. Un movimiento que dejaría la ubicación por encima de su capacidad no se puede crear.</p>
+
+        <h2>Etiquetas de ubicaciones</h2>
+        <p>En <strong>Ubicaciones</strong>, <strong>Exportar &gt; Etiquetas (PDF)</strong> imprime una etiqueta con código de barras por cada ubicación que muestra la grilla: filtrá antes por código, tipo o zona para imprimir solo las que necesitás. Sin filtros salen todas las activas.</p>
+        <p>Son hojas A4 de 24 etiquetas de 70 × 37 mm (el formato autoadhesivo más común). En papel común, cortá por las líneas punteadas. Cada etiqueta trae el código grande, el código de barras para la terminal móvil y la descripción y la zona.</p>
+
         <h2>Si falta una opción</h2>
         <p>Algunas altas —por ejemplo crear una zona, definir un muelle o habilitar un tipo de ubicación para recibir— las hace el administrador del sistema. Si el formulario no te ofrece el dato que necesitás, consultalo antes de cargar la operación.</p>
 

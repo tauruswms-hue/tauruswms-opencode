@@ -473,6 +473,57 @@ def test_verificar_stock_cuenta_solo_ubicaciones_de_picking(logged_client, wms, 
             if c['ubicacion_codigo'] == ubicaciones['picking'][1]] == [(PREFIJO + 'PICKIN', 4.0)]
 
 
+@requires_db
+def test_picking_fefo_prioriza_por_vencimiento_y_saca_lo_vencido(logged_client, wms, datos):
+    """FEFO se guardaba en el material pero el picking no lo usaba, y ofrecía lotes vencidos."""
+    import datetime
+    tenant, hoy = datos['tenant'], datetime.date.today()
+    nombre, codigo = _codigo(), _codigo()
+    id_tipo = _alta(wms, "INSERT INTO tipoubicacion (descripcion, soporte_picking, tenant_id) VALUES (%s, 1, %s)",
+                    (nombre, tenant), 'tipoubicacion', 'id', 'descripcion', nombre)
+    id_ubic = _alta(wms, """INSERT INTO ubicaciones (codigo, tipoubicacion, capacidad_maxima, ocupado, orden_picking, activo, tenant_id)
+                            VALUES (%s, %s, 0, 0, 0, 1, %s)""", (codigo, id_tipo, tenant), 'ubicaciones', 'id', 'codigo', codigo)
+    cur = wms.cursor()
+    cur.execute("UPDATE materiales SET metodo_picking = 'fefo' WHERE id = %s", (datos['material'],))
+    for sufijo, dias in (('A30', 30), ('VENC', -2), ('B10', 10), ('SINV', None)):
+        venc = hoy + datetime.timedelta(days=dias) if dias is not None else None
+        cur.execute("""INSERT INTO stockcontable (Ubicacion, Material, Lote, FechaVencimiento, StockTotal, StockDisponible,
+                       IDContenedor, tenant_id) VALUES (%s, %s, %s, %s, 5, 5, %s, %s)""",
+                    (id_ubic, datos['material'], 'L' + sufijo, venc, PREFIJO + sufijo, tenant))
+    wms.commit()
+    _guardar(logged_client, datos, [(datos['material'], '12', 'Libre Venta')])
+    (p,) = _pedidos(wms, datos)
+
+    doc = logged_client.post('/pedidos/picking_json', json={'ids': [p['id_pedido']]}).get_json()
+    propias = [f for f in doc['stock_picking'] if f['id_ubicacion'] == id_ubic]
+    assert sorted((f['prioridad'], f['lote']) for f in propias) == [(1, 'LB10'), (2, 'LA30'), (3, 'LSINV')]
+    assert {f['metodo_picking'] for f in propias} == {'fefo'}
+    assert [f['lote'] for f in doc['stock_vencido_excluido'] if f['id_ubicacion'] == id_ubic] == ['LVENC']
+
+    # Al elegir contenedores a mano, primero lo que vence antes, con el vencimiento a la vista
+    r = logged_client.get('/pedidos/filtros/contenedores', query_string={'ubi': id_ubic}).get_json()
+    assert [(c['IDContenedor'], c['vencido']) for c in r] == [
+        (PREFIJO + 'VENC', True), (PREFIJO + 'B10', False), (PREFIJO + 'A30', False), (PREFIJO + 'SINV', False)]
+    assert r[1]['vencimiento'] == (hoy + datetime.timedelta(days=10)).strftime('%d/%m/%Y') and r[3]['vencimiento'] == ''
+
+
+def test_priorizar_picking_fifo_lifo_y_libre():
+    import datetime
+
+    from modules.pedidos import priorizar_picking
+    t = datetime.datetime
+    filas = [{'id_material': 1, 'tipo_stock': 'Libre Venta', 'metodo_picking': metodo, 'lote': lote,
+              'ultima_entrada': entrada, 'fecha_vencimiento': None}
+             for metodo in ('fifo', 'lifo', 'libre')
+             for lote, entrada in (('nuevo', t(2026, 12, 1)), ('viejo', t(2026, 1, 1)), ('sin', None))]
+    for metodo, esperado in (('fifo', ['viejo', 'nuevo', 'sin']), ('lifo', ['nuevo', 'viejo', 'sin']),
+                             ('libre', ['nuevo', 'viejo', 'sin'])):
+        grupo = [dict(f, id_material=metodo) for f in filas if f['metodo_picking'] == metodo]
+        vigentes, vencidas = priorizar_picking(grupo, datetime.date(2026, 12, 18))
+        assert [f['lote'] for f in sorted(vigentes, key=lambda f: f['prioridad'])] == esperado, metodo
+        assert vencidas == []
+
+
 # --- Importación ---
 
 def _importar(client, contenido):

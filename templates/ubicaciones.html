@@ -4,6 +4,14 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/css/jquery.dataTables.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tipoubicacion.css') }}">
 <style>
+/* Capacidad: límites y barra de ocupación (unidades, peso o volumen, la mayor) */
+.capacidad-celda { white-space: nowrap; }
+.ocupacion { position: relative; display: block; width: 110px; height: 16px; margin-top: 3px; background: #edf2f7;
+             border-radius: 8px; overflow: hidden; }
+.ocupacion-barra { position: absolute; inset: 0 auto 0 0; background: #48bb78; }
+.ocupacion-alta .ocupacion-barra { background: #ed8936; }
+.ocupacion-llena .ocupacion-barra { background: #e53e3e; }
+.ocupacion-texto { position: relative; display: block; text-align: center; font-size: .72rem; font-weight: 600; color: #1a202c; line-height: 16px; }
 #tablaUbicaciones_wrapper .dataTables_scrollHead thead th { background: #f8f9fa; }
 #tablaUbicaciones_wrapper .dataTables_scrollBody td,
 #tablaUbicaciones_wrapper .dataTables_scrollHead th { font-size: 0.7rem; padding: 1px 5px; }
@@ -33,7 +41,11 @@
                 <div id="dropdownExportar" style="display:none; position:absolute; right:0; top:100%; margin-top:4px; background:white; border:1px solid #ddd; border-radius:4px; box-shadow:0 4px 12px rgba(0,0,0,0.15); z-index:500; min-width:160px;">
                     <a href="{{ url_for('ubicaciones.exportar', formato='csv') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-csv" style="color:#27ae60; width:16px;"></i> CSV</a>
                     <a href="{{ url_for('ubicaciones.exportar', formato='xlsx') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-excel" style="color:#217346; width:16px;"></i> Excel (XLSX)</a>
-                    <a href="{{ url_for('ubicaciones.exportar', formato='json') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-code" style="color:#e67e22; width:16px;"></i> JSON</a>
+                    <a href="{{ url_for('ubicaciones.exportar', formato='json') }}" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #f0f0f0;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-file-code" style="color:#e67e22; width:16px;"></i> JSON</a>
+                    <a href="#" id="linkEtiquetas" title="Una etiqueta por cada ubicación que muestra la grilla con los filtros actuales" style="display:flex; align-items:center; gap:8px; padding:10px 16px; color:#333; text-decoration:none; font-size:0.9rem;" onmouseenter="this.style.background='#f5f5f5'" onmouseleave="this.style.background=''"><i class="fas fa-barcode" style="color:#1a365d; width:16px;"></i> Etiquetas (PDF)</a>
+                    <form id="formEtiquetas" method="POST" action="{{ url_for('ubicaciones.etiquetas') }}" target="_blank" style="display:none;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    </form>
                 </div>
             </div>
             <button class="btn-add" onclick="openModalImportar()" style="background:#3498db; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold;">
@@ -145,7 +157,7 @@
             </thead>
             <tbody>
                 {% for u in ubicaciones %}
-                <tr{% if not u.activo %} style="color:#999;"{% endif %}>
+                <tr data-id="{{ u.id }}"{% if not u.activo %} style="color:#999;"{% endif %}>
                     <td><strong>{{ u.codigo }}</strong></td>
                     <td>{{ u.descipcion or '-' }}</td>
                     <td>{{ u.tipo_nombre or '-' }}</td>
@@ -176,7 +188,20 @@
                             D:{{ u.coordenadaD or '-' }}
                         </small>
                     </td>
-                    <td>{% if u.capacidad_maxima %}{{ u.capacidad_maxima }}{% else %}<span title="Sin límite de unidades" style="color:#27ae60; white-space:nowrap;"><i class="fas fa-check"></i> Ilimitada</span>{% endif %}</td>
+                    <td class="capacidad-celda">
+                        {%- set limites = [] -%}
+                        {%- if u.capacidad_maxima %}{% set _ = limites.append(u.capacidad_maxima ~ ' u.') %}{% endif -%}
+                        {%- if u.peso_maximo and u.peso_maximo > 0 %}{% set _ = limites.append(('%g' % u.peso_maximo) ~ ' kg') %}{% endif -%}
+                        {%- if u.volumen_maximo and u.volumen_maximo > 0 %}{% set _ = limites.append(('%g' % u.volumen_maximo) ~ ' m³') %}{% endif -%}
+                        {% if limites %}{{ limites | join(' · ') }}{% else %}<span title="Sin límite de unidades, peso ni volumen" style="color:#27ae60; white-space:nowrap;"><i class="fas fa-check"></i> Ilimitada</span>{% endif %}
+                        {% if u.ocupacion_pct is not none %}
+                        <span class="ocupacion {{ 'ocupacion-llena' if u.ocupacion_pct >= 100 else ('ocupacion-alta' if u.ocupacion_pct >= 80 else '') }}"
+                              title="Ocupada: {{ '%g' % u.ocupacion.unidades if u.ocupacion else 0 }} u., {{ '%.1f' % u.ocupacion.peso if u.ocupacion else 0 }} kg, {{ '%.3f' % u.ocupacion.volumen if u.ocupacion else 0 }} m³">
+                            <span class="ocupacion-barra" style="width: {{ [u.ocupacion_pct, 100] | min }}%;"></span>
+                            <span class="ocupacion-texto">{{ u.ocupacion_pct }} %</span>
+                        </span>
+                        {% endif %}
+                    </td>
                     <td style="white-space:nowrap;">
                         {% if u.disponible_entrada %}Entrada{% endif %}{% if u.disponible_entrada and u.disponible_salida %} / {% endif %}{% if u.disponible_salida %}Salida{% endif %}{% if not u.disponible_entrada and not u.disponible_salida %}<span style="color:#ccc;">—</span>{% endif %}
                     </td>
@@ -216,6 +241,21 @@
     // Espera a que ubicaciones.js inicialice DataTables
     $(document).ready(function() {
         const table = $('#tablaUbicaciones').DataTable();
+
+        // Etiquetas: las ubicaciones que la grilla muestra con los filtros aplicados
+        $('#linkEtiquetas').on('click', function(e) {
+            e.preventDefault();
+            const form = document.getElementById('formEtiquetas');
+            form.querySelectorAll('input[name="ids"]').forEach(i => i.remove());
+            const ids = table.rows({search: 'applied'}).nodes().toArray().map(tr => tr.dataset.id).filter(Boolean);
+            if (!ids.length) { alert('No hay ubicaciones en la grilla con los filtros actuales.'); return; }
+            ids.forEach(id => {
+                const input = document.createElement('input');
+                input.type = 'hidden'; input.name = 'ids'; input.value = id;
+                form.appendChild(input);
+            });
+            form.submit();
+        });
 
         // ── Helpers ──────────────────────────────────────────────
         function getChecked(cls) {

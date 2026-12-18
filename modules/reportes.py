@@ -121,6 +121,74 @@ def sugerencia_reposicion(conn, tenant_id):
     return filas
 
 
+DIAS_PRODUCTIVIDAD = 30
+
+COLUMNAS_PRODUCTIVIDAD = ['usuario', 'omc', 'contenedores', 'recepciones', 'inventario_lineas', 'despachos',
+                          'movimientos', 'dias', 'tareas']
+
+
+def rango_productividad(args, hoy=None):
+    """Desde/hasta (date) del reporte de productividad: los de la URL o los últimos 30 días."""
+    hoy = hoy or datetime.date.today()
+    hasta = _parse_fecha(args.get('p_hasta'))
+    desde = _parse_fecha(args.get('p_desde'))
+    hasta = datetime.date.fromisoformat(hasta) if hasta else hoy
+    desde = datetime.date.fromisoformat(desde) if desde else hasta - datetime.timedelta(days=DIAS_PRODUCTIVIDAD - 1)
+    if desde > hasta:
+        desde, hasta = hasta, desde
+    return desde, hasta
+
+
+def productividad(conn, tenant_id, desde, hasta):
+    """Tareas por operario entre `desde` y `hasta` (inclusive), según quién las hizo.
+
+    OMC confirmadas y sus contenedores, recepciones cerradas, líneas de inventario contadas,
+    pedidos despachados y movimientos de stock registrados, más los días con actividad.
+    `tareas` suma OMC, recepciones, líneas contadas y despachos. El usuario es el nombre que
+    guarda cada operación (el de la sesión).
+    """
+    inicio = datetime.datetime.combine(desde, datetime.time.min)
+    fin = datetime.datetime.combine(hasta + datetime.timedelta(days=1), datetime.time.min)
+    consultas = {
+        'omc': ("""SELECT usuario_confirmacion AS usuario, COUNT(*) AS n FROM omc
+                   WHERE estado = 'Confirmada' AND fecha_confirmacion >= %s AND fecha_confirmacion < %s
+                     AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario_confirmacion"""),
+        'contenedores': ("""SELECT o.usuario_confirmacion AS usuario, COUNT(oc.id) AS n
+                            FROM omc o JOIN omc_contenedores oc ON oc.id_omc = o.id_omc
+                            WHERE o.estado = 'Confirmada' AND o.fecha_confirmacion >= %s AND o.fecha_confirmacion < %s
+                              AND (%s IS NULL OR o.tenant_id = %s) GROUP BY o.usuario_confirmacion"""),
+        'recepciones': ("""SELECT usuario_cierre AS usuario, COUNT(*) AS n FROM recepciones_cabecera
+                           WHERE estado IN ('Cerrada', 'Confirmada') AND fecha_cierre >= %s AND fecha_cierre < %s
+                             AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario_cierre"""),
+        'inventario_lineas': ("""SELECT usuario_conteo AS usuario, COUNT(*) AS n FROM inventarios_detalle
+                                 WHERE stock_contado IS NOT NULL AND fecha_conteo >= %s AND fecha_conteo < %s
+                                   AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario_conteo"""),
+        'despachos': ("""SELECT usuario_despacho AS usuario, COUNT(*) AS n FROM pedidos_cabecera
+                         WHERE estado = 'Despachado' AND fecha_despacho >= %s AND fecha_despacho < %s
+                           AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario_despacho"""),
+        'movimientos': ("""SELECT usuario, COUNT(*) AS n FROM stock_movimientos
+                           WHERE fecha >= %s AND fecha < %s AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario"""),
+        'dias': ("""SELECT usuario, COUNT(DISTINCT DATE(fecha)) AS n FROM stock_movimientos
+                    WHERE fecha >= %s AND fecha < %s AND (%s IS NULL OR tenant_id = %s) GROUP BY usuario"""),
+    }
+    por_usuario = {}
+    with conn.cursor() as cursor:
+        for clave, sql in consultas.items():
+            cursor.execute(sql, (inicio, fin, tenant_id, tenant_id))
+            for fila in cursor.fetchall():
+                nombre = (fila['usuario'] or '').strip()
+                if not nombre or nombre in ('scheduler', 'sistema', 'api'):
+                    continue      # procesos automáticos, no operarios
+                datos = por_usuario.setdefault(nombre, dict.fromkeys(COLUMNAS_PRODUCTIVIDAD[1:], 0))
+                datos[clave] += int(fila['n'] or 0)
+    filas = []
+    for nombre, datos in por_usuario.items():
+        datos['tareas'] = datos['omc'] + datos['recepciones'] + datos['inventario_lineas'] + datos['despachos']
+        filas.append({'usuario': nombre, **datos})
+    filas.sort(key=lambda f: (-f['tareas'], -f['movimientos'], f['usuario'].lower()))
+    return filas
+
+
 def _movimientos(conn, tenant_id, accion=None, id_ubicacion=None, id_material=None,
                  desde=None, hasta=None, limite=300):
     cond = []
@@ -289,6 +357,7 @@ def listar():
     hasta = _parse_fecha(request.args.get('hasta'))
 
     dias_vencimiento = vencimientos.parametros(tenant_id)['dias'] if tenant_id else vencimientos.DIAS_AVISO_DEFECTO
+    prod_desde, prod_hasta = rango_productividad(request.args)
     conn = get_db_connection()
     try:
         filtros = {'accion': accion, 'id_ubicacion': id_ubicacion, 'id_material': id_material,
@@ -305,6 +374,8 @@ def listar():
             reposicion=sugerencia_reposicion(conn, tenant_id),
             vencimientos=vencimientos.listar(conn, tenant_id, dias_vencimiento),
             dias_vencimiento=dias_vencimiento,
+            productividad=productividad(conn, tenant_id, prod_desde, prod_hasta),
+            prod_desde=prod_desde, prod_hasta=prod_hasta,
             filtros=filtros,
             acciones=_acciones_disponibles(conn, tenant_id),
             ubicaciones=_ubicaciones_catalog(conn, tenant_id),
@@ -351,6 +422,11 @@ def exportar(tipo, formato):
                         'total_items', 'total_unidades']
             filas = _pedidos(conn, tenant_id)
             nombre_archivo = 'pedidos'
+        elif tipo == 'productividad':
+            desde, hasta = rango_productividad(request.args)
+            columnas = COLUMNAS_PRODUCTIVIDAD
+            filas = productividad(conn, tenant_id, desde, hasta)
+            nombre_archivo = f'productividad_{desde:%Y%m%d}_{hasta:%Y%m%d}'
         elif tipo == 'vencimientos':
             columnas = ['material_codigo', 'material_nombre', 'ubicacion_codigo', 'IDContenedor', 'Lote', 'TipoStock',
                         'FechaVencimiento', 'situacion', 'StockTotal', 'StockDisponible', 'StockSaliendo']

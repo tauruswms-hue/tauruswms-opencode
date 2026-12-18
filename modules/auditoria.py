@@ -17,14 +17,14 @@ logger = logging.getLogger(__name__)
 
 COLUMNAS = [
     'tenant_id', 'fecha', 'usuario', 'accion', 'modulo', 'id_ubicacion',
-    'id_material', 'id_contenedor', 'lote', 'tipo_stock', 'cantidad', 'detalle',
+    'id_material', 'id_contenedor', 'lote', 'tipo_stock', 'cantidad', 'detalle', 'documento',
 ]
 
 
 def registrar_movimiento(conn, *, tenant_id, accion, usuario='sistema', modulo=None,
                          id_ubicacion=None, id_material=None, id_contenedor=None,
                          lote=None, tipo_stock=None, cantidad=None, fecha=None,
-                         detalle=None):
+                         detalle=None, documento=None):
     """Registra un movimiento de stock. No lanza excepciones."""
     try:
         if cantidad is not None:
@@ -47,12 +47,13 @@ def registrar_movimiento(conn, *, tenant_id, accion, usuario='sistema', modulo=N
             tipo_stock,
             cantidad,
             (detalle or accion)[:500],
+            documento,
         )
         with conn.cursor() as cursor:
             cursor.execute(f"""
                 INSERT INTO {quote('stock_movimientos')}
                     ({', '.join(quote(c) for c in COLUMNAS)})
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES ({', '.join(['%s'] * len(COLUMNAS))})
             """, valores)
     except Exception as e:
         logger.error("No se pudo registrar movimiento de stock (%s): %s", accion, e)

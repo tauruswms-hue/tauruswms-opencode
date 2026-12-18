@@ -184,6 +184,28 @@ def test_eventos_del_pedido(entorno):
 
 
 @requires_db
+def test_despachado_informa_lotes_y_contenedores(entorno):
+    a = entorno['A']
+    id_ped = _pedido(a, 'TIS-P-9', 'Despachado')
+    for contenedor, lote, cantidad in (('RC00011', 'L-A', 5), ('RC00012', 'UNICO', 3)):
+        _wms("""INSERT INTO stock_movimientos (tenant_id, fecha, usuario, accion, modulo, id_ubicacion, id_material,
+                id_contenedor, lote, tipo_stock, cantidad, detalle, documento)
+                VALUES (%s, NOW(), 'despachante', 'DESPACHO', 'despacho', %s, %s, %s, %s, 'Libre Venta', %s,
+                        'Salida por despacho del pedido TIS-P-9', 'TIS-P-9')""",
+             (a['tenant_id'], a['id_ubicacion'], a['id_material'], contenedor, lote, -cantidad))
+    publicar_salida(tenant_id=a['tenant_id'])
+    eventos = {f['evento']: json.loads(f['items_json']) for f in _salida('intercambio_salida_pedidos', a)
+               if f['id_pedido_wms'] == id_ped}
+    assert 'partidas' not in eventos['preparado'][0]
+    assert eventos['despachado'] == [{
+        'material_codigo': 'TIS-MAT', 'tipo_stock': 'Libre Venta', 'cantidad_pedida': 8.0, 'cantidad_preparada': 8.0,
+        'partidas': [
+            {'contenedor': 'RC00011', 'lote': 'L-A', 'ubicacion_codigo': 'TIS-UB', 'cantidad': 5.0},
+            {'contenedor': 'RC00012', 'lote': None, 'ubicacion_codigo': 'TIS-UB', 'cantidad': 3.0},
+        ]}]
+
+
+@requires_db
 def test_ajustes_de_stock(entorno):
     a = entorno['A']
     ajuste = _movimiento(a, 'AJUSTE', -3)

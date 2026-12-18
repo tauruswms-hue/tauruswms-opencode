@@ -84,7 +84,8 @@ def _despachar(conn, cursor, pedido, tenant_id, usuario, ahora):
                     conn, tenant_id=tenant_id, accion='DESPACHO', usuario=usuario, modulo='despacho',
                     id_ubicacion=id_ubicacion, id_material=f['Material'], id_contenedor=contenedor,
                     lote=f['Lote'], tipo_stock=f['TipoStock'], cantidad=-f['StockTotal'],
-                    detalle=f"Salida por despacho del pedido {pedido['nro_pedido']}")
+                    detalle=f"Salida por despacho del pedido {pedido['nro_pedido']}",
+                    documento=pedido['nro_pedido'])
     return avisos
 
 

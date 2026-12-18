@@ -120,6 +120,8 @@ CREATE TABLE IF NOT EXISTS "ubicaciones" (
     "coordenadaC" TEXT,
     "coordenadaD" TEXT,
     "capacidad_maxima" INTEGER NOT NULL DEFAULT 0,
+    "peso_maximo" REAL NOT NULL DEFAULT 0,
+    "volumen_maximo" REAL NOT NULL DEFAULT 0,
     "ocupado" INTEGER NOT NULL DEFAULT 0,
     "disponible_entrada" INTEGER NOT NULL DEFAULT 1,
     "disponible_salida" INTEGER NOT NULL DEFAULT 1,
@@ -313,6 +315,7 @@ CREATE TABLE IF NOT EXISTS "stock_movimientos" (
     "tipo_stock" TEXT,
     "cantidad" REAL,
     "detalle" TEXT,
+    "documento" TEXT,
     "salida_publicada" INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS "idx_stockmov_tenant" ON "stock_movimientos" ("tenant_id");
@@ -321,6 +324,7 @@ CREATE INDEX IF NOT EXISTS "idx_stockmov_fecha" ON "stock_movimientos" ("fecha")
 CREATE INDEX IF NOT EXISTS "idx_stockmov_material" ON "stock_movimientos" ("id_material");
 CREATE INDEX IF NOT EXISTS "idx_stockmov_ubicacion" ON "stock_movimientos" ("id_ubicacion");
 CREATE INDEX IF NOT EXISTS "idx_stockmov_contenedor" ON "stock_movimientos" ("id_contenedor");
+CREATE INDEX IF NOT EXISTS "idx_stockmov_documento" ON "stock_movimientos" ("tenant_id", "documento");
 
 -- --- clases_pedido ---;
 CREATE TABLE IF NOT EXISTS "clases_pedido" (
@@ -501,6 +505,7 @@ CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (
     "usuario_anulacion" TEXT,
     "fecha_ajuste" TEXT,
     "usuario_ajuste" TEXT,
+    "origen" TEXT NOT NULL DEFAULT 'manual',
     "tenant_id" INTEGER,
     UNIQUE ("numero", "tenant_id")
 );

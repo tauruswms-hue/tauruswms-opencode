@@ -170,6 +170,11 @@ def _crear_stock_entrando(cursor, contenedor_origen, id_origen, id_destino,
           AND (%s IS NULL OR tenant_id = %s)
     """, (contenedor_origen, id_origen, tenant_id, tenant_id))
     registros = cursor.fetchall()
+    if registros and id_origen != id_destino:
+        # El destino tiene que tener lugar (unidades, peso, volumen); en la misma ubicación no cambia nada
+        from modules.capacidad import verificar
+        verificar(cursor, id_destino, [{'Material': r['Material'], 'cantidad': r['StockSaliendo']} for r in registros],
+                  tenant_id)
     for rec in registros:
         cols = ['Ubicacion', 'Material', 'Lote', 'TipoStock', 'IDContenedor',
                 'StockTotal', 'StockDisponible', 'StockEntrando', 'StockSaliendo',

@@ -269,7 +269,7 @@
                 const prev = $(this).val();
                 $(this).find('option:not(:first)').remove();
                 data.forEach(c => {
-                    $(this).append(`<option value="${c.IDContenedor}">${c.IDContenedor} &nbsp; ${c.ubicacion_codigo} (${parseFloat(c.total_disponible).toFixed(0)} u.)</option>`);
+                    $(this).append(`<option value="${c.IDContenedor}">${c.IDContenedor} &nbsp; ${c.ubicacion_codigo} (${parseFloat(c.total_disponible).toFixed(0)} u.)${c.vencimiento ? (c.vencido ? ' · VENCIDO ' : ' · vence ') + c.vencimiento : ''}</option>`);
                 });
                 const stillValid = data.some(c => c.IDContenedor === prev);
                 $(this).val(stillValid ? prev : '');
@@ -341,7 +341,7 @@
         if (hayFiltro) {
             $.get('/pedidos/filtros/contenedores', {ubi: pedFiltroUbi, tipo: pedFiltroTipo, zona: pedFiltroZona}, function(data) {
                 data.forEach(c => {
-                    $select.append(`<option value="${c.IDContenedor}">${c.IDContenedor} &nbsp; ${c.ubicacion_codigo} (${parseFloat(c.total_disponible).toFixed(0)} u.)</option>`);
+                    $select.append(`<option value="${c.IDContenedor}">${c.IDContenedor} &nbsp; ${c.ubicacion_codigo} (${parseFloat(c.total_disponible).toFixed(0)} u.)${c.vencimiento ? (c.vencido ? ' · VENCIDO ' : ' · vence ') + c.vencimiento : ''}</option>`);
                 });
             });
         }

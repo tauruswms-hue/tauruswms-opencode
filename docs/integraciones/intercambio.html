@@ -160,7 +160,12 @@ UPDATE intercambio_salida_pedidos SET estado = 'leido', fecha_leido = NOW() WHER
         <p><code>items_json</code> de una recepción: lista de
         <code>{material_codigo, contenedor, lote, fecha_vencimiento, tipo_stock, cantidad_esperada, cantidad_recibida}</code>
         (<code>lote</code> es <code>null</code> en los materiales sin trazabilidad). De un pedido: lista de
-        <code>{material_codigo, tipo_stock, cantidad_pedida, cantidad_preparada}</code>.</p>
+        <code>{material_codigo, tipo_stock, cantidad_pedida, cantidad_preparada}</code>. En el evento
+        <code>despachado</code> cada ítem trae además <code>partidas</code>: lo que salió del depósito, como lista de
+        <code>{contenedor, lote, ubicacion_codigo, cantidad}</code> (cantidad positiva; <code>lote</code> <code>null</code>
+        sin trazabilidad). Sale del historial <code>DESPACHO</code> del pedido (<code>stock_movimientos.documento</code> =
+        nro de pedido); si salió un material que el pedido no tenía, va en una línea propia con cantidades pedida y
+        preparada en 0.</p>
 
         <h3>Cuándo se publica</h3>
         <ul>

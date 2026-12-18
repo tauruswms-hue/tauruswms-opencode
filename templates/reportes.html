@@ -173,6 +173,7 @@
     <button type="button" class="tab-btn" data-tab="tab-pedidos">Pedidos</button>
     {% set vencidos = vencimientos|selectattr('vencido')|list %}
     <button type="button" class="tab-btn" data-tab="tab-vencimientos">Vencimientos{% if vencimientos %} ({{ vencimientos|length }}){% endif %}</button>
+    <button type="button" class="tab-btn" data-tab="tab-productividad">Productividad</button>
     <button type="button" class="tab-btn" data-tab="tab-reposicion">Reposición{% if reposicion %} ({{ reposicion|length }}){% endif %}</button>
 </div>
 
@@ -471,6 +472,65 @@
     </div>
 </div>
 
+{# Productividad por operario #}
+<div class="tab-panel" id="tab-productividad">
+    <div class="card filtros-card">
+        <form method="get" action="{{ url_for('reportes.listar', _anchor='productividad') }}" class="filtros-row">
+            <div class="filtro-group">
+                <label for="p-desde">Desde</label>
+                <input type="date" id="p-desde" name="p_desde" value="{{ prod_desde.isoformat() }}">
+            </div>
+            <div class="filtro-group">
+                <label for="p-hasta">Hasta</label>
+                <input type="date" id="p-hasta" name="p_hasta" value="{{ prod_hasta.isoformat() }}">
+            </div>
+            <div class="filtro-group">
+                <button type="submit" class="btn-filtrar"><i class="fas fa-filter"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+    <div class="card tabla-card">
+        <div class="card-toolbar">
+            <h2><i class="fas fa-user-clock"></i> Productividad por operario</h2>
+            <div class="export-btns">
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='productividad', formato='csv', p_desde=prod_desde.isoformat(), p_hasta=prod_hasta.isoformat()) }}"><i class="fas fa-file-csv"></i> CSV</a>
+                <a class="btn-export" href="{{ url_for('reportes.exportar', tipo='productividad', formato='xlsx', p_desde=prod_desde.isoformat(), p_hasta=prod_hasta.isoformat()) }}"><i class="fas fa-file-excel"></i> XLSX</a>
+            </div>
+        </div>
+        <p class="reposicion-ayuda">Del {{ prod_desde.strftime('%d/%m/%Y') }} al {{ prod_hasta.strftime('%d/%m/%Y') }}: lo que confirmó, cerró, contó o despachó cada usuario. <strong>Tareas</strong> suma OMC, recepciones, líneas contadas y despachos; <strong>Movimientos</strong> son los registros de stock que generó y <strong>Días</strong>, los días con movimientos. Las tareas automáticas no se cuentan.</p>
+        <table id="tabla-productividad" class="display" style="width:100%">
+            <thead>
+                <tr>
+                    <th scope="col">Usuario</th>
+                    <th scope="col" class="text-right">Tareas</th>
+                    <th scope="col" class="text-right">OMC confirmadas</th>
+                    <th scope="col" class="text-right">Contenedores movidos</th>
+                    <th scope="col" class="text-right">Recepciones cerradas</th>
+                    <th scope="col" class="text-right">Líneas de inventario</th>
+                    <th scope="col" class="text-right">Pedidos despachados</th>
+                    <th scope="col" class="text-right">Movimientos</th>
+                    <th scope="col" class="text-right">Días</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in productividad %}
+                <tr>
+                    <td>{{ p.usuario }}</td>
+                    <td class="text-right mono"><strong>{{ p.tareas }}</strong></td>
+                    <td class="text-right mono">{{ p.omc }}</td>
+                    <td class="text-right mono">{{ p.contenedores }}</td>
+                    <td class="text-right mono">{{ p.recepciones }}</td>
+                    <td class="text-right mono">{{ p.inventario_lineas }}</td>
+                    <td class="text-right mono">{{ p.despachos }}</td>
+                    <td class="text-right mono">{{ p.movimientos }}</td>
+                    <td class="text-right mono">{{ p.dias }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 {# Sugerencia de reposición #}
 <div class="tab-panel" id="tab-reposicion">
     <div class="card tabla-card">
@@ -537,6 +597,7 @@ $(document).ready(function() {
         '#tabla-recepciones': [[2, 'desc']],
         '#tabla-pedidos': [[2, 'desc']],
         '#tabla-vencimientos': [[6, 'asc']],
+        '#tabla-productividad': [],   // ya viene ordenada por tareas
         '#tabla-reposicion': []   // ya viene ordenada por urgencia
     };
     Object.keys(order_map).forEach(function(sel) {
