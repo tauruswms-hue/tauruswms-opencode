@@ -20,6 +20,7 @@ from modules.estados import EstadoCambiado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     MODOS_CIERRE,
+    buscar_material_por_codigo,
     cerrar_en_almacenamiento,
     cerrar_en_recepcion,
     contenedor_item,
@@ -219,21 +220,10 @@ def recepcion_buscar(id_recepcion):
             if not rec:
                 return jsonify({"error": "Recepción no encontrada"}), 404
 
-            cursor.execute(f"""
-                SELECT m.id, m.codigo, m.nombre,
-                       COALESCE(m.codigo_barras, '') AS codigo_barras,
-                       mp.codigo_referencia_prov,
-                       un.nombre AS unidad_nombre
-                FROM materiales m
-                JOIN material_proveedor mp ON m.id = mp.id_material
-                LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
-                WHERE mp.id_proveedor = %s AND m.activo = 1 AND (%s IS NULL OR m.tenant_id = %s)
-                  AND (m.codigo_barras = %s OR m.codigo = %s
-                       OR mp.codigo_referencia_prov = %s)
-                {limit_sql(1)}
-            """, (rec['id_proveedor'], tenant_id, tenant_id, barcode, barcode, barcode))
-            mat = cursor.fetchone()
-            return jsonify(mat or {})
+            # La misma búsqueda que la ficha web: código, barras (también de una presentación),
+            # código del proveedor; si no se puede recibir, `error` dice por qué
+            material, mensaje = buscar_material_por_codigo(cursor, barcode, rec['id_proveedor'], tenant_id)
+            return jsonify(material or {'error': mensaje})
     finally:
         conn.close()
 

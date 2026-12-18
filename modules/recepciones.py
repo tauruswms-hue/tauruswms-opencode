@@ -668,6 +668,70 @@ def ver(id_recepcion):
 # ============================================================================
 # BÚSQUEDA DE MATERIALES (AJAX)
 # ============================================================================
+def _iguala_codigo(columna):
+    """Condición SQL: la columna es el código leído, también sin los ceros a la izquierda.
+
+    Un lector puede devolver un UPC-A de 12 dígitos para un EAN-13 guardado con un 0 adelante
+    (o al revés): comparando sin ceros iniciales los dos coinciden. Usa dos parámetros.
+    """
+    return f"({columna} = %s OR (%s <> '' AND TRIM(LEADING '0' FROM {columna}) = %s))"
+
+
+def buscar_material_por_codigo(cursor, codigo, id_proveedor, tenant_id):
+    """Material a recibir por un código exacto. Devuelve (material, mensaje).
+
+    Acepta el código interno, el código de barras del material o de una presentación activa
+    (caja, bulto: `presentacion` dice cuál y cuántas unidades trae), el código del proveedor de
+    la recepción y los códigos alternativo y de proveedor del material. Si el código existe pero
+    el material no se puede recibir (no está asignado al proveedor o está inactivo), material es
+    None y el mensaje explica por qué.
+    """
+    codigo = (codigo or '').strip()
+    if not codigo:
+        return None, 'Falta el código.'
+    sin_ceros = codigo.lstrip('0') if codigo.isdigit() else ''
+    cursor.execute(f"""
+        SELECT m.id, m.codigo, m.nombre, COALESCE(m.codigo_barras, '') AS codigo_barras,
+               mp.codigo_referencia_prov, un.nombre AS unidad_nombre, m.activo,
+               CASE WHEN mp.id_material IS NULL THEN 0 ELSE 1 END AS del_proveedor,
+               pr.nombre AS presentacion_nombre, pr.cantidad_unidades AS presentacion_unidades,
+               CASE WHEN m.codigo = %s THEN 0
+                    WHEN {_iguala_codigo('m.codigo_barras')} THEN 1
+                    WHEN pr.id IS NOT NULL THEN 2
+                    WHEN mp.codigo_referencia_prov = %s THEN 3
+                    ELSE 4 END AS prioridad
+        FROM materiales m
+        LEFT JOIN material_proveedor mp ON mp.id_material = m.id AND mp.id_proveedor = %s
+        LEFT JOIN material_presentaciones pr ON pr.id_material = m.id AND pr.activo = 1
+             AND {_iguala_codigo('pr.codigo_barras')}
+        LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
+        WHERE (%s IS NULL OR m.tenant_id = %s)
+          AND (m.codigo = %s OR {_iguala_codigo('m.codigo_barras')} OR pr.id IS NOT NULL
+               OR mp.codigo_referencia_prov = %s OR m.codigo_alternativo = %s OR m.codigo_proveedor = %s)
+        ORDER BY del_proveedor DESC, m.activo DESC, prioridad, m.id
+        {limit_sql(1)}
+    """, (codigo, codigo, sin_ceros, sin_ceros, codigo, id_proveedor, codigo, sin_ceros, sin_ceros,
+          tenant_id, tenant_id, codigo, codigo, sin_ceros, sin_ceros, codigo, codigo, codigo))
+    fila = cursor.fetchone()
+    if not fila:
+        return None, (f'No hay ningún material con el código «{codigo}» (código, código de barras, '
+                      'presentación ni código del proveedor).')
+    nombre = f"{fila['codigo']} — {fila['nombre']}"
+    if not fila['del_proveedor']:
+        return None, (f'El código «{codigo}» es del material {nombre}, que no está asignado a este proveedor. '
+                      'Asignalo en Materiales (pestaña Proveedores) para poder recibirlo.')
+    if not fila['activo']:
+        return None, f'El material {nombre} está inactivo: reactivalo en Materiales para poder recibirlo.'
+    material = {k: fila[k] for k in ('id', 'codigo', 'nombre', 'codigo_barras', 'codigo_referencia_prov',
+                                      'unidad_nombre')}
+    material['presentacion'] = material['presentacion_unidades'] = None
+    if fila['presentacion_nombre']:
+        unidades = float(fila['presentacion_unidades']) if fila['presentacion_unidades'] is not None else None
+        material['presentacion_unidades'] = unidades
+        material['presentacion'] = f"{fila['presentacion_nombre']} ({f'{unidades:g}' if unidades else '?'} u.)"
+    return material, None
+
+
 @recepciones_bp.route('/recepciones/buscar_materiales/<int:id_proveedor>')
 def buscar_materiales(id_proveedor):
     q = request.args.get('q', '').strip()
@@ -675,7 +739,8 @@ def buscar_materiales(id_proveedor):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            like = f'%{q}%'
+            like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+            # Lo que coincide exacto (un código leído o escrito completo) va primero
             cursor.execute(f"""
                 SELECT m.id, m.codigo, m.nombre,
                        COALESCE(m.codigo_barras, '') AS codigo_barras,
@@ -685,11 +750,15 @@ def buscar_materiales(id_proveedor):
                 JOIN material_proveedor mp ON m.id = mp.id_material
                 LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
                 WHERE mp.id_proveedor = %s AND m.activo = 1 AND (%s IS NULL OR m.tenant_id = %s)
-                  AND (m.nombre LIKE %s OR m.codigo LIKE %s
-                       OR m.codigo_barras LIKE %s OR mp.codigo_referencia_prov LIKE %s)
-                ORDER BY m.nombre
+                  AND (m.nombre LIKE %s OR m.codigo LIKE %s OR m.codigo_barras LIKE %s
+                       OR mp.codigo_referencia_prov LIKE %s OR m.codigo_alternativo LIKE %s
+                       OR m.codigo_proveedor LIKE %s
+                       OR EXISTS (SELECT 1 FROM material_presentaciones pr
+                                  WHERE pr.id_material = m.id AND pr.activo = 1 AND pr.codigo_barras LIKE %s))
+                ORDER BY CASE WHEN m.codigo = %s OR m.codigo_barras = %s OR mp.codigo_referencia_prov = %s
+                              THEN 0 ELSE 1 END, m.nombre
                 {limit_sql(20)}
-            """, (id_proveedor, tenant_id, tenant_id, like, like, like, like))
+            """, (id_proveedor, tenant_id, tenant_id, like, like, like, like, like, like, like, q, q, q))
             return jsonify(cursor.fetchall())
     finally:
         conn.close()
@@ -697,7 +766,7 @@ def buscar_materiales(id_proveedor):
 
 @recepciones_bp.route('/recepciones/buscar_barcode/<int:id_proveedor>')
 def buscar_barcode(id_proveedor):
-    """Búsqueda exacta por código de barras (usado por lector)."""
+    """Búsqueda exacta por código (lector o Enter en el buscador): el material o {error: motivo}."""
     barcode = request.args.get('barcode', '').strip()
     if not barcode:
         return jsonify({})
@@ -705,21 +774,8 @@ def buscar_barcode(id_proveedor):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(f"""
-                SELECT m.id, m.codigo, m.nombre,
-                       COALESCE(m.codigo_barras, '') AS codigo_barras,
-                       mp.codigo_referencia_prov,
-                       un.nombre AS unidad_nombre
-                FROM materiales m
-                JOIN material_proveedor mp ON m.id = mp.id_material
-                LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
-                WHERE mp.id_proveedor = %s AND m.activo = 1 AND (%s IS NULL OR m.tenant_id = %s)
-                  AND (m.codigo_barras = %s OR m.codigo = %s
-                       OR mp.codigo_referencia_prov = %s)
-                {limit_sql(1)}
-            """, (id_proveedor, tenant_id, tenant_id, barcode, barcode, barcode))
-            mat = cursor.fetchone()
-            return jsonify(mat or {})
+            material, mensaje = buscar_material_por_codigo(cursor, barcode, id_proveedor, tenant_id)
+        return jsonify(material or {'error': mensaje})
     finally:
         conn.close()
 

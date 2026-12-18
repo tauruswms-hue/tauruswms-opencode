@@ -624,3 +624,46 @@ def test_los_nombres_con_comillas_no_rompen_el_buscador_ni_el_boton_editar(logge
     plantilla = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
     assert 'onclick="seleccionarMaterial(' not in plantilla
     assert "document.createElement('div')" in plantilla and 'codigo.textContent' in plantilla
+
+
+@requires_db
+def test_buscar_material_por_codigo_exacto(logged_client, wms, datos):
+    """Lector o Enter en el buscador: todos los códigos del material y, si no se puede recibir, el motivo."""
+    import random
+    barras = '779' + ''.join(random.choice('0123456789') for _ in range(9))       # 12 dígitos
+    caja = '1779' + ''.join(random.choice('0123456789') for _ in range(9))
+    cur = wms.cursor()
+    cur.execute("UPDATE materiales SET codigo_barras = %s, codigo_alternativo = %s WHERE id = %s",
+                ('0' + barras, 'ALT-' + barras, datos['material']))
+    cur.execute("UPDATE material_proveedor SET codigo_referencia_prov = %s WHERE id_material = %s",
+                ('PRV-' + barras, datos['material']))
+    cur.execute("INSERT INTO material_presentaciones (id_material, nombre, codigo_barras, cantidad_unidades, activo, tenant_id) "
+                "VALUES (%s, 'Caja', %s, 12, 1, %s)", (datos['material'], caja, datos['tenant']))
+    cur.execute("UPDATE materiales SET codigo_barras = %s WHERE id = %s", ('8' + barras, datos['material_ajeno_al_proveedor']))
+    cur.execute("UPDATE materiales SET codigo_barras = %s WHERE id = %s", ('9' + barras, datos['material_inactivo']))
+    wms.commit()
+    url = f"/recepciones/buscar_barcode/{datos['proveedor']}?barcode="
+    try:
+        codigo = datos['mat_codigos'][datos['material']]
+        for valor in (codigo, '0' + barras, barras, 'PRV-' + barras, 'ALT-' + barras):   # sin el 0 inicial también
+            assert logged_client.get(url + valor).get_json().get('id') == datos['material'], valor
+        mat = logged_client.get(url + caja).get_json()
+        assert mat['id'] == datos['material'] and mat['presentacion'] == 'Caja (12 u.)' and mat['presentacion_unidades'] == 12
+
+        assert 'no está asignado a este proveedor' in logged_client.get(url + '8' + barras).get_json()['error']
+        assert 'está inactivo' in logged_client.get(url + '9' + barras).get_json()['error']
+        assert 'No hay ningún material' in logged_client.get(url + 'NO-EXISTE-' + barras).get_json()['error']
+
+        # La búsqueda por texto también encuentra la caja, y lo exacto va primero
+        lista = logged_client.get(f"/recepciones/buscar_materiales/{datos['proveedor']}?q={caja[:8]}").get_json()
+        assert [m['id'] for m in lista] == [datos['material']]
+        assert logged_client.get(f"/recepciones/buscar_materiales/{datos['proveedor']}?q=%25").get_json() == []
+    finally:
+        cur.execute("DELETE FROM material_presentaciones WHERE id_material = %s", (datos['material'],))
+        wms.commit()
+
+
+def test_la_ficha_busca_el_codigo_exacto_con_enter():
+    """Enter en el buscador busca el código exacto sin esperar la lista (antes no hacía nada)."""
+    html = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
+    assert 'buscarPorCodigo(q)' in html and "(mat && mat.error)" in html

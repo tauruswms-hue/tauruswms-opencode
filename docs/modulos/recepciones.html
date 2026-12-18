@@ -57,8 +57,13 @@
         <p>Carga de ítems, cierre y acceso a las OMC generadas (un botón por cada una, con su destino si hay más de una).</p>
         <ul>
             <li>Solo se ofrecen materiales activos asociados al proveedor.</li>
-            <li>Búsqueda por nombre, código, código de barras o referencia del proveedor. Con lector, la búsqueda
-                es por coincidencia exacta.</li>
+            <li>Búsqueda por nombre, código, código de barras (también el de una presentación), códigos alternativo
+                y de proveedor o referencia del proveedor. Con lector, o con Enter en el buscador sin un resultado
+                marcado, la búsqueda es exacta (<code>buscar_material_por_codigo</code> en
+                <code>modules/recepciones.py</code>, compartida con la app móvil): acepta un código de barras con o sin
+                ceros a la izquierda (UPC-A / EAN-13) y, si se leyó una presentación, la informa y propone sus
+                unidades como cantidad recibida. Si el código es de un material que no se puede recibir, dice por
+                qué (no asignado al proveedor, inactivo o inexistente).</li>
             <li>Por ítem: contenedor (por defecto el principal; se guarda en
                 <code>recepciones_detalle.id_contenedor</code>), lote (si se deja vacío, <code>UNICO</code>), fecha de
                 vencimiento, cantidad esperada, cantidad recibida, tipo de stock (por defecto <code>Libre Venta</code>)
