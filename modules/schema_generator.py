@@ -1062,6 +1062,7 @@ INTERCAMBIO_TABLES = [
         "columns": [
             {"name": "id",                   "type": "int",          "pk": True, "autoincrement": True},
             {"name": "modulo",               "type": "varchar(50)",  "not_null": True},
+            {"name": "tenant_codigo",        "type": "varchar(20)"},
             {"name": "resultado",            "type": "varchar(20)",  "not_null": True, "default": "'ok'"},
             {"name": "registros_procesados", "type": "int",          "not_null": True, "default": 0},
             {"name": "registros_error",      "type": "int",          "not_null": True, "default": 0},
@@ -1072,6 +1073,7 @@ INTERCAMBIO_TABLES = [
         "indexes": [
             {"columns": ["modulo"], "name": "idx_int_log_modulo"},
             {"columns": ["fecha"],  "name": "idx_int_log_fecha"},
+            {"columns": ["tenant_codigo"], "name": "idx_int_log_tenant"},
         ],
     },
 ]

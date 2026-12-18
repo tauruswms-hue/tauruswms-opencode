@@ -1025,6 +1025,7 @@ CREATE INDEX IF NOT EXISTS "idx_int_rec_ref" ON "intercambio_recepciones" ("prov
 CREATE TABLE IF NOT EXISTS "intercambio_log" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
     "modulo" TEXT NOT NULL,
+    "tenant_codigo" TEXT,
     "resultado" TEXT NOT NULL DEFAULT 'ok',
     "registros_procesados" INTEGER NOT NULL DEFAULT 0,
     "registros_error" INTEGER NOT NULL DEFAULT 0,
@@ -1034,6 +1035,7 @@ CREATE TABLE IF NOT EXISTS "intercambio_log" (
 );
 CREATE INDEX IF NOT EXISTS "idx_int_log_modulo" ON "intercambio_log" ("modulo");
 CREATE INDEX IF NOT EXISTS "idx_int_log_fecha" ON "intercambio_log" ("fecha");
+CREATE INDEX IF NOT EXISTS "idx_int_log_tenant" ON "intercambio_log" ("tenant_codigo");
 
 -- --- Datos iniciales ---;
 

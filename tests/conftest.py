@@ -167,6 +167,19 @@ def usuario_panel():
         conn.close()
 
 
+def cambiar_rol(username, rol):
+    """Cambia el rol del usuario en la base, como el panel: el WMS relee el rol en cada request
+    (asignarlo solo en la sesión no alcanza)."""
+    from modules.db_config import _get_admin_connection
+    conn = _get_admin_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE usuarios SET rol = %s WHERE username = %s", (rol, username))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 @pytest.fixture
 def logged_client(client, usuario_wms):
     """Cliente WMS autenticado con un usuario temporal propio (no seed)."""

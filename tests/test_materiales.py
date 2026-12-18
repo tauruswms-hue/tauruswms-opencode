@@ -9,7 +9,7 @@ import pytest
 from werkzeug.datastructures import FileStorage
 
 from modules.batch_utils import parse_file
-from tests.conftest import requires_db
+from tests.conftest import cambiar_rol, requires_db
 
 PREFIJO = 'ZZT'   # los códigos de prueba empiezan así, para poder limpiarlos
 
@@ -1029,9 +1029,9 @@ def test_la_grilla_ofrece_volver_al_pedido(logged_client, wms):
 
 
 @requires_db
-def test_el_retorno_al_pedido_se_oculta_si_el_rol_no_tiene_permiso(logged_client, wms):
+def test_el_retorno_al_pedido_se_oculta_si_el_rol_no_tiene_permiso(logged_client, wms, usuario_wms):
+    cambiar_rol(usuario_wms['username'], 'ROL-SIN-PEDIDOS')
     with logged_client.session_transaction() as sesion:
-        sesion['rol'] = 'ROL-SIN-PEDIDOS'
         sesion['rutas_permitidas'] = ['/materiales']
     html = logged_client.get('/materiales?desde=pedido&id_pedido=123').get_data(as_text=True)
     assert 'btn-volver-transaccion' not in html

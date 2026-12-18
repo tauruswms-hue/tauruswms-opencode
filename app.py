@@ -745,6 +745,34 @@ def manual_archivo(archivo):
 # ============================================================================
 # MIDDLEWARE PARA VERIFICAR AUTENTICACIÓN Y PERMISOS
 # ============================================================================
+def _sesion_no_vigente():
+    """Relee usuario y empresa de la sesión. Devuelve el motivo si ya no puede seguir, o None.
+
+    Actualiza el rol de la sesión si cambió en el panel.
+    """
+    conn = _get_admin_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT u.activo, u.rol, u.tenant_id, t.activo AS tenant_activo
+            FROM usuarios u JOIN tenants t ON t.id = u.tenant_id
+            WHERE u.id = %s
+        """, (session['user_id'],))
+        usuario = cursor.fetchone()
+        cursor.close()
+    finally:
+        conn.close()
+    if not usuario or usuario['tenant_id'] != session.get('tenant_id'):
+        return 'Su usuario ya no existe. Inicie sesión nuevamente.'
+    if not usuario['activo']:
+        return 'El usuario está desactivado. Contacte al administrador.'
+    if not usuario['tenant_activo']:
+        return 'La empresa está desactivada. Contacte al administrador.'
+    if usuario['rol'] != session.get('rol'):
+        session['rol'] = usuario['rol']
+    return None
+
+
 @app.before_request
 def verificar_autenticacion_y_permisos():
     """Verificar autenticación y permisos para rutas protegidas"""
@@ -772,6 +800,14 @@ def verificar_autenticacion_y_permisos():
             session.clear()
             flash('La sesión ha expirado. Por favor, inicie sesión nuevamente.', 'info')
             return redirect(url_for('login'))
+
+    # El usuario y su empresa tienen que seguir activos: una baja desde el panel
+    # corta la sesión abierta en el próximo request, y un cambio de rol aplica ya.
+    motivo = _sesion_no_vigente()
+    if motivo:
+        session.clear()
+        flash(motivo, 'error')
+        return redirect(url_for('login'))
 
     # Verificar permisos por rol (aplica a todos los tenants, de forma global).
     # Se recalculan las rutas permitidas en cada request para que los cambios

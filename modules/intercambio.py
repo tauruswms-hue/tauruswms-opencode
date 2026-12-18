@@ -77,8 +77,11 @@ def _valor_fecha(v):
 
 
 def _obtener_tenant_id(tenant_codigo, cursor_admin):
-    cursor_admin.execute("SELECT id FROM tenants WHERE codigo = %s", (tenant_codigo,))
+    """Id de la empresa del registro; None si no existe. Una empresa inactiva no recibe datos."""
+    cursor_admin.execute("SELECT id, activo FROM tenants WHERE codigo = %s", (tenant_codigo,))
     row = cursor_admin.fetchone()
+    if row and not row['activo']:
+        raise ValueError(f"La empresa '{tenant_codigo}' está inactiva: no se aplican sus registros")
     return row['id'] if row else None
 
 
@@ -565,6 +568,8 @@ def _parse_items_pedido(items_json, tenant_id, cursor_wms):
             cantidad = float(it.get('cantidad') or 0)
         except (TypeError, ValueError) as e:
             raise ValueError(f"Item {i}: cantidad '{it.get('cantidad')}' invalida") from e
+        if cantidad <= 0:
+            raise ValueError(f"Item {i} ({material_codigo}): la cantidad tiene que ser mayor a 0")
         tipo_stock = (str(it.get('tipo_stock') or 'Libre Venta').strip() or 'Libre Venta')
         items.append({'id_material': row['id'], 'cantidad': cantidad,
                       'tipo_stock': tipo_stock})
@@ -852,18 +857,25 @@ def _referencia_registro(modulo, reg):
 # REGISTRO DE LOG
 # ============================================================================
 
-def _registrar_log(modulo, procesados, errores, errores_detalle, usuario=None):
+def _registrar_log(modulo, por_empresa, usuario=None):
+    """Una fila del historial por empresa: cada empresa ve solo sus ejecuciones.
+
+    por_empresa: {tenant_codigo (o None): {'procesados', 'errores', 'detalle'}}.
+    """
     try:
         conn = get_intercambio_connection()
         try:
             cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO intercambio_log
-                    (modulo, resultado, registros_procesados, registros_error, detalle, usuario, fecha)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """, (modulo, 'ok' if errores == 0 else 'error', procesados, errores,
-                  json.dumps(errores_detalle, ensure_ascii=False) if errores_detalle else None,
-                  usuario, _now()))
+            ahora = _now()
+            for tenant_codigo, r in por_empresa.items():
+                cursor.execute("""
+                    INSERT INTO intercambio_log
+                        (modulo, tenant_codigo, resultado, registros_procesados, registros_error,
+                         detalle, usuario, fecha)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """, (modulo, tenant_codigo, 'ok' if r['errores'] == 0 else 'error', r['procesados'],
+                      r['errores'], json.dumps(r['detalle'], ensure_ascii=False) if r['detalle'] else None,
+                      usuario, ahora))
             conn.commit()
         finally:
             conn.close()
@@ -905,6 +917,9 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
     procesados = 0
     errores = 0
     errores_detalle = []
+    # Historial por empresa; con tenant_id se registra aunque no haya habido registros.
+    por_empresa = {}
+    tenant_codigo = None
 
     try:
         cursor_int = conn_int.cursor()
@@ -927,6 +942,16 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
         for reg in registros:
             reg = dict(reg)
             rid = reg['id']
+            # Se toma el registro con bloqueo: si otro proceso (botón y tarea programada a
+            # la vez) ya lo aplicó o lo está aplicando, se espera y se saltea, así no se
+            # aplica dos veces. El bloqueo dura hasta el commit de conn_int de más abajo.
+            cursor_int.execute(f"SELECT estado FROM {tabla} WHERE id = %s FOR UPDATE", (rid,))
+            actual = cursor_int.fetchone()
+            if not actual or actual['estado'] != 'pendiente':
+                conn_int.commit()
+                continue
+            empresa = por_empresa.setdefault(tenant_codigo or (reg.get('tenant_codigo') or '').strip() or None,
+                                             {'procesados': 0, 'errores': 0, 'detalle': []})
             extras = {}
             try:
                 resultado = aplicar_func(reg, conn_wms, cursor_wms, cursor_admin)
@@ -941,6 +966,7 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
             ahora = _now()
             if ok:
                 procesados += 1
+                empresa['procesados'] += 1
                 if id_wms_col:
                     columnas_extra = ''.join(f', {c} = %s' for c in extras)
                     cursor_int.execute(f"""
@@ -960,9 +986,11 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
                     """, (ahora, ahora, rid))
             else:
                 errores += 1
+                empresa['errores'] += 1
                 mensaje_trunc = (mensaje or '')[:ERROR_LIMIT]
                 errores_detalle.append({'id': rid, 'codigo': _referencia_registro(modulo, reg),
                                         'error': mensaje_trunc})
+                empresa['detalle'].append(errores_detalle[-1])
                 cursor_int.execute(f"""
                     UPDATE {tabla}
                     SET estado = 'error', error_mensaje = %s,
@@ -978,7 +1006,9 @@ def _procesar_tabla_intercambio(tabla, id_wms_col, aplicar_func, modulo,
         if cerrar_admin:
             conn_admin.close()
 
-    _registrar_log(modulo, procesados, errores, errores_detalle, usuario)
+    if not por_empresa:
+        por_empresa[tenant_codigo] = {'procesados': 0, 'errores': 0, 'detalle': []}
+    _registrar_log(modulo, por_empresa, usuario)
     return {'procesados': procesados, 'errores': errores,
             'errores_detalle': errores_detalle}
 
@@ -1142,12 +1172,15 @@ def reintentar_todo(tenant_id=None, conn_int=None, conn_admin=None):
 # ============================================================================
 
 def _condicion_tenant(cursor_admin, tenant_id):
-    """Devuelve (where_sql, params) para filtrar registros por tenant."""
+    """Devuelve (where_sql, params) para filtrar registros por tenant.
+
+    Si la empresa de la sesión no se encuentra, no se muestra nada (nunca todas).
+    """
     if tenant_id is None:
         return "1=1", []
     tenant_codigo = _obtener_tenant_codigo(tenant_id, cursor_admin)
     if not tenant_codigo:
-        return "1=1", []
+        return "1=0", []
     return "tenant_codigo = %s", [tenant_codigo]
 
 
@@ -1191,12 +1224,8 @@ def listar():
     try:
         cursor_int = conn_int.cursor()
         tenant_id = session.get('tenant_id')
-        try:
-            conn_admin = _get_admin_connection()
-            cursor_admin = conn_admin.cursor()
-            where_tenant, params_tenant = _condicion_tenant(cursor_admin, tenant_id)
-        except Exception:
-            where_tenant, params_tenant = "1=1", []
+        conn_admin = _get_admin_connection()
+        where_tenant, params_tenant = _condicion_tenant(conn_admin.cursor(), tenant_id)
 
         filtro = request.args.get('estado', '')
         if filtro not in ('pendiente', 'procesado', 'error'):
@@ -1234,7 +1263,7 @@ def listar():
         registros = registros[:300]
 
         cursor_int.execute(
-            "SELECT * FROM intercambio_log ORDER BY id DESC LIMIT 20")
+            f"SELECT * FROM intercambio_log WHERE {where_tenant} ORDER BY id DESC LIMIT 20", params_tenant)
         logs = cursor_int.fetchall()
     finally:
         if conn_admin is not None:
@@ -1285,9 +1314,10 @@ def reintentar_uno(modulo, rid):
         flash('Módulo no válido', 'danger')
         return redirect(url_for('intercambio.listar'))
     try:
-        reintentar_intercambio(ids=[rid], tenant_id=session.get('tenant_id'),
-                               tabla=conf['tabla'])
-        flash("Registro devuelto a pendiente. Ejecute Procesar para aplicarlo.", 'info')
+        if reintentar_intercambio(ids=[rid], tenant_id=session.get('tenant_id'), tabla=conf['tabla']):
+            flash("Registro devuelto a pendiente. Ejecute Procesar para aplicarlo.", 'info')
+        else:
+            flash('El registro no está en error o no es de su empresa.', 'warning')
     except Exception as e:
         flash(error_interno('No se pudo reintentar el registro', e), 'danger')
     return redirect(url_for('intercambio.listar'))

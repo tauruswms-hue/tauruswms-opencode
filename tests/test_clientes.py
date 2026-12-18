@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import requires_db
+from tests.conftest import cambiar_rol, requires_db
 
 PREFIJO = 'ZZK'   # los códigos de prueba empiezan así, para poder limpiarlos
 EJEMPLO = 'Cliente de Ejemplo S.A.'   # razón social de la fila de ejemplo de la plantilla
@@ -33,9 +33,9 @@ def test_la_grilla_ofrece_volver_a_pedidos_cuando_se_llega_desde_alla(logged_cli
 
 
 @requires_db
-def test_el_retorno_se_oculta_si_el_rol_no_tiene_permiso(logged_client, wms):
+def test_el_retorno_se_oculta_si_el_rol_no_tiene_permiso(logged_client, wms, usuario_wms):
+    cambiar_rol(usuario_wms['username'], 'ROL-SIN-PEDIDOS')
     with logged_client.session_transaction() as sesion:
-        sesion['rol'] = 'ROL-SIN-PEDIDOS'
         sesion['rutas_permitidas'] = ['/clientes']
     html = logged_client.get('/clientes?desde=pedidos').get_data(as_text=True)
     assert 'btn-volver-transaccion' not in html

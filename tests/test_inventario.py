@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from tests.conftest import requires_db
+from tests.conftest import cambiar_rol, requires_db
 
 PREFIJO = 'ZZI'   # los códigos de prueba empiezan así, para poder limpiarlos
 
@@ -189,8 +189,7 @@ def test_solo_un_administrador_ajusta(logged_client, wms, datos, usuario_wms):
     _contar(logged_client, lineas['a'], 1)
     logged_client.post(f'/inventario/{id_inv}/cerrar')
     _flashes(logged_client)
-    with logged_client.session_transaction() as s:
-        s['rol'] = 'OPERADOR'
+    cambiar_rol(usuario_wms['username'], 'OPERADOR')
     pagina = logged_client.get(f'/inventario/ver/{id_inv}').get_data(as_text=True)
     assert 'Un administrador tiene que revisar' in pagina and 'id="modalAjustar"' not in pagina
     logged_client.post(f'/inventario/{id_inv}/ajustar', data={'password_admin': usuario_wms['password']})

@@ -20,11 +20,17 @@
             <li>El sistema externo inserta una fila por operación, con <code>estado = 'pendiente'</code>,
                 <code>accion</code> (<code>alta</code>, <code>modificacion</code> o <code>baja</code>) y
                 <code>tenant_codigo</code>.</li>
-            <li>El proceso lee las pendientes y aplica cada una sobre el WMS, con un commit por registro.</li>
+            <li>El proceso lee las pendientes y aplica cada una sobre el WMS, con un commit por registro. Antes de
+                aplicarla toma la fila con <code>SELECT ... FOR UPDATE</code> y la saltea si ya no está pendiente: si el
+                botón y la tarea programada corren a la vez, cada registro se aplica una sola vez.</li>
+            <li>Un registro de una empresa inactiva queda en error («está inactiva: no se aplican sus
+                registros»), igual que uno con un <code>tenant_codigo</code> que no existe.</li>
             <li>Si un registro falla, queda con <code>estado = 'error'</code> y el motivo en
                 <code>error_mensaje</code> (hasta 2000 caracteres). El resto continúa.</li>
             <li>La columna <code>id_&lt;entidad&gt;_wms</code> guarda el ID resultante en el WMS.</li>
-            <li>Cada ejecución queda registrada en <code>intercambio_log</code>.</li>
+            <li>Cada ejecución queda registrada en <code>intercambio_log</code>, con una fila por módulo y por empresa
+                (<code>tenant_codigo</code>). La pantalla del WMS muestra a cada empresa solo sus filas; el panel admin
+                muestra todas. Las filas anteriores a la columna quedan sin empresa y solo se ven en el panel.</li>
         </ol>
 
         <h2>Módulos</h2>
@@ -126,6 +132,19 @@ VALUES ('EMPRESA', 'PROV001', 'R-0001-00045678', 'R-01',
             </table>
         </div>
         <p>Si se indica un tenant, solo se procesan sus registros.</p>
+        <p>El script sale con 0 si aplicó todo, 2 si hubo registros con error y 1 si no pudo procesar (error
+        general o un <code>--tenant</code> que no existe), así la tarea programada distingue cada caso.</p>
+
+        <h2>Prueba con datos</h2>
+        <p><code>scripts/datos_prueba_intercambio.py</code> carga un juego de prueba centrado en el aislamiento entre
+        empresas: crea QAINT_A y QAINT_B (activas, con los mismos códigos a propósito) y QAINT_X (inactiva), un usuario
+        ADMIN por empresa, los datos del WMS que Intercambio no carga y 29 registros con su resultado esperado. No corre
+        con <code>APP_ENV=production</code>.</p>
+<pre><code>python scripts/datos_prueba_intercambio.py cargar [--password CLAVE]
+# etapa 1: entrar como qaint_b y procesar;  etapa 2: como qaint_a;  etapa 3: procesar_intercambio.py
+python scripts/datos_prueba_intercambio.py verificar --etapa 1   # 2, 3 después de cada etapa
+python scripts/datos_prueba_intercambio.py limpiar</code></pre>
+        <p>La etapa 3 procesa todas las empresas: si hay pendientes reales, también los aplica.</p>
 
         <h2>Permisos</h2>
         <p>Las rutas <code>/intercambio*</code> están en el catálogo, en el grupo "Intercambio", y se asignan por

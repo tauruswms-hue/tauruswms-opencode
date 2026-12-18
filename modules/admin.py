@@ -318,7 +318,10 @@ def tenants_ver(encoded_id):
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM tenants WHERE id = %s", (tenant_id,))
         tenant = cursor.fetchone()
-        
+        if not tenant:
+            flash('La empresa no existe.', 'danger')
+            return redirect(url_for('admin.tenants'))
+
         cursor.execute("""
             SELECT id, username, nombre, email, rol, activo, ultimo_acceso, created_at 
             FROM usuarios 
@@ -343,11 +346,14 @@ def tenants_ver(encoded_id):
 def tenants_guardar():
     d = request.form
     tenant_id = d.get('id')
-    nombre = d.get('nombre')
+    nombre = (d.get('nombre') or '').strip()
     # codigo solo se carga en el alta: Intercambio lo usa como clave (tenant_codigo)
     codigo = (d.get('codigo') or '').strip().upper()
     if not tenant_id and not re.fullmatch(r'[A-Z0-9_-]{1,20}', codigo):
         flash('Código inválido: 1 a 20 caracteres entre letras, números, guion y guion bajo.', 'danger')
+        return redirect(url_for('admin.tenants'))
+    if not nombre:
+        flash('El nombre de la empresa es obligatorio.', 'danger')
         return redirect(url_for('admin.tenants'))
     cuit = normalizar_cuit(d.get('cuit'))
     if cuit is None:
@@ -358,8 +364,12 @@ def tenants_guardar():
     try:
         cursor = conn.cursor()
         if tenant_id:
+            cursor.execute("SELECT id FROM tenants WHERE id = %s", (tenant_id,))
+            if not cursor.fetchone():
+                flash('La empresa que intenta modificar no existe.', 'danger')
+                return redirect(url_for('admin.tenants'))
             cursor.execute("""
-                UPDATE tenants SET 
+                UPDATE tenants SET
                     nombre = %s, razon_social = %s, 
                     cuit = %s, direccion = %s, telefono = %s, email = %s, activo = %s
                 WHERE id = %s
@@ -453,6 +463,11 @@ def usuarios_guardar():
     tenant_id = d.get('tenant_id')
     destino = url_for('admin.tenants_ver', encoded_id=encode_id(tenant_id))
     rol = (d.get('rol') or '').strip()
+    username = (d.get('username') or '').strip()
+    nombre = (d.get('nombre') or '').strip()
+    if not nombre or (not usuario_id and not username):
+        flash('El nombre de usuario y el nombre son obligatorios.', 'danger')
+        return redirect(destino)
 
     # Alta: contraseña obligatoria. Edición: solo se valida si se cambia.
     if d.get('password') or not usuario_id:
@@ -464,6 +479,12 @@ def usuarios_guardar():
     conn = _get_admin_connection()
     try:
         cursor = conn.cursor()
+        cursor.execute("SELECT activo FROM tenants WHERE id = %s", (tenant_id,))
+        empresa = cursor.fetchone()
+        if not empresa:
+            flash('La empresa del usuario no existe.', 'danger')
+            cursor.close()
+            return redirect(url_for('admin.tenants'))
         actual = None
         if usuario_id:
             cursor.execute("SELECT id, rol FROM usuarios WHERE id = %s AND tenant_id = %s",
@@ -484,7 +505,7 @@ def usuarios_guardar():
             return redirect(destino)
 
         if usuario_id:
-            params = [d.get('nombre'), d.get('email'), rol, 1 if d.get('activo') else 0]
+            params = [nombre, d.get('email'), rol, 1 if d.get('activo') else 0]
             if d.get('password'):
                 params.append(generate_password_hash(d.get('password')))
                 sentencia = """
@@ -506,19 +527,21 @@ def usuarios_guardar():
                 INSERT INTO usuarios (username, password_hash, nombre, email, rol, tenant_id)
                 VALUES (%s, %s, %s, %s, %s, %s)
             """, (
-                d.get('username'),
+                username,
                 generate_password_hash(d.get('password')),
-                d.get('nombre'),
+                nombre,
                 d.get('email'),
                 rol,
                 tenant_id
             ))
             msg = 'Usuario creado correctamente'
+            if not empresa['activo']:
+                msg += '. La empresa está inactiva: el usuario no podrá entrar hasta activarla'
             accion = 'CREATE'
 
         conn.commit()
         log_audit(accion, 'usuarios', {'id': usuario_id or None,
-                                      'username': d.get('username'), 'tenant_id': tenant_id,
+                                      'username': username or None, 'tenant_id': tenant_id,
                                       'rol': rol})
         flash(msg, 'success')
         cursor.close()

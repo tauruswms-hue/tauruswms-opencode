@@ -208,6 +208,7 @@
                             <tr>
                                 <th scope="col">Fecha</th>
                                 <th scope="col">Módulo</th>
+                                <th scope="col">Empresa</th>
                                 <th scope="col">Resultado</th>
                                 <th scope="col">Procesados</th>
                                 <th scope="col">Errores</th>
@@ -219,6 +220,7 @@
                             <tr>
                                 <td>{{ l.fecha.strftime('%d/%m/%Y %H:%M') if l.fecha else '-' }}</td>
                                 <td>{{ l.modulo }}</td>
+                                <td>{{ l.tenant_codigo or '-' }}</td>
                                 <td>
                                     {% if l.resultado == 'ok' %}
                                         <span class="badge bg-success">OK</span>
@@ -231,7 +233,7 @@
                                 <td>{{ l.usuario or '-' }}</td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="6" class="text-center text-muted">Sin ejecuciones aún.</td></tr>
+                            <tr><td colspan="7" class="text-center text-muted">Sin ejecuciones aún.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

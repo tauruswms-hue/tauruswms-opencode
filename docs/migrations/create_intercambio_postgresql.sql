@@ -188,6 +188,7 @@ CREATE INDEX "idx_int_rec_ref" ON "intercambio_recepciones" ("proveedor_codigo",
 CREATE TABLE "intercambio_log" (
     "id" SERIAL,
     "modulo" VARCHAR(50) NOT NULL,
+    "tenant_codigo" VARCHAR(20),
     "resultado" VARCHAR(20) NOT NULL DEFAULT 'ok',
     "registros_procesados" INTEGER NOT NULL DEFAULT 0,
     "registros_error" INTEGER NOT NULL DEFAULT 0,
@@ -197,6 +198,7 @@ CREATE TABLE "intercambio_log" (
 );
 CREATE INDEX "idx_int_log_modulo" ON "intercambio_log" ("modulo");
 CREATE INDEX "idx_int_log_fecha" ON "intercambio_log" ("fecha");
+CREATE INDEX "idx_int_log_tenant" ON "intercambio_log" ("tenant_codigo");
 
 -- --- Datos iniciales ---;
 
