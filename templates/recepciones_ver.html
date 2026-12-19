@@ -19,16 +19,36 @@
 .rec-datos dd { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
 .rec-datos code { background: #eaf4fb; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
 .rec-datos code.rec-principal { background: #f0f0f0; font-weight: bold; }
-.rec-item-titulo { margin: 0 0 10px; color: #1a365d; }
+.rec-item-titulo { margin: 0 0 8px; color: #1a365d; }
 .rec-item .rec-rotulo { display: block; font-size: .82rem; font-weight: bold; margin-bottom: 3px; }
 .rec-item input[type="text"], .rec-item input[type="number"], .rec-item input[type="date"], .rec-item select {
     width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: .92rem; }
-.rec-busqueda { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-.rec-busqueda > div { min-width: 0; }
-.rec-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin-top: 10px; align-items: end; }
-.rec-campos .rec-campo-ancho { grid-column: span 2; }
-.rec-item-acciones { display: flex; gap: 8px; }
-.rec-item-acciones button { flex: 1 1 auto; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; color: white; white-space: nowrap; }
+/* Carga de un ítem en dos renglones: lector, material, contenedor y lote; después el resto y los botones.
+   El material elegido ocupa el lugar del buscador (no agrega un renglón). */
+.rec-carga { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 12px; align-items: end; }
+.rec-carga > div { min-width: 0; grid-column: span 2; }
+.rec-carga > #filaScannerWrapper { grid-column: span 3; }
+.rec-carga > .rec-carga-material { grid-column: span 5; }
+.rec-item.editando #filaScannerWrapper { display: none !important; }
+.rec-item.editando .rec-carga-material { grid-column: 1 / span 8; }
+.rec-item.editando .rec-mat-quitar { display: none; }        /* en edición el material no se cambia */
+.rec-mat-elegido { display: none; align-items: center; gap: 8px; min-height: 36px; padding: 4px 6px 4px 10px; box-sizing: border-box;
+    background: #eaf4fb; border: 1px solid #bee3f8; border-radius: 4px; font-size: .88rem; }
+.rec-mat-elegido .rec-mat-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-mat-quitar { flex: 0 0 auto; border: none; background: none; cursor: pointer; color: #e74c3c; font-size: 1rem; padding: 2px 6px; }
+.rec-item-acciones { display: flex; gap: 6px; }
+.rec-item-acciones button { border: none; padding: 8px 10px; border-radius: 4px; cursor: pointer; color: white; white-space: nowrap; }
+.rec-item-acciones button:first-child { flex: 1 1 auto; }
+@media screen and (max-width: 1100px) {
+    .rec-carga { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .rec-carga > div { grid-column: span 1; }
+    .rec-carga > #filaScannerWrapper, .rec-carga > .rec-carga-material { grid-column: span 2; }
+    .rec-item.editando .rec-carga-material { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 600px) {
+    .rec-carga { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+    .rec-carga > #filaScannerWrapper, .rec-carga > .rec-carga-material { grid-column: 1 / -1; }
+}
 @media screen and (max-width: 1024px) { .rec-datos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media screen and (max-width: 768px) {
     .rec-ver { padding: 8px 10px; }
@@ -45,8 +65,6 @@
     /* Acciones del encabezado en un solo renglón */
     .header-actions.rec-ver-header > div > button,
     .header-actions.rec-ver-header > div > a { flex: 1 1 auto; padding: 8px 10px !important; font-size: .88rem; }
-    .rec-busqueda { grid-template-columns: 1fr; }
-    .rec-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
 }
     /* Resultados del buscador de materiales: se arman con nodos del DOM, sin
        HTML interpolado, para que los nombres con comillas no rompan el clic. */
@@ -212,8 +230,8 @@
         <!-- ID del proveedor para los endpoints AJAX -->
         <input type="hidden" id="id_proveedor_rec" value="{{ recepcion.id_proveedor }}">
 
-        <!-- ── BUSCADOR DE MATERIAL: lector y búsqueda por texto, lado a lado ── -->
-        <div class="rec-busqueda">
+        <div class="rec-carga">
+            <!-- Lector de código de barras -->
             <div id="filaScannerWrapper" style="display:flex; gap:6px; align-items:flex-end;">
                 <div style="flex:1; min-width:0;">
                     <label class="rec-rotulo" for="inp_scanner">Lector de código de barras</label>
@@ -222,7 +240,7 @@
                             <i class="fas fa-barcode"></i>
                         </span>
                         <input type="text" id="inp_scanner"
-                               placeholder="Leé el código y presioná Enter..."
+                               placeholder="Leé el código..."
                                autocomplete="off"
                                style="padding-left:32px; border:2px dashed #f39c12; background:#fffbf0;">
                     </div>
@@ -234,9 +252,10 @@
                 </button>
             </div>
 
-            <div>
+            <!-- Material: buscador o, ya elegido, el material en su lugar -->
+            <div class="rec-carga-material">
                 <label class="rec-rotulo" for="inp_buscar_mat">Material <span style="color:red;">*</span></label>
-                <div style="position:relative;">
+                <div id="buscadorMaterial" style="position:relative;">
                     <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa;">
                         <i class="fas fa-search"></i>
                     </span>
@@ -253,30 +272,24 @@
                          z-index:1000; max-height:220px; overflow-y:auto; box-shadow:0 4px 8px rgba(0,0,0,0.12);">
                     </div>
                 </div>
+                <input type="hidden" id="sel_material" value="">
+                <div id="mat_seleccionado" class="rec-mat-elegido" aria-live="polite">
+                    <span class="rec-mat-texto">
+                        <strong id="mat_sel_texto"></strong>
+                        <span id="mat_sel_unidad" style="color:#666; margin-left:6px;"></span>
+                    </span>
+                    <button type="button" class="rec-mat-quitar" onclick="limpiarMaterial()"
+                            title="Cambiar material" aria-label="Cambiar material">✕</button>
+                </div>
+                {% if not materiales %}
+                <small style="color:#e74c3c; display:block; margin-top:4px;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    Este proveedor no tiene materiales asignados.
+                    <a href="{{ url_for('materiales.listar') }}">Asignar materiales</a>
+                </small>
+                {% endif %}
             </div>
-        </div>
 
-        <!-- Material seleccionado -->
-        <input type="hidden" id="sel_material" value="">
-        <div id="mat_seleccionado" style="display:none; margin-top:8px; padding:6px 12px;
-             background:#eaf4fb; border:1px solid #bee3f8; border-radius:4px; font-size:0.88rem;">
-            <span id="mat_sel_texto" style="font-weight:bold;"></span>
-            <span id="mat_sel_unidad" style="color:#666; margin-left:8px;"></span>
-            <button type="button" onclick="limpiarMaterial()"
-                    style="float:right; border:none; background:none; cursor:pointer; color:#e74c3c; font-size:1rem;"
-                    title="Cambiar material" aria-label="Cambiar material">✕</button>
-        </div>
-
-        {% if not materiales %}
-        <small style="color:#e74c3c; display:block; margin-top:4px;">
-            <i class="fas fa-exclamation-triangle"></i>
-            Este proveedor no tiene materiales asignados.
-            <a href="{{ url_for('materiales.listar') }}">Asignar materiales</a>
-        </small>
-        {% endif %}
-
-        <!-- Resto de campos -->
-        <div class="rec-campos">
             <div>
                 <label class="rec-rotulo" for="inp_contenedor"
                        title="Editable: podés cargar el mismo material en contenedores distintos.">Contenedor
@@ -292,8 +305,9 @@
                 <label class="rec-rotulo" for="inp_lote">Lote</label>
                 <input type="text" id="inp_lote" placeholder="UNICO" maxlength="100">
             </div>
+
             <div>
-                <label class="rec-rotulo" for="inp_fecha_venc">Fecha vencimiento</label>
+                <label class="rec-rotulo" for="inp_fecha_venc">Vencimiento</label>
                 <input type="date" id="inp_fecha_venc">
             </div>
             <div>
@@ -322,8 +336,9 @@
                 <button type="button" onclick="guardarItem()" style="background:#3498db; font-weight:bold;">
                     <i class="fas fa-plus"></i> <span id="btnItemTexto">Agregar</span>
                 </button>
-                <button type="button" onclick="limpiarPanel()" style="background:#bdc3c7;">
-                    <i class="fas fa-times"></i> Limpiar
+                <button type="button" onclick="limpiarPanel()" style="background:#bdc3c7;"
+                        title="Limpiar el formulario" aria-label="Limpiar el formulario">
+                    <i class="fas fa-eraser"></i>
                 </button>
             </div>
         </div>
@@ -903,13 +918,21 @@ function seleccionarMaterial(m) {
         unidad + (m.presentacion ? `  Presentación leída: ${m.presentacion}` : '');
     const cantRec = document.getElementById('inp_cant_rec');
     if (m.presentacion_unidades && !(parseFloat(cantRec.value) > 0)) cantRec.value = m.presentacion_unidades;
-    document.getElementById('mat_seleccionado').style.display = 'block';
+    mostrarMaterialElegido(true);
     cantRec.focus();
+}
+
+// El material elegido se muestra en el lugar del buscador
+function mostrarMaterialElegido(elegido) {
+    document.getElementById('mat_seleccionado').style.display = elegido ? 'flex' : 'none';
+    document.getElementById('buscadorMaterial').style.display = elegido ? 'none' : '';
+    const t = document.getElementById('mat_sel_texto').textContent + ' ' + document.getElementById('mat_sel_unidad').textContent;
+    document.getElementById('mat_seleccionado').title = elegido ? t.trim() : '';
 }
 
 function limpiarMaterial() {
     document.getElementById('sel_material').value = '';
-    document.getElementById('mat_seleccionado').style.display = 'none';
+    mostrarMaterialElegido(false);
     document.getElementById('mat_sel_texto').textContent = '';
     document.getElementById('inp_buscar_mat').value = '';
     document.getElementById('inp_buscar_mat').focus();
@@ -959,7 +982,7 @@ function limpiarPanel() {
     // Re-habilitar buscador en modo edición
     document.getElementById('inp_buscar_mat').disabled = false;
     document.getElementById('inp_scanner').disabled = false;
-    document.getElementById('filaScannerWrapper').style.display = 'flex';
+    document.getElementById('panelAgregarItem').classList.remove('editando');
 }
 
 // ── Editar ítem ──────────────────────────────────────────
@@ -981,11 +1004,11 @@ function editarItem(id_det, id_mat, contenedor, lote, fvenc, cant_esp, cant_rec,
     document.getElementById('sel_material').value = id_mat;
     document.getElementById('mat_sel_texto').textContent = `${mat_codigo} — ${mat_nombre}`;
     document.getElementById('mat_sel_unidad').textContent = mat_unidad ? `[${mat_unidad}]` : '';
-    document.getElementById('mat_seleccionado').style.display = 'block';
-    // Deshabilitar campos de búsqueda en modo edición
+    mostrarMaterialElegido(true);
+    // Deshabilitar campos de búsqueda en modo edición (sin lector y sin cambiar el material)
     document.getElementById('inp_buscar_mat').disabled = true;
     document.getElementById('inp_scanner').disabled = true;
-    document.getElementById('filaScannerWrapper').style.display = 'none';
+    document.getElementById('panelAgregarItem').classList.add('editando');
 
     document.getElementById('inp_lote').value        = lote === 'UNICO' ? '' : lote;
     document.getElementById('inp_fecha_venc').value  = fvenc;
