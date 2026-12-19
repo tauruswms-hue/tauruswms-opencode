@@ -103,13 +103,15 @@ def destino_almacenamiento(cursor, valor, tenant_id, id_ubicacion_recep):
     es salida y la vacía es almacenamiento. No se mira la descripción.
     """
     id_destino = _destino(cursor, valor, tenant_id, id_ubicacion_recep)
-    cursor.execute("""SELECT t.operacion FROM ubicaciones u
+    cursor.execute("""SELECT u.codigo, u.disponible_entrada, t.operacion FROM ubicaciones u
                       LEFT JOIN tipoubicacion t ON u.tipoubicacion = t.id
                       WHERE u.id = %s AND (%s IS NULL OR u.tenant_id = %s)""",
                    (id_destino, tenant_id, tenant_id))
     fila = cursor.fetchone()
     if not fila or (fila['operacion'] or '').strip().upper() in ('R', 'S'):
         raise DatoInvalido('La ubicación destino debe ser de almacenamiento: su tipo no puede ser de recepción ni de salida.')
+    if fila['disponible_entrada'] is not None and not fila['disponible_entrada']:
+        raise DatoInvalido(f'La ubicación {fila["codigo"]} no admite entradas (está marcada sin Entrada en Ubicaciones).')
     return id_destino
 
 
@@ -717,6 +719,18 @@ def ver(id_recepcion):
             """, (tenant_id, tenant_id))
             ubicaciones_destino = cursor.fetchall()
 
+            # Cierre con traslado: la ubicación propuesta para cada contenedor (y para todos juntos)
+            # y los valores de los filtros del buscador (modules/destinos.py)
+            sugerencias, filtros_destino = {}, None
+            if recepcion['estado'] == 'Abierta' and any(float(d['cantidad_recibida'] or 0) > 0 for d in detalle):
+                from modules import destinos  # destinos importa de este módulo
+                cargas = destinos.carga_por_contenedor(cursor, recepcion, tenant_id)
+                for clave, carga in [('', destinos.sumar_cargas(cargas.values())), *cargas.items()]:
+                    sugerencias[clave] = {'ubicacion': destinos.sugerida(cursor, tenant_id, carga,
+                                                                          recepcion['id_ubicacion_recep']),
+                                          'carga': destinos.resumen_carga(carga)}
+                filtros_destino = destinos.opciones_filtros(cursor, tenant_id)
+
             # OMC de la recepción: una por cada destino elegido al cerrar
             cursor.execute("""
                 SELECT o.id_omc, o.numero, o.estado, u.codigo AS destino_codigo
@@ -733,6 +747,8 @@ def ver(id_recepcion):
                                materiales=materiales,
                                contenedores=contenedores_items(detalle, recepcion),
                                ubicaciones_destino=ubicaciones_destino,
+                               sugerencias_destino=sugerencias,
+                               filtros_destino=filtros_destino,
                                omcs_relacionadas=omcs_relacionadas)
     finally:
         conn.close()
@@ -804,6 +820,37 @@ def buscar_material_por_codigo(cursor, codigo, id_proveedor, tenant_id):
         material['presentacion_unidades'] = unidades
         material['presentacion'] = f"{fila['presentacion_nombre']} ({f'{unidades:g}' if unidades else '?'} u.)"
     return material, None
+
+
+@recepciones_bp.route('/recepciones/buscar_destinos/<int:id_recepcion>')
+def buscar_destinos(id_recepcion):
+    """Ubicaciones de almacenamiento para un contenedor (o todos, sin `contenedor`) al cerrar con traslado.
+
+    Filtros por query string: q, zona, tipo_almacenamiento, pasillo, estante, nivel, solo_con_lugar,
+    mismo_material (ver modules/destinos.py).
+    """
+    from modules import destinos  # destinos importa de este módulo
+    tenant_id = get_tenant_filter()
+    contenedor = request.args.get('contenedor', '').strip().upper()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""SELECT id_recepcion, id_contenedor, id_ubicacion_recep FROM recepciones_cabecera
+                              WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)""",
+                           (id_recepcion, tenant_id, tenant_id))
+            recepcion = cursor.fetchone()
+            if not recepcion:
+                return jsonify({'error': 'La recepción no existe.'}), 404
+            cargas = destinos.carga_por_contenedor(cursor, recepcion, tenant_id)
+            carga = cargas.get(contenedor) if contenedor else destinos.sumar_cargas(cargas.values())
+            lista, total = destinos.candidatas(cursor, tenant_id, carga, recepcion['id_ubicacion_recep'],
+                                               request.args.to_dict())
+            return jsonify({'ubicaciones': lista, 'total': total, 'limite': destinos.LIMITE,
+                            'carga': destinos.resumen_carga(carga)})
+    except Exception as e:
+        return jsonify({'error': error_interno('No se pudieron buscar las ubicaciones', e)}), 500
+    finally:
+        conn.close()
 
 
 @recepciones_bp.route('/recepciones/buscar_materiales/<int:id_proveedor>')

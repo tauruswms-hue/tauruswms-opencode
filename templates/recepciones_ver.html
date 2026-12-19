@@ -120,6 +120,52 @@
     .cierre-texto small { display: block; color: #666; margin-top: 3px; line-height: 1.4; }
     .cierre-opcion-off { opacity: .55; cursor: not-allowed; }
     .cierre-opcion-off:hover { border-color: #dee2e6; background: #fff; }
+    /* Modal de cierre y buscador de ubicaciones destino */
+    .modal-cierre { background: white; border-radius: 10px; padding: 24px; width: min(720px, 96vw); max-height: 92vh;
+        overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.2); box-sizing: border-box; }
+    .modal-cierre.eligiendo form > :not(#bloqueDestino), .modal-cierre.eligiendo > h3, .modal-cierre.eligiendo > p,
+    .modal-cierre.eligiendo #destinosLista { display: none !important; }
+    .destino-campo { margin-bottom: 10px; }
+    .destino-rotulo { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: .85rem; font-weight: bold; margin-bottom: 4px; }
+    .destino-carga { color: #777; font-weight: normal; font-size: .8rem; }
+    .destino-elegido { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border: 1px solid #b7dfc4;
+        background: #f3fbf6; border-radius: 6px; padding: 8px 10px; }
+    .destino-elegido.vacio { border-color: #f5c6cb; background: #fff7f7; }
+    .destino-texto { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+    .destino-motivo { font-size: .78rem; color: #2f7a4a; }
+    .destino-elegido.vacio .destino-motivo { color: #b03a2e; }
+    .destino-elegir { border: 1px solid #3498db; background: white; color: #3498db; border-radius: 4px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+    .buscador-destino .bd-cabecera { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .bd-volver { border: none; background: #ecf0f1; border-radius: 4px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+    .bd-filtros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; margin-bottom: 8px; }
+    .bd-filtros select { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-size: .85rem; min-width: 0; }
+    .bd-texto { grid-column: 1 / -1; position: relative; }
+    .bd-texto i { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: #aaa; }
+    .bd-texto input { width: 100%; padding: 8px 8px 8px 30px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+    .bd-check { display: flex; gap: 6px; align-items: center; font-size: .85rem; grid-column: span 2; cursor: pointer; }
+    .bd-resultados { border: 1px solid #e3e6ea; border-radius: 6px; max-height: 46vh; overflow-y: auto; }
+    .bd-item { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 2px 12px; width: 100%; text-align: left;
+        border: none; border-bottom: 1px solid #f0f0f0; background: white; padding: 8px 10px; cursor: pointer; font: inherit; }
+    .bd-item:hover, .bd-item:focus { background: #f0f7ff; outline: none; }
+    .bd-item.actual { background: #eaf7ef; }
+    .bd-titulo { display: block; font-size: .9rem; overflow-wrap: anywhere; }
+    .bd-meta { display: block; grid-column: 1; font-size: .78rem; color: #777; overflow-wrap: anywhere; }
+    .bd-uso { display: block; grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .75rem; color: #555; text-align: right; }
+    .bd-barra { display: block; position: relative; height: 7px; background: #eceff1; border-radius: 4px; overflow: hidden; margin-bottom: 3px; }
+    .bd-barra span { position: absolute; top: 0; bottom: 0; left: 0; }
+    .bd-barra .despues { background: #a3d9b1; }
+    .bd-barra .antes { background: #27ae60; }
+    .bd-motivo { display: inline-block; font-size: .72rem; border-radius: 10px; padding: 1px 7px; margin-left: 6px; background: #eef2f5; color: #555; }
+    .bd-motivo.p0 { background: #d4edda; color: #155724; }
+    .bd-motivo.p1, .bd-motivo.p2 { background: #e3f2fd; color: #1565c0; }
+    .bd-motivo.p5 { background: #fdecea; color: #b03a2e; }
+    .bd-pie { font-size: .8rem; color: #777; margin-top: 6px; }
+    @media (max-width: 600px) {
+        .modal-cierre { padding: 14px; }
+        .bd-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .bd-item { grid-template-columns: minmax(0, 1fr); }
+        .bd-uso { grid-column: 1; grid-row: auto; text-align: left; }
+    }
     .cierre-aviso {
         background: #fff3cd;
         color: #856404;
@@ -483,7 +529,7 @@
 <!-- MODAL CERRAR RECEPCIÓN -->
 {% if recepcion.estado == 'Abierta' %}
 <div id="modalCerrar" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:10px; padding:30px; max-width:600px; width:90%; max-height:92vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.2);">
+    <div id="modalCerrarCard" class="modal-cierre">
         <h3 style="margin:0 0 6px; color:#1a365d;"><i class="fas fa-lock"></i> Cerrar Recepción</h3>
         <p style="color:#666; margin-bottom:20px; font-size:0.9rem;">
             Al cerrar, el material de los contenedores
@@ -491,7 +537,8 @@
             deja de estar en recepción. Elegí qué hacer con él.
         </p>
 
-        <form action="{{ url_for('recepciones.cerrar', id_recepcion=recepcion.id_recepcion) }}" method="POST">
+        <form action="{{ url_for('recepciones.cerrar', id_recepcion=recepcion.id_recepcion) }}" method="POST"
+              id="formCerrar" onsubmit="return validarCierre()">
 
             <!-- Resumen de lo que se va a comprometer -->
             <div style="background:#f8f9fa; border-radius:6px; padding:12px 16px; margin-bottom:18px; font-size:0.88rem; border:1px solid #dee2e6;">
@@ -538,75 +585,82 @@
                 {% endif %}
             </fieldset>
 
-            <div id="bloqueDestino" style="display:none; margin-bottom:18px;">
-                <label style="display:block; font-weight:bold; margin-bottom:8px;">
-                    Ubicación de almacenamiento destino <span style="color:red;">*</span>
-                </label>
-                {% if contenedores|length > 1 %}
-                <label style="display:flex; gap:8px; align-items:flex-start; margin:0 0 10px; font-size:0.9rem; cursor:pointer;">
-                    <input type="checkbox" id="chk_mismo_destino" checked onchange="actualizarModoCierre()"
-                           style="margin-top:3px;">
-                    <span>Todos los contenedores a la misma ubicación
-                        <small style="display:block; color:#666;">Destildalo para elegir una ubicación por contenedor;
-                        los que tengan el mismo destino se agrupan en una sola OMC.</small></span>
-                </label>
-                {% endif %}
-
-                <!-- Buscador común para todas las listas -->
-                <div style="position:relative; margin-bottom:12px;">
-                    <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa;">
-                        <i class="fas fa-search"></i>
-                    </span>
-                    <input type="text" id="buscar_ubic_destino"
-                           placeholder="Filtrar por código o nombre..."
-                           autocomplete="off"
-                           style="width:100%; padding:8px 8px 8px 32px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;"
-                           oninput="filtrarTodasLasUbicaciones(this.value)">
+            {# Un campo de destino: input oculto con el nombre que espera el servidor, la ubicación elegida
+               (de entrada la definida al crear la recepción o la sugerida) y el botón para buscar otra. #}
+            {% macro campo_destino(clave, nombre, id_campo, clase, rotulo) %}
+            {% set sug = (sugerencias_destino or {}).get(clave) or {} %}
+            {% set definida = (ubicaciones_destino | selectattr('id', 'equalto', recepcion.ubicacion_dest_id) | list | first) if recepcion.ubicacion_dest_id else none %}
+            {% set u = definida or sug.ubicacion %}
+            <div class="destino-campo">
+                <div class="destino-rotulo">
+                    <span>{{ rotulo }}</span>
+                    <span class="destino-carga" data-carga='{{ (sug.carga or {}) | tojson }}'></span>
                 </div>
+                <input type="hidden" name="{{ nombre }}" id="{{ id_campo }}" class="{{ clase }}" value="{{ u.id if u else '' }}">
+                <div class="destino-elegido{% if not u %} vacio{% endif %}">
+                    <span class="destino-texto" id="{{ id_campo }}_texto">{% if u %}<strong>{{ u.codigo }}</strong> — {{ u.nombre }}{% else %}Sin ubicación elegida{% endif %}</span>
+                    <span class="destino-motivo" id="{{ id_campo }}_motivo">{% if definida %}Definida al crear la recepción{% elif u %}Sugerida: {{ u.motivo }}{% elif sug %}Ninguna ubicación tiene lugar: elegí una{% endif %}</span>
+                    <button type="button" class="destino-elegir" data-campo="{{ id_campo }}" data-contenedor="{{ clave }}"
+                            data-rotulo="{{ rotulo }}"><i class="fas fa-search"></i> {{ 'Cambiar' if u else 'Elegir' }}</button>
+                </div>
+            </div>
+            {% endmacro %}
 
-                <!-- Una sola ubicación para todos los contenedores -->
-                <div id="destinoComun" style="margin-bottom:12px;">
-                    <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;"
-                           for="sel_ubicacion_destino">
-                        {% if contenedores|length > 1 %}Ubicación para todos los contenedores{% else %}Contenedor {{ contenedores[0] }}{% endif %}
+            <div id="bloqueDestino" style="display:none; margin-bottom:16px;">
+                <div id="destinosLista">
+                    <div style="font-weight:bold; margin-bottom:8px;">Ubicación de almacenamiento destino <span style="color:red;">*</span></div>
+                    {% if contenedores|length > 1 %}
+                    <label style="display:flex; gap:8px; align-items:flex-start; margin:0 0 10px; font-size:0.9rem; cursor:pointer;">
+                        <input type="checkbox" id="chk_mismo_destino" checked onchange="actualizarModoCierre()"
+                               style="margin-top:3px;">
+                        <span>Todos los contenedores a la misma ubicación
+                            <small style="display:block; color:#666;">Destildalo para elegir una ubicación por contenedor;
+                            los que tengan el mismo destino se agrupan en una sola OMC.</small></span>
                     </label>
-                    <select name="id_ubicacion_destino" id="sel_ubicacion_destino"
-                            class="select-destino-comun" onchange="actualizarModoCierre()"
-                            style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
-                        <option value="">Seleccione ubicación destino...</option>
-                        {% for u in ubicaciones_destino %}
-                        <option value="{{ u.id }}"
-                                data-texto="{{ u.codigo }} {{ u.nombre }} {{ u.tipo }}"
-                                {% if recepcion.ubicacion_dest_id == u.id %}selected{% endif %}>
-                            {{ u.codigo }} — {{ u.nombre }} ({{ u.tipo }})
-                        </option>
+                    {% endif %}
+
+                    <div id="destinoComun">
+                        {{ campo_destino('', 'id_ubicacion_destino', 'sel_ubicacion_destino', 'select-destino-comun',
+                                         'Todos los contenedores' if contenedores|length > 1 else 'Contenedor ' ~ contenedores[0]) }}
+                    </div>
+                    {% if contenedores|length > 1 %}
+                    <div id="destinosPorContenedor" style="display:none;">
+                        {% for c in contenedores %}
+                        {{ campo_destino(c, 'destino[' ~ c ~ ']', 'sel_destino_' ~ loop.index0, 'select-destino-contenedor', 'Contenedor ' ~ c) }}
                         {% endfor %}
-                    </select>
+                    </div>
+                    {% endif %}
                 </div>
 
-                <!-- Una ubicación por contenedor -->
-                {% if contenedores|length > 1 %}
-                <div id="destinosPorContenedor" style="display:none;">
-                {% for c in contenedores %}
-                <div style="margin-bottom:12px;">
-                    <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;"
-                           for="sel_destino_{{ loop.index0 }}">Contenedor {{ c }}</label>
-                    <select name="destino[{{ c }}]" id="sel_destino_{{ loop.index0 }}"
-                            class="select-destino-contenedor" onchange="actualizarModoCierre()"
-                            style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px; max-height:180px;">
-                        <option value="">Seleccione ubicación destino...</option>
-                        {% for u in ubicaciones_destino %}
-                        <option value="{{ u.id }}"
-                                data-texto="{{ u.codigo }} {{ u.nombre }} {{ u.tipo }}"
-                                {% if recepcion.ubicacion_dest_id == u.id %}selected{% endif %}>
-                            {{ u.codigo }} — {{ u.nombre }} ({{ u.tipo }})
-                        </option>
-                        {% endfor %}
-                    </select>
+                <!-- Buscador de ubicaciones (uno solo, para el campo que se esté eligiendo) -->
+                <div id="buscadorDestino" class="buscador-destino" hidden>
+                    <div class="bd-cabecera">
+                        <button type="button" class="bd-volver" onclick="cerrarBuscadorDestino()"><i class="fas fa-arrow-left"></i> Volver</button>
+                        <div style="min-width:0;"><strong id="bdTitulo"></strong> <span id="bdCarga" class="destino-carga"></span></div>
+                    </div>
+                    <div class="bd-filtros">
+                        <div class="bd-texto">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="bd_q" autocomplete="off" aria-label="Buscar ubicación por código o nombre"
+                                   placeholder="Código o nombre (o leé la etiqueta)">
+                        </div>
+                        {% set fd = filtros_destino or {} %}
+                        <select id="bd_zona" aria-label="Zona"><option value="">Zona: todas</option>
+                            {% for z in fd.zonas or [] %}<option value="{{ z.id }}">{{ z.codigo }} — {{ z.nombre }}</option>{% endfor %}</select>
+                        <select id="bd_tipo_almacenamiento" aria-label="Tipo de almacenamiento"><option value="">Almacenamiento: todos</option>
+                            {% for t in fd.tipos_almacenamiento or [] %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+                        <select id="bd_pasillo" aria-label="Pasillo"><option value="">Pasillo</option>
+                            {% for v in fd.pasillo or [] %}<option>{{ v }}</option>{% endfor %}</select>
+                        <select id="bd_estante" aria-label="Estante"><option value="">Estante</option>
+                            {% for v in fd.estante or [] %}<option>{{ v }}</option>{% endfor %}</select>
+                        <select id="bd_nivel" aria-label="Nivel"><option value="">Nivel</option>
+                            {% for v in fd.nivel or [] %}<option>{{ v }}</option>{% endfor %}</select>
+                        <label class="bd-check"><input type="checkbox" id="bd_solo_con_lugar" checked> Solo con lugar</label>
+                        <label class="bd-check"><input type="checkbox" id="bd_mismo_material"> Con el mismo material</label>
+                    </div>
+                    <div id="bdResultados" class="bd-resultados" role="listbox" aria-label="Ubicaciones"></div>
+                    <div id="bdPie" class="bd-pie"></div>
                 </div>
-                {% endfor %}
-                </div>
-                {% endif %}
             </div>
 
             <div id="avisoEntrando" style="display:none; background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
@@ -674,16 +728,13 @@ function actualizarModoCierre() {
 
     bloque.style.display = mover ? 'block' : 'none';
     aviso.style.display = mover ? 'block' : 'none';
+    if (!mover) cerrarBuscadorDestino();
     document.getElementById('destinoComun').style.display = mismo ? 'block' : 'none';
     if (bloquePorContenedor) bloquePorContenedor.style.display = mismo ? 'none' : 'block';
-    // Sólo se envía (y se exige) la elección visible: los selects deshabilitados no viajan en el form
+    // Sólo viaja la elección visible: un campo deshabilitado no se envía
     comun.disabled = !mismo;
-    comun.required = mover && mismo;
-    porContenedor.forEach(function (sel) {
-        sel.disabled = mismo;
-        sel.required = mover && !mismo;
-    });
-    const selects = mismo ? [comun] : porContenedor;
+    porContenedor.forEach(function (campo) { campo.disabled = mismo; });
+    const campos = mismo ? [comun] : porContenedor;
 
     document.querySelectorAll('.cierre-opcion').forEach(function (label) {
         const radio = label.querySelector('input[type="radio"]');
@@ -691,28 +742,210 @@ function actualizarModoCierre() {
     });
 
     if (mover) {
-        const elegidas = selects.map(function (sel) {
-            const opcion = sel.options[sel.selectedIndex];
-            return opcion && opcion.value ? opcion.text.trim() : '';
-        }).filter(Boolean);
+        const elegidas = campos.filter(c => c.value).map(c => codigoElegido(c.id));
         const unicas = Array.from(new Set(elegidas));
-        if (unicas.length === 1) {
-            resumen.textContent = unicas[0] + ' (Entrando)';
-        } else if (unicas.length > 1) {
-            resumen.textContent = unicas.length + ' ubicaciones distintas (Entrando)';
-        } else {
-            resumen.textContent = 'las ubicaciones elegidas (Entrando)';
-        }
+        if (unicas.length === 1) resumen.textContent = unicas[0] + ' (Entrando)';
+        else if (unicas.length > 1) resumen.textContent = unicas.length + ' ubicaciones distintas (Entrando)';
+        else resumen.textContent = 'las ubicaciones elegidas (Entrando)';
     } else {
         resumen.textContent = CODIGO_UBICACION_RECEPCION + ' (Disponible)';
     }
 }
 
-function filtrarTodasLasUbicaciones(texto) {
-    document.querySelectorAll('.select-destino-comun, .select-destino-contenedor').forEach(function (sel) {
-        filtrarUbicaciones(sel.id, texto);
-    });
+function codigoElegido(idCampo) {
+    const fuerte = document.querySelector('#' + idCampo + '_texto strong');
+    return fuerte ? fuerte.textContent : '';
 }
+
+function validarCierre() {
+    const radioMover = document.getElementById('modo_almacenamiento');
+    if (!radioMover || !radioMover.checked) return true;
+    const faltante = Array.from(document.querySelectorAll('.select-destino-comun, .select-destino-contenedor'))
+        .find(c => !c.disabled && !c.value);
+    if (faltante) {
+        alert('Falta elegir la ubicación destino' + (faltante.id === 'sel_ubicacion_destino' ? '.' : ' de un contenedor.'));
+        return false;
+    }
+    return true;
+}
+
+// ── Buscador de ubicaciones destino (modules/destinos.py) ──
+const URL_DESTINOS = {{ url_for('recepciones.buscar_destinos', id_recepcion=recepcion.id_recepcion)|tojson }};
+let bdCampo = null, bdContenedor = '', bdPedido = 0, bdTimer = null, bdLista = [];
+
+function formatoCarga(c) {
+    if (!c || !c.unidades) return '';
+    const n = (v, d) => Number(v).toLocaleString('es-AR', {maximumFractionDigits: d});
+    const partes = [n(c.unidades, 2) + ' u.'];
+    if (c.peso > 0) partes.push(n(c.peso, 1) + ' kg');
+    if (c.volumen > 0) partes.push(n(c.volumen, 3) + ' m³');
+    return partes.join(' · ');
+}
+document.querySelectorAll('.destino-carga[data-carga]').forEach(function (el) {
+    try { el.textContent = formatoCarga(JSON.parse(el.dataset.carga || '{}')); } catch (e) { /* sin carga */ }
+});
+
+document.addEventListener('click', function (e) {
+    const boton = e.target.closest('.destino-elegir');
+    if (boton) abrirBuscadorDestino(boton.dataset.campo, boton.dataset.contenedor, boton.dataset.rotulo);
+});
+
+function abrirBuscadorDestino(idCampo, contenedor, rotulo) {
+    bdCampo = idCampo; bdContenedor = contenedor || '';
+    document.getElementById('bdTitulo').textContent = 'Ubicación para: ' + rotulo;
+    document.getElementById('bdCarga').textContent = '';
+    document.getElementById('buscadorDestino').hidden = false;
+    document.getElementById('modalCerrarCard').classList.add('eligiendo');
+    const q = document.getElementById('bd_q');
+    q.value = '';
+    buscarDestinos();
+    q.focus();
+}
+
+function cerrarBuscadorDestino() {
+    const panel = document.getElementById('buscadorDestino');
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    document.getElementById('modalCerrarCard').classList.remove('eligiendo');
+    const boton = bdCampo && document.querySelector('.destino-elegir[data-campo="' + bdCampo + '"]');
+    if (boton) boton.focus();
+}
+
+function buscarDestinos() {
+    const params = new URLSearchParams({contenedor: bdContenedor});
+    ['q', 'zona', 'tipo_almacenamiento', 'pasillo', 'estante', 'nivel'].forEach(function (f) {
+        const v = document.getElementById('bd_' + f).value.trim();
+        if (v) params.set(f, v);
+    });
+    params.set('solo_con_lugar', document.getElementById('bd_solo_con_lugar').checked ? '1' : '0');
+    if (document.getElementById('bd_mismo_material').checked) params.set('mismo_material', '1');
+    const pedido = ++bdPedido;
+    const caja = document.getElementById('bdResultados');
+    caja.setAttribute('aria-busy', 'true');
+    // Devuelve true cuando la lista mostrada es la de esta búsqueda
+    return fetch(URL_DESTINOS + '?' + params.toString())
+        .then(r => r.json())
+        .then(function (data) {
+            if (pedido !== bdPedido) return false;           // llegó tarde: hay una búsqueda más nueva
+            caja.removeAttribute('aria-busy');
+            if (data.error) { caja.textContent = data.error; return false; }
+            document.getElementById('bdCarga').textContent = formatoCarga(data.carga);
+            mostrarDestinos(data);
+            return true;
+        })
+        .catch(function () { if (pedido === bdPedido) caja.textContent = 'Error de conexión.'; return false; });
+}
+
+function mostrarDestinos(data) {
+    const caja = document.getElementById('bdResultados');
+    const actual = document.getElementById(bdCampo).value;
+    bdLista = data.ubicaciones || [];
+    caja.innerHTML = '';
+    if (!bdLista.length) {
+        const vacio = document.createElement('div');
+        vacio.style.cssText = 'padding:14px; color:#888; font-size:.88rem;';
+        vacio.textContent = document.getElementById('bd_solo_con_lugar').checked
+            ? 'Ninguna ubicación con estos filtros tiene lugar. Probá otros filtros o destildá "Solo con lugar".'
+            : 'Ninguna ubicación cumple estos filtros.';
+        caja.appendChild(vacio);
+    }
+    bdLista.forEach(function (u) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'bd-item' + (String(u.id) === actual ? ' actual' : '');
+        item.setAttribute('role', 'option');
+        item.dataset.id = u.id;
+
+        const titulo = document.createElement('span');
+        titulo.className = 'bd-titulo';
+        const codigo = document.createElement('strong');
+        codigo.textContent = u.codigo;
+        titulo.appendChild(codigo);
+        if (u.nombre) titulo.appendChild(document.createTextNode(' — ' + u.nombre));
+        const motivo = document.createElement('span');
+        motivo.className = 'bd-motivo p' + u.prioridad;
+        motivo.textContent = u.motivo;
+        titulo.appendChild(motivo);
+
+        const meta = document.createElement('span');
+        meta.className = 'bd-meta';
+        const datos = [];
+        if (u.zona) datos.push('Zona ' + u.zona);
+        if (u.tipo_almacenamiento) datos.push(u.tipo_almacenamiento);
+        const coords = [['P', u.pasillo], ['E', u.estante], ['N', u.nivel], ['Pos', u.posicion]]
+            .filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join(' · ');
+        if (coords) datos.push(coords);
+        if (u.materiales.length) datos.push('Tiene ' + u.materiales.join(', '));
+        if (u.vacia) datos.push('Vacía');
+        meta.textContent = datos.join(' · ');
+
+        const uso = document.createElement('span');
+        uso.className = 'bd-uso';
+        if (u.limitada) {
+            const barra = document.createElement('span');
+            barra.className = 'bd-barra';
+            const despues = document.createElement('span');
+            despues.className = 'despues';
+            despues.style.width = Math.min(u.uso_despues, 100) + '%';
+            const antes = document.createElement('span');
+            antes.className = 'antes';
+            antes.style.width = Math.min(u.uso || 0, 100) + '%';
+            barra.append(despues, antes);
+            uso.appendChild(barra);
+            uso.appendChild(document.createTextNode('Ocupada ' + (u.uso || 0) + '% → ' + u.uso_despues + '%'));
+        } else {
+            uso.textContent = 'Sin límite de capacidad';
+        }
+        item.append(titulo, uso, meta);
+        caja.appendChild(item);
+    });
+    document.getElementById('bdPie').textContent = data.total > bdLista.length
+        ? `Se muestran ${bdLista.length} de ${data.total}: afiná la búsqueda con los filtros.`
+        : (data.total ? `${data.total} ubicación(es).` : '');
+}
+
+document.getElementById('bdResultados')?.addEventListener('click', function (e) {
+    const item = e.target.closest('.bd-item');
+    if (item) elegirDestino(bdLista.find(u => String(u.id) === item.dataset.id));
+});
+
+function elegirDestino(u) {
+    if (!u || !bdCampo) return;
+    document.getElementById(bdCampo).value = u.id;
+    const texto = document.getElementById(bdCampo + '_texto');
+    texto.innerHTML = '';
+    const fuerte = document.createElement('strong');
+    fuerte.textContent = u.codigo;
+    texto.append(fuerte, document.createTextNode(u.nombre ? ' — ' + u.nombre : ''));
+    document.getElementById(bdCampo + '_motivo').textContent = 'Elegida: ' + u.motivo.toLowerCase();
+    const caja = texto.closest('.destino-elegido');
+    caja.classList.remove('vacio');
+    caja.querySelector('.destino-elegir').lastChild.textContent = ' Cambiar';
+    cerrarBuscadorDestino();
+    actualizarModoCierre();
+}
+
+document.getElementById('bd_q')?.addEventListener('input', function () {
+    clearTimeout(bdTimer);
+    bdTimer = setTimeout(buscarDestinos, 250);
+});
+// Enter (o el lector, que termina con Enter o Tab) con el código exacto lo elige; si queda una sola, esa
+document.getElementById('bd_q')?.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarBuscadorDestino(); return; }
+    if (e.key !== 'Enter' && !(e.key === 'Tab' && !e.shiftKey && this.value.trim())) return;
+    e.preventDefault();
+    clearTimeout(bdTimer);
+    const codigo = this.value.trim().toUpperCase();
+    // La lista puede no estar al día con lo último que se escribió: buscar y después elegir
+    buscarDestinos().then(function (alDia) {
+        if (!alDia) return;
+        const exacta = bdLista.find(u => u.codigo.toUpperCase() === codigo);
+        if (exacta) elegirDestino(exacta);
+        else if (bdLista.length === 1) elegirDestino(bdLista[0]);
+    });
+});
+['bd_zona', 'bd_tipo_almacenamiento', 'bd_pasillo', 'bd_estante', 'bd_nivel', 'bd_solo_con_lugar', 'bd_mismo_material']
+    .forEach(function (id) { document.getElementById(id)?.addEventListener('change', buscarDestinos); });
 
 // ── Confirmar entrada al stock ────────────────────────────
 function confirmarEntrada() {
@@ -730,17 +963,6 @@ function confirmarAnular() {
 function confirmarEliminar() {
     if (!confirm('¿Desea ELIMINAR esta recepción?\nSe borrará permanentemente de la base de datos.')) return;
     document.getElementById('formEliminar').submit();
-}
-
-// ── Filtrar <select> de ubicaciones ──────────────────────
-function filtrarUbicaciones(selectId, texto) {
-    const sel = document.getElementById(selectId);
-    const t = texto.toLowerCase();
-    Array.from(sel.options).forEach(opt => {
-        if (!opt.value) return; // placeholder
-        const datos = (opt.dataset.texto || opt.text).toLowerCase();
-        opt.style.display = datos.includes(t) ? '' : 'none';
-    });
 }
 
 // ── Buscador de material (AJAX) ───────────────────────────

@@ -101,15 +101,34 @@
                     <tr><td>Cerrar</td><td>Recepción Abierta, elección de qué hacer con el material y al menos un ítem
                         con cantidad recibida mayor a cero. Con "mover a almacenamiento" se exige además una ubicación
                         de almacenamiento (tipo cuya operación no sea <code>R</code> ni <code>S</code>) distinta de la de
-                        recepción: una común para todos los contenedores (opción por defecto, campo
-                        <code>id_ubicacion_destino</code>) o una por contenedor (<code>destino[&lt;contenedor&gt;]</code>,
-                        al destildar "Todos los contenedores a la misma ubicación"). Los ítems con recibido en cero no ingresan.</td></tr>
+                        recepción y que admita entradas (<code>ubicaciones.disponible_entrada</code>): una común para todos
+                        los contenedores (opción por defecto, campo <code>id_ubicacion_destino</code>) o una por contenedor
+                        (<code>destino[&lt;contenedor&gt;]</code>, al destildar "Todos los contenedores a la misma ubicación").
+                        Los ítems con recibido en cero no ingresan.</td></tr>
                     <tr><td>Eliminar</td><td>Recepción Abierta y sin ítems.</td></tr>
                     <tr><td>Anular</td><td>Recepción Abierta. Queda en estado Anulada.</td></tr>
                     <tr><td>Confirmar entrada</td><td>Recepción Cerrada.</td></tr>
                 </tbody>
             </table>
         </div>
+        <h3>Elección del destino al cerrar</h3>
+        <p>
+            Cada campo de destino viene con una ubicación propuesta (la definida al crear la recepción o, si no hay,
+            la sugerida) y un botón para buscar otra. El buscador (<code>GET /recepciones/buscar_destinos/&lt;id&gt;</code>,
+            lógica en <code>modules/destinos.py</code>) evalúa las ubicaciones de almacenamiento activas que admiten
+            entradas contra lo que lleva el contenedor (o todos, en el destino común): unidades, peso y volumen de lo
+            recibido, con las mismas cuentas que el control de capacidad de la OMC (<code>modules/capacidad.py</code>).
+        </p>
+        <ul>
+            <li>Filtros: código o nombre (Enter o el lector con el código exacto la elige), zona, tipo de
+                almacenamiento, pasillo, estante, nivel, <em>Solo con lugar</em> (por defecto) y <em>Con el mismo
+                material</em>. Se muestran hasta 60, con el total.</li>
+            <li>Orden y sugerencia (la primera): 0) ya tiene alguno de los materiales y entra; 1) vacía en la zona donde
+                ya está el stock del material; 2) en esa zona; 3) vacía; 4) con lugar; 5) sin lugar (solo con <em>Solo con
+                lugar</em> apagado). Dentro de cada grupo, por orden de picking y código.</li>
+            <li>Cada resultado muestra zona, tipo de almacenamiento, pasillo/estante/nivel/posición, los materiales que
+                ya tiene y la ocupación antes y después de guardar (el mayor porcentaje entre los máximos definidos).</li>
+        </ul>
 
         <h2>Efecto sobre el stock</h2>
         <h3>Al cerrar</h3>

@@ -659,9 +659,53 @@ def test_la_ficha_de_una_recepcion_abierta_ofrece_cerrarla(logged_client, wms, d
     # Al cerrar se elige entre dejar el material en recepción o moverlo a almacenamiento
     assert 'name="modo" value="recepcion"' in html
     assert 'name="modo" value="almacenamiento"' in html
-    # El selector de destino sólo ofrece ubicaciones de almacenamiento (no la de recepción)
-    assert f'<option value="{datos["destino"]}"' in html
-    assert f'<option value="{datos["recep"]}"' not in html
+    # El buscador de destino sólo ofrece ubicaciones de almacenamiento (no las de recepción)
+    url = f'/recepciones/buscar_destinos/{id_recepcion}?solo_con_lugar=0&q='
+    for id_ubi, ofrecida in ((datos['destino'], True), (datos['recep'], False), (datos['otra_recep'], False)):
+        ids = [u['id'] for u in logged_client.get(url + datos['codigos'][id_ubi]).get_json()['ubicaciones']]
+        assert (id_ubi in ids) is ofrecida, id_ubi
+    assert 'id="sel_ubicacion_destino"' in html and 'name="id_ubicacion_destino"' in html
+
+
+@requires_db
+def test_destino_sugerido_con_lugar_y_el_mismo_material(logged_client, wms, datos):
+    """El buscador del cierre: solo las que tienen lugar, primero donde ya está el material, y la sugerida."""
+    id_recepcion, _ = _nueva(logged_client, datos)
+    assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=5)['ok']
+    prefijo = 'DS' + uuid.uuid4().hex[:6].upper()
+    cur = wms.cursor()
+    cur.execute("SELECT tipoubicacion FROM ubicaciones WHERE id = %s", (datos['destino'],))
+    tipo = cur.fetchone()['tipoubicacion']
+    ids = {}
+    for nombre, capacidad, entrada in (('CHICA', 3, 1), ('CONMAT', 100, 1), ('VACIA', 0, 1), ('SINENTRADA', 0, 0)):
+        cur.execute("""INSERT INTO ubicaciones (codigo, descipcion, tipoubicacion, capacidad_maxima, ocupado, orden_picking,
+                                                disponible_entrada, activo, tenant_id)
+                       VALUES (%s, %s, %s, %s, 0, 0, %s, 1, %s)""",
+                    (f'{prefijo}-{nombre}', nombre, tipo, capacidad, entrada, datos['tenant']))
+        ids[nombre] = cur.lastrowid
+    cur.execute("INSERT INTO stockcontable (Ubicacion, Material, StockTotal, StockDisponible, IDContenedor, tenant_id) "
+                "VALUES (%s, %s, 10, 10, %s, %s)", (ids['CONMAT'], datos['material'], prefijo, datos['tenant']))
+    wms.commit()
+    try:
+        url = f'/recepciones/buscar_destinos/{id_recepcion}?q={prefijo}'
+        r = logged_client.get(url).get_json()
+        assert r['carga']['unidades'] == 5
+        # CHICA no tiene lugar (5 > 3) y SINENTRADA no admite entradas; primero la que ya tiene el material
+        assert [(u['id'], u['motivo']) for u in r['ubicaciones']] == [
+            (ids['CONMAT'], 'Ya tiene el material'), (ids['VACIA'], 'Vacía')]
+        assert r['ubicaciones'][0]['materiales'] == [datos['mat_codigos'][datos['material']]]
+        todas = logged_client.get(url + '&solo_con_lugar=0').get_json()['ubicaciones']
+        assert [u['id'] for u in todas] == [ids['CONMAT'], ids['VACIA'], ids['CHICA']]
+        assert todas[-1]['entra'] is False and todas[-1]['uso_despues'] == 167
+        assert [u['id'] for u in logged_client.get(url + '&mismo_material=1').get_json()['ubicaciones']] == [ids['CONMAT']]
+        # El cierre tampoco acepta una ubicación sin entrada
+        mensajes = _cerrar(logged_client, id_recepcion, ids['SINENTRADA'])
+        assert any('no admite entradas' in m for m in mensajes), mensajes
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Abierta'
+    finally:
+        cur.execute("DELETE FROM stockcontable WHERE IDContenedor = %s", (prefijo,))
+        cur.execute("DELETE FROM ubicaciones WHERE codigo LIKE %s", (prefijo + '%',))
+        wms.commit()
 
 
 @requires_db
