@@ -227,7 +227,10 @@ function confirmarCierreMovil(form) {
 actualizarModoMovil();
 
 document.getElementById('scan-barcode').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') { e.preventDefault(); buscarBarcode(); }
+    // Enter, o Tab con un código escrito (hay lectores que terminan la lectura con Tab)
+    if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && this.value.trim() !== '')) {
+        e.preventDefault(); buscarBarcode();
+    }
 });
 </script>
 {% endblock %}

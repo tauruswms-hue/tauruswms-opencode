@@ -735,8 +735,8 @@ document.getElementById('inp_buscar_mat')?.addEventListener('input', function() 
 document.getElementById('inp_buscar_mat')?.addEventListener('keydown', function(e) {
     const dd = document.getElementById('dropdown_mat');
     if (e.key === 'Escape') { cerrarDropdown(); return; }
-    if (e.key === 'Enter') {
-        // Enter elige lo marcado; si no hay nada marcado, el único resultado o, si no, busca el
+    if (confirmaCodigo(e, this)) {
+        // Enter o Tab eligen lo marcado; si no hay nada marcado, el único resultado o, si no, buscan el
         // código exacto ya mismo (un código de barras escrito o leído completo, sin esperar la lista)
         e.preventDefault();
         const abierto = dd && dd.style.display !== 'none';
@@ -759,6 +759,12 @@ document.getElementById('inp_buscar_mat')?.addEventListener('keydown', function(
         moverSeleccion(e.key === 'ArrowDown' ? 1 : -1);
     }
 });
+
+// Enter, o Tab con un código escrito (Shift+Tab y Tab con el campo vacío siguen moviendo el foco):
+// muchos lectores terminan la lectura con Tab en lugar de Enter.
+function confirmaCodigo(e, input) {
+    return e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && input.value.trim() !== '');
+}
 
 // Búsqueda exacta por código: material, o {error: motivo} (no existe, no es del proveedor, inactivo)
 function buscarPorCodigo(codigo) {
@@ -917,7 +923,7 @@ document.addEventListener('pointerdown', function(e) {
 
 // ── Lector de código de barras ────────────────────────────
 document.getElementById('inp_scanner')?.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') {
+    if (confirmaCodigo(e, this)) {
         e.preventDefault();
         const barcode = this.value.trim();
         if (!barcode) return;

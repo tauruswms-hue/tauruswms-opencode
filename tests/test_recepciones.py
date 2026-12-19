@@ -667,3 +667,13 @@ def test_la_ficha_busca_el_codigo_exacto_con_enter():
     """Enter en el buscador busca el código exacto sin esperar la lista (antes no hacía nada)."""
     html = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
     assert 'buscarPorCodigo(q)' in html and "(mat && mat.error)" in html
+
+
+def test_tab_con_un_codigo_escrito_busca_el_material():
+    """Tab con un código escrito busca igual que Enter (hay lectores que terminan con Tab), en la ficha y en el móvil."""
+    raiz = Path(__file__).resolve().parents[1] / 'templates'
+    ficha = (raiz / 'recepciones_ver.html').read_text(encoding='utf-8')
+    assert "e.key === 'Tab' && !e.shiftKey" in ficha
+    assert ficha.count('if (confirmaCodigo(e, this))') == 2          # buscador y lector
+    movil = (raiz / 'movil_recepcion_detalle.html').read_text(encoding='utf-8')
+    assert "e.key === 'Tab' && !e.shiftKey" in movil
