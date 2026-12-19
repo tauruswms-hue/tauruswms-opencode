@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Guardado {{ guardado.numero }}{% endblock %}
+
+{% block content %}
+{% set todos = bandejas.values() | sum(start=[]) %}
+{% set hechos = todos | selectattr('estado', 'equalto', 'Guardado') | list | length %}
+<style>
+.vlm { padding: 12px 20px; max-width: 1100px; margin: auto; }
+.vlm-header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vlm-header h2 { margin: 0; font-size: 1.25rem; }
+.vlm-sub { color: #666; font-size: .9rem; margin-left: 6px; font-weight: normal; }
+.vlm-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vlm-acciones a { padding: 7px 14px; border-radius: 4px; text-decoration: none; color: white; font-size: .9rem; }
+.vlm-progreso { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; }
+.vlm-barra { height: 8px; background: #eceff1; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.vlm-barra span { display: block; height: 100%; background: #27ae60; }
+.vlm-bandeja { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; border-left: 4px solid #6c3483; }
+.vlm-bandeja.lista { border-left-color: #27ae60; }
+.vlm-bandeja-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+.vlm-bandeja-cab h3 { margin: 0; font-size: 1.05rem; color: #4a235a; }
+.vlm-bandeja.lista .vlm-bandeja-cab h3 { color: #1e7a46; }
+.vlm-indicacion { color: #555; font-size: .88rem; }
+.vlm-renglon { display: grid; grid-template-columns: 120px minmax(0, 1fr) 110px auto; gap: 6px 14px; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid #f4f4f4; }
+.vlm-renglon:last-child { border-bottom: none; }
+.vlm-comp { font-size: 1.15rem; font-weight: bold; color: #4a235a; }
+.vlm-comp small { display: block; font-size: .72rem; font-weight: normal; color: #888; }
+.vlm-mat { min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.vlm-mat small { display: block; color: #777; font-size: .8rem; }
+.vlm-cant { font-size: 1.1rem; font-weight: bold; text-align: right; color: #1a365d; }
+.vlm-cant small { display: block; font-size: .75rem; font-weight: normal; color: #777; }
+.vlm-botones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.vlm-botones button { border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer; color: white; white-space: nowrap; font-size: .88rem; }
+.vlm-hecho { color: #1e7a46; font-size: .85rem; text-align: right; }
+@media (max-width: 768px) {
+    .vlm { padding: 8px 10px; }
+    .vlm-renglon { grid-template-columns: 90px minmax(0, 1fr) auto; }
+    .vlm-botones, .vlm-hecho { grid-column: 1 / -1; justify-content: stretch; text-align: left; }
+    .vlm-botones button { flex: 1 1 calc(50% - 6px); }
+}
+</style>
+<div class="vlm">
+    <div class="vlm-header">
+        <h2><i class="fas fa-th"></i> Guardado {{ guardado.numero }}
+            <span style="background:{{ '#f39c12' if guardado.estado == 'Pendiente' else '#27ae60' }}; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">{{ guardado.estado }}</span>
+            <span class="vlm-sub">{{ guardado.equipo }}{% if guardado.recepcion_numero %} · recepción {{ guardado.recepcion_numero }}{% endif %}</span>
+        </h2>
+        <div class="vlm-acciones">
+            {% if guardado.id_recepcion %}
+            <a href="{{ url_for('recepciones.ver', id_recepcion=guardado.id_recepcion) }}" style="background:#7f8c8d;">
+                <i class="fas fa-arrow-left"></i> Volver a la recepción</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="vlm-progreso" aria-live="polite">
+        <strong>{{ hechos }} de {{ todos|length }}</strong> renglón(es) guardado(s)
+        {% if guardado.estado == 'Confirmado' %} · Confirmado por {{ guardado.usuario_confirmacion }}
+        {{ guardado.fecha_confirmacion.strftime('%d/%m/%Y %H:%M') if guardado.fecha_confirmacion else '' }}{% endif %}
+        <div class="vlm-barra"><span style="width:{{ (hechos * 100 / (todos|length)) | round | int if todos else 0 }}%"></span></div>
+    </div>
+
+    {% for bandeja, renglones in bandejas.items() %}
+    {% set pendientes = renglones | selectattr('estado', 'equalto', 'Pendiente') | list | length %}
+    <section class="vlm-bandeja{% if not pendientes %} lista{% endif %}" aria-label="Bandeja {{ bandeja }}">
+        <div class="vlm-bandeja-cab">
+            <h3>{% if not pendientes %}<i class="fas fa-check-circle"></i> {% endif %}Bandeja {{ bandeja }}</h3>
+            <span class="vlm-indicacion">
+                {% if pendientes %}Llamá la bandeja {{ bandeja }} desde la consola del {{ guardado.equipo }} y guardá
+                {{ pendientes }} renglón(es).{% else %}Lista: ya podés devolver la bandeja.{% endif %}</span>
+        </div>
+        {% for r in renglones %}
+        <div class="vlm-renglon" id="renglon-{{ r.id }}">
+            <div class="vlm-comp">{{ r.compartimento or r.ubicacion_codigo }}<small>{{ r.ubicacion_codigo }}</small></div>
+            <div class="vlm-mat"><strong>{{ r.material_codigo }}</strong> — {{ r.material_nombre }}
+                <small>{% if r.lote and r.lote|upper != 'UNICO' %}Lote/Serie {{ r.lote }} · {% endif %}{% if r.fecha_vencimiento %}Vence {{ r.fecha_vencimiento.strftime('%d/%m/%Y') }} · {% endif %}{{ r.tipo_stock }} · contenedor {{ r.id_contenedor_origen }}</small></div>
+            <div class="vlm-cant">{{ '{:,.4f}'.format(r.cantidad|float).rstrip('0').rstrip('.').replace(',', '.') }}<small>{{ r.unidad_nombre or 'u.' }}</small></div>
+            {% if r.estado == 'Pendiente' %}
+            <div class="vlm-botones">
+                <button type="button" class="btn-guardar-vlm" data-id="{{ r.id }}" data-modo="vaciar" style="background:#6c3483;"
+                        title="La mercadería se acomoda suelta en el compartimento (queda en el contenedor del compartimento)">
+                    <i class="fas fa-box-open"></i> Vaciar en el compartimento</button>
+                <button type="button" class="btn-guardar-vlm" data-id="{{ r.id }}" data-modo="caja" style="background:#2e86c1;"
+                        title="La caja o cubeta se guarda entera y conserva el contenedor {{ r.id_contenedor_origen }}">
+                    <i class="fas fa-box"></i> Entra la caja</button>
+            </div>
+            {% else %}
+            <div class="vlm-hecho"><i class="fas fa-check"></i>
+                {{ 'Vaciado' if r.modo == 'vaciar' else 'Caja entera' }} · {{ r.id_contenedor_destino }}<br>
+                <span style="color:#888;">{{ r.usuario_guardado }} {{ r.fecha_guardado.strftime('%d/%m %H:%M') if r.fecha_guardado else '' }}</span></div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% endfor %}
+</div>
+
+<script>
+const URL_GUARDAR_VLM = {{ url_for('recepciones.guardar_vlm', id_recepcion=guardado.id_recepcion or 0, id_guardado=guardado.id_guardado)|tojson }};
+document.addEventListener('click', function (e) {
+    const boton = e.target.closest('.btn-guardar-vlm');
+    if (!boton) return;
+    const fila = boton.closest('.vlm-renglon');
+    fila.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    fetch(URL_GUARDAR_VLM, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id_detalle: Number(boton.dataset.id), modo: boton.dataset.modo})
+    })
+    .then(r => r.json())
+    .then(function (resp) {
+        if (!resp.ok) {
+            alert(resp.msg || 'No se pudo registrar el guardado.');
+            fila.querySelectorAll('button').forEach(b => { b.disabled = false; });
+            return;
+        }
+        location.reload();
+    })
+    .catch(function () {
+        alert('Error de conexión.');
+        fila.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    });
+});
+</script>
+{% endblock %}

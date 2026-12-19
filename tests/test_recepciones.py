@@ -35,6 +35,7 @@ def wms(usuario_wms):
     for r in cur.fetchall():
         cur.execute("DELETE FROM omc_contenedores WHERE id_omc IN (SELECT id_omc FROM omc WHERE id_recepcion = %s)", (r['id_recepcion'],))
         cur.execute("DELETE FROM omc WHERE id_recepcion = %s", (r['id_recepcion'],))
+        cur.execute("DELETE FROM vlm_guardados WHERE id_recepcion = %s", (r['id_recepcion'],))         # arrastra el detalle
         cur.execute("DELETE FROM recepciones_cabecera WHERE id_recepcion = %s", (r['id_recepcion'],))   # arrastra el detalle
     cur.execute("DELETE FROM materiales WHERE codigo LIKE %s", (patron,))                               # arrastra material_proveedor
     cur.execute("DELETE FROM proveedores WHERE codigo LIKE %s", (patron,))
@@ -789,3 +790,152 @@ def test_tab_con_un_codigo_escrito_busca_el_material():
     assert ficha.count('if (confirmaCodigo(e, this))') == 2          # buscador y lector
     movil = (raiz / 'movil_recepcion_detalle.html').read_text(encoding='utf-8')
     assert "e.key === 'Tab' && !e.shiftKey" in movil
+
+
+# --- Guardado en VLM / carrusel (modules/vlm.py) ---
+
+def _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2, capacidad=10):
+    """Un tipo de almacenamiento automatizado y los compartimentos de un equipo generados desde Ubicaciones."""
+    cur = wms.cursor()
+    codigo = _codigo()
+    cur.execute("INSERT INTO tipos_almacenamiento (codigo, nombre, automatizado, activo, tenant_id) "
+                "VALUES (%s, 'VLM de prueba', 1, 1, %s)", (codigo, datos['tenant']))
+    id_almac = cur.lastrowid
+    cur.execute("SELECT tipoubicacion FROM ubicaciones WHERE id = %s", (datos['destino'],))
+    tipo = cur.fetchone()['tipoubicacion']
+    wms.commit()
+    equipo = PREFIJO + uuid.uuid4().hex[:6].upper()
+    logged_client.post('/ubicaciones/generar', data={
+        'equipo': equipo.lower(), 'bandejas': bandejas, 'compartimentos': compartimentos,
+        'id_tipo_almacenamiento': id_almac, 'id_tipoubicacion': tipo, 'capacidad_maxima': capacidad})
+    return equipo, id_almac, tipo, _flashes(logged_client)
+
+
+@requires_db
+def test_generar_compartimentos_de_un_vlm(logged_client, wms, datos):
+    equipo, id_almac, tipo, mensajes = _equipo_vlm(logged_client, wms, datos, bandejas=3, compartimentos=2)
+    try:
+        assert mensajes == [f'{equipo}: 6 compartimento(s) creado(s).']
+        wms.commit()
+        cur = wms.cursor()
+        cur.execute("""SELECT codigo, pasillo, estante, posicion, capacidad_maxima FROM ubicaciones
+                       WHERE pasillo = %s ORDER BY orden_picking""", (equipo,))
+        filas = cur.fetchall()
+        assert [f['codigo'] for f in filas][:3] == [f'{equipo}-B01-C01', f'{equipo}-B01-C02', f'{equipo}-B02-C01']
+        assert (filas[-1]['pasillo'], filas[-1]['estante'], filas[-1]['posicion'], float(filas[-1]['capacidad_maxima'])) == (
+            equipo, 'B03', 'C02', 10.0)
+        # Volver a generar con más bandejas solo agrega las nuevas
+        logged_client.post('/ubicaciones/generar', data={'equipo': equipo, 'bandejas': 4, 'compartimentos': 2,
+                                                         'id_tipo_almacenamiento': id_almac, 'id_tipoubicacion': tipo})
+        assert _flashes(logged_client) == [f'{equipo}: 2 compartimento(s) creado(s); 6 ya existían y no se tocaron.']
+        # El tipo de almacenamiento tiene que ser automatizado y el código del equipo, simple
+        cur.execute("UPDATE tipos_almacenamiento SET automatizado = 0 WHERE id = %s", (id_almac,))
+        wms.commit()
+        for datos_malos, error in (({'id_tipo_almacenamiento': id_almac}, 'automatizado'),
+                                   ({'equipo': 'VLM 1'}, 'sin espacios'), ({'bandejas': 0}, 'entre 1 y 999')):
+            form = {'equipo': equipo, 'bandejas': 1, 'compartimentos': 1, 'id_tipoubicacion': tipo,
+                    'id_tipo_almacenamiento': id_almac, **datos_malos}
+            logged_client.post('/ubicaciones/generar', data=form)
+            assert any(error in m for m in _flashes(logged_client)), datos_malos
+    finally:
+        cur = wms.cursor()
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
+def test_cerrar_en_un_vlm_y_guardar_bandeja_por_bandeja(logged_client, wms, datos):
+    """Cada renglón va a un compartimento con lugar; se confirma con "caja" o "vaciar" y al final queda Confirmada."""
+    equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2, capacidad=10)
+    try:
+        id_recepcion, _ = _nueva(logged_client, datos)
+        principal = _recepcion(wms, id_recepcion)['id_contenedor']
+        otro = 'V' + uuid.uuid4().hex[:7].upper()
+        assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=8)['ok']
+        assert _item(logged_client, id_recepcion, datos['material_lote'], lote='L-1', cantidad_recibida=6)['ok']
+        assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=2, id_contenedor=otro)['ok']
+
+        # El buscador de la opción "mover" no ofrece compartimentos del equipo
+        r = logged_client.get(f'/recepciones/buscar_destinos/{id_recepcion}?solo_con_lugar=0&q={equipo}').get_json()
+        assert r['ubicaciones'] == []
+        html = logged_client.get(f'/recepciones/ver/{id_recepcion}').get_data(as_text=True)
+        assert 'name="modo" value="vlm"' in html and f'<option value="{equipo}">' in html
+
+        logged_client.post(f'/recepciones/cerrar/{id_recepcion}', data={'modo': 'vlm', 'equipo': equipo})
+        assert any('Guardado GVL-' in m for m in _flashes(logged_client))
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Cerrada'
+        wms.commit()
+        cur = wms.cursor()
+        cur.execute("SELECT id_guardado, numero, estado FROM vlm_guardados WHERE id_recepcion = %s", (id_recepcion,))
+        guardado = cur.fetchone()
+        cur.execute("""SELECT d.id, d.bandeja, u.codigo, d.id_material, d.cantidad, d.id_contenedor_origen
+                       FROM vlm_guardados_detalle d JOIN ubicaciones u ON u.id = d.id_ubicacion
+                       WHERE d.id_guardado = %s ORDER BY d.id""", (guardado['id_guardado'],))
+        renglones = cur.fetchall()
+        # 8 + 2 del mismo material: el segundo va al mismo compartimento (entra justo: 10); el lote, a otro
+        asignados = {(r['id_material'], r['id_contenedor_origen']): r['codigo'] for r in renglones}
+        assert asignados[(datos['material'], principal)] == asignados[(datos['material'], otro)] == f'{equipo}-B01-C01'
+        assert asignados[(datos['material_lote'], principal)] == f'{equipo}-B01-C02'       # misma bandeja
+        assert {r['bandeja'] for r in renglones} == {'B01'}
+        # Saliendo en recepción y Entrando en el compartimento (con el contenedor original)
+        cur.execute("""SELECT SUM(StockSaliendo) AS s FROM stockcontable WHERE Ubicacion = %s
+                       AND Material IN (%s, %s)""", (datos['recep'], datos['material'], datos['material_lote']))
+        assert float(cur.fetchone()['s']) == 16
+        url = f'/recepciones/cerrar/{id_recepcion}/vlm/{guardado["id_guardado"]}'
+        pagina = logged_client.get(url).get_data(as_text=True)
+        assert 'Bandeja B01' in pagina and guardado['numero'] in pagina
+        # Confirmar entrada directo no: se confirma guardando
+        logged_client.post(f'/recepciones/confirmar_stock/{id_recepcion}')
+        assert any('guardando en el VLM' in m for m in _flashes(logged_client))
+
+        por_clave = {(r['id_material'], r['id_contenedor_origen']): r['id'] for r in renglones}
+        caja = logged_client.post(url + '/guardar', json={'id_detalle': por_clave[(datos['material'], otro)], 'modo': 'caja'}).get_json()
+        assert caja['ok'] and caja['destino'] == otro and caja['pendientes'] == 2
+        repetido = logged_client.post(url + '/guardar', json={'id_detalle': por_clave[(datos['material'], otro)], 'modo': 'caja'}).get_json()
+        assert repetido['ok'] is False and 'ya se guardó' in repetido['msg']
+        vaciar = logged_client.post(url + '/guardar', json={'id_detalle': por_clave[(datos['material'], principal)],
+                                                            'modo': 'vaciar'}).get_json()
+        assert vaciar['ok'] and vaciar['destino'].startswith('VC') and len(vaciar['destino']) == 10
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Cerrada'
+        ultimo = logged_client.post(url + '/guardar', json={'id_detalle': por_clave[(datos['material_lote'], principal)],
+                                                            'modo': 'vaciar'}).get_json()
+        assert ultimo['ok'] and ultimo['pendientes'] == 0
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Confirmada'
+        wms.commit()
+        cur.execute("SELECT estado FROM vlm_guardados WHERE id_guardado = %s", (guardado['id_guardado'],))
+        assert cur.fetchone()['estado'] == 'Confirmado'
+        # El stock: nada en recepción; en el compartimento C01, la caja (2) y lo vaciado (8); en C02, el lote
+        cur.execute("""SELECT u.codigo, sc.IDContenedor, sc.Lote, sc.StockTotal, sc.StockDisponible, sc.StockEntrando,
+                              sc.StockSaliendo
+                       FROM stockcontable sc JOIN ubicaciones u ON u.id = sc.Ubicacion
+                       WHERE sc.Material IN (%s, %s) ORDER BY u.codigo, sc.StockTotal""",
+                    (datos['material'], datos['material_lote']))
+        stock = [(f['codigo'], f['IDContenedor'], f['Lote'], float(f['StockTotal']), float(f['StockDisponible']),
+                  float(f['StockEntrando']), float(f['StockSaliendo'])) for f in cur.fetchall()]
+        assert stock == [(f'{equipo}-B01-C01', otro, 'UNICO', 2, 2, 0, 0),
+                         (f'{equipo}-B01-C01', vaciar['destino'], 'UNICO', 8, 8, 0, 0),
+                         (f'{equipo}-B01-C02', ultimo['destino'], 'L-1', 6, 6, 0, 0)]
+    finally:
+        cur = wms.cursor()
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
+def test_un_vlm_sin_lugar_no_cierra_la_recepcion(logged_client, wms, datos):
+    equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=1, compartimentos=1, capacidad=5)
+    try:
+        id_recepcion, _ = _nueva(logged_client, datos)
+        assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=6)['ok']
+        logged_client.post(f'/recepciones/cerrar/{id_recepcion}', data={'modo': 'vlm', 'equipo': equipo})
+        assert any('no tiene un compartimento libre con lugar' in m for m in _flashes(logged_client))
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Abierta'
+        wms.commit()
+        cur = wms.cursor()
+        cur.execute("SELECT COUNT(*) AS n FROM vlm_guardados WHERE id_recepcion = %s", (id_recepcion,))
+        assert cur.fetchone()['n'] == 0
+    finally:
+        cur = wms.cursor()
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+

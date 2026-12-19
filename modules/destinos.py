@@ -4,6 +4,9 @@ Para cada contenedor de la recepción se calcula lo que lleva (unidades, peso y 
 recibido, con las mismas cuentas que `modules/capacidad.py`) y se evalúan las ubicaciones de
 almacenamiento activas que admiten entradas:
 
+Los compartimentos de un VLM o carrusel (tipo de almacenamiento automatizado) no se ofrecen: se
+guardan con la opción propia del cierre (modules/vlm.py).
+
 - `entra`: lo del contenedor cabe en todos los máximos definidos (0 = sin límite). Es la misma
   regla que `capacidad.verificar` aplica al crear la OMC, así que lo que se ofrece no se rechaza
   después (salvo que otra operación ocupe el lugar en el medio).
@@ -62,20 +65,15 @@ def carga_por_contenedor(cursor, recepcion, tenant_id):
 def opciones_filtros(cursor, tenant_id):
     """Valores para los filtros del buscador: zonas, tipos de almacenamiento, pasillos y niveles en uso."""
     base = """FROM ubicaciones u JOIN tipoubicacion t ON u.tipoubicacion = t.id
+              LEFT JOIN tipos_almacenamiento ta ON ta.id = u.id_tipo_almacenamiento
               WHERE u.activo = 1 AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S')
-                AND (%s IS NULL OR u.tenant_id = %s)"""
+                AND COALESCE(ta.automatizado, 0) = 0 AND (%s IS NULL OR u.tenant_id = %s)"""
     p = (tenant_id, tenant_id)
-    cursor.execute("""SELECT DISTINCT z.id, z.codigo, z.nombre FROM ubicaciones u
-                      JOIN zonas z ON z.id = u.id_zona
-                      JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                      WHERE u.activo = 1 AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S')
-                        AND (%s IS NULL OR u.tenant_id = %s) ORDER BY z.codigo""", p)
+    cursor.execute(f"""SELECT DISTINCT z.id, z.codigo, z.nombre {base.replace('FROM ubicaciones u',
+                                                                       'FROM ubicaciones u JOIN zonas z ON z.id = u.id_zona')}
+                      ORDER BY z.codigo""", p)
     zonas = cursor.fetchall()
-    cursor.execute("""SELECT DISTINCT ta.id, ta.nombre FROM ubicaciones u
-                       JOIN tipos_almacenamiento ta ON ta.id = u.id_tipo_almacenamiento
-                       JOIN tipoubicacion t ON u.tipoubicacion = t.id
-                       WHERE u.activo = 1 AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S')
-                         AND (%s IS NULL OR u.tenant_id = %s) ORDER BY ta.nombre""", p)
+    cursor.execute(f"""SELECT DISTINCT ta.id, ta.nombre {base} AND ta.id IS NOT NULL ORDER BY ta.nombre""", p)
     tipos = cursor.fetchall()
     valores = {}
     for campo in ('pasillo', 'estante', 'nivel'):
@@ -118,7 +116,7 @@ def candidatas(cursor, tenant_id, carga, id_ubicacion_recep, filtros=None):
         JOIN tipoubicacion t ON u.tipoubicacion = t.id
         LEFT JOIN zonas z ON z.id = u.id_zona
         LEFT JOIN tipos_almacenamiento ta ON ta.id = u.id_tipo_almacenamiento
-        WHERE u.activo = 1 AND COALESCE(u.disponible_entrada, 1) <> 0
+        WHERE u.activo = 1 AND COALESCE(u.disponible_entrada, 1) <> 0 AND COALESCE(ta.automatizado, 0) = 0
           AND COALESCE(UPPER(TRIM(t.operacion)), '') NOT IN ('R', 'S') AND u.id <> %s
           AND (%s IS NULL OR u.tenant_id = %s){extra}
     """, params)

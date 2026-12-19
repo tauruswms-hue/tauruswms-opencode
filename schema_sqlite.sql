@@ -163,6 +163,7 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicac
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/importar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/exportar/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/plantilla/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/generar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion/guardar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion/eliminar/*');
@@ -835,6 +836,49 @@ CREATE TABLE IF NOT EXISTS "omc_contenedores" (
     FOREIGN KEY ("id_ubicacion_origen") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_omc_cont_tenant" ON "omc_contenedores" ("tenant_id");
+
+-- --- vlm_guardados ---;
+CREATE TABLE IF NOT EXISTS "vlm_guardados" (
+    "id_guardado" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "numero" TEXT NOT NULL,
+    "equipo" TEXT NOT NULL,
+    "id_recepcion" INTEGER,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario_creacion" TEXT,
+    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
+    "usuario_confirmacion" TEXT,
+    "fecha_confirmacion" TEXT,
+    "tenant_id" INTEGER,
+    UNIQUE ("numero", "tenant_id"),
+    FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_guardados_recepcion" ON "vlm_guardados" ("id_recepcion");
+CREATE INDEX IF NOT EXISTS "idx_vlm_guardados_tenant" ON "vlm_guardados" ("tenant_id");
+
+-- --- vlm_guardados_detalle ---;
+CREATE TABLE IF NOT EXISTS "vlm_guardados_detalle" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_guardado" INTEGER NOT NULL,
+    "bandeja" TEXT,
+    "id_ubicacion" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" TEXT NOT NULL,
+    "tipo_stock" TEXT NOT NULL,
+    "fecha_vencimiento" TEXT,
+    "cantidad" REAL NOT NULL,
+    "id_contenedor_origen" TEXT NOT NULL,
+    "id_contenedor_destino" TEXT,
+    "modo" TEXT,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario_guardado" TEXT,
+    "fecha_guardado" TEXT,
+    "tenant_id" INTEGER,
+    FOREIGN KEY ("id_guardado") REFERENCES "vlm_guardados" ("id_guardado") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("id_ubicacion") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
+CREATE INDEX IF NOT EXISTS "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (

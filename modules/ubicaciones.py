@@ -2,10 +2,13 @@ from flask import (
     Blueprint,
     flash,
     jsonify,
+    redirect,
     render_template,
     request,
+    url_for,
 )
 
+from modules import vlm
 from modules.batch_utils import (
     DatoInvalido,
     export_csv,
@@ -303,7 +306,7 @@ def listar():
             tipos = cursor.fetchall()
 
             # Con los inactivos: la ficha los oculta, salvo el que la ubicación ya tiene
-            cursor.execute("""SELECT id, codigo, nombre, activo FROM tipos_almacenamiento
+            cursor.execute("""SELECT id, codigo, nombre, activo, automatizado FROM tipos_almacenamiento
                               WHERE (%s IS NULL OR tenant_id = %s) ORDER BY codigo""", (tenant_id, tenant_id))
             tipos_almacenamiento = cursor.fetchall()
 
@@ -323,6 +326,30 @@ def listar():
                                largos=LARGOS)
     finally:
         conn.close()
+
+
+@ubicaciones_bp.route('/ubicaciones/generar', methods=['POST'])
+def generar():
+    """Genera los compartimentos de un VLM o carrusel (<equipo>-B<nn>-C<nn>, modules/vlm.py)."""
+    tenant_id = get_tenant_filter()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            creados, existentes = vlm.generar(cursor, tenant_id, request.form.to_dict())
+        conn.commit()
+        equipo = (request.form.get('equipo') or '').strip().upper()
+        flash(f"{equipo}: {creados} compartimento(s) creado(s)"
+              + (f"; {existentes} ya existían y no se tocaron." if existentes else "."),
+              "success" if creados else "warning")
+    except DatoInvalido as e:
+        conn.rollback()
+        flash(str(e), "danger")
+    except Exception as e:
+        conn.rollback()
+        flash(error_interno('No se pudieron generar los compartimentos', e), "danger")
+    finally:
+        conn.close()
+    return redirect(url_for('ubicaciones.listar', q=(request.form.get('equipo') or '').strip().upper()))
 
 
 @ubicaciones_bp.route('/ubicaciones/guardar', methods=['POST'])

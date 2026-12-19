@@ -101,8 +101,9 @@ BASES = [
              'tablas': ['stockcontable', 'stock_movimientos']},
             {'id': 'recepciones', 'titulo': 'Recepciones',
              'desc': 'El ingreso de mercadería: una cabecera por recepción (proveedor, ubicación de recepción y de '
-                     'destino) y un renglón de detalle por material.',
-             'tablas': ['recepciones_cabecera', 'recepciones_detalle']},
+                     'destino) y un renglón de detalle por material. Si se guarda en un VLM o carrusel, el guardado '
+                     'asigna cada renglón a un compartimento del equipo.',
+             'tablas': ['recepciones_cabecera', 'recepciones_detalle', 'vlm_guardados', 'vlm_guardados_detalle']},
             {'id': 'pedidos', 'titulo': 'Pedidos',
              'desc': 'Lo que piden los clientes: una cabecera por pedido (cliente, clase, ruta y transporte) y un '
                      'renglón de detalle por material.',

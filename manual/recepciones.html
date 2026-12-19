@@ -58,8 +58,23 @@
         <ol>
             <li><strong>Mantener en la ubicación de recepción</strong>: la mercadería queda disponible en el acto en el lugar donde se descargó. No se genera ningún movimiento pendiente y la recepción queda <strong>Confirmada</strong>.</li>
             <li><strong>Mover a una ubicación de almacenamiento</strong>: el sistema propone una ubicación destino y te dice por qué (por ejemplo, <em>Ya tiene el material</em> o <em>Vacía, en la zona del material</em>). Si querés otra, tocá <strong>Cambiar</strong>: podés buscar por código o nombre (o leer la etiqueta de la ubicación), filtrar por zona, tipo de almacenamiento, pasillo, estante y nivel, y ver cuánto se ocuparía cada una. Por defecto solo aparecen las que tienen lugar para lo que vas a guardar; destildá <strong>Solo con lugar</strong> para verlas todas, o marcá <strong>Con el mismo material</strong> para juntarlo con lo que ya hay. Si la recepción tiene varios contenedores, por defecto van todos a la misma ubicación; destildá <strong>Todos los contenedores a la misma ubicación</strong> para elegir una por contenedor. La mercadería queda en tránsito y se genera un <a href="movimientos.html">movimiento pendiente</a> por cada destino distinto; la recepción queda <strong>Cerrada</strong> hasta que los confirmes todos.</li>
+            <li><strong>Guardar en un VLM / Carrusel</strong>: elegí el equipo. El sistema reparte cada material en un compartimento con lugar (primero donde ya está ese material con el mismo lote, después los libres de las bandejas que ya vas a llamar) y te lleva a la pantalla del guardado. La recepción queda <strong>Cerrada</strong> hasta guardar todo (ver <a href="#guardar-en-el-vlm">Guardar en el VLM</a>).</li>
         </ol>
-        <p>La opción elegida (mantener o mover) vale para todos los materiales de la recepción.</p>
+        <p>La opción elegida vale para todos los materiales de la recepción.</p>
+
+        <h2 id="guardar-en-el-vlm">Guardar en el VLM o carrusel</h2>
+        <p>La pantalla del guardado muestra lo que hay que guardar agrupado por <strong>bandeja</strong>. Para cada bandeja:</p>
+        <ol>
+            <li>Llamá la bandeja desde la consola del equipo.</li>
+            <li>Para cada renglón, poné la mercadería en el <strong>compartimento</strong> indicado (C01, C02...) y tocá cómo la guardaste:
+                <ul>
+                    <li><strong>Vaciar en el compartimento</strong>: la sacaste de la caja o pallet y la acomodaste suelta.</li>
+                    <li><strong>Entra la caja</strong>: la caja o cubeta entra entera y conserva su número de contenedor.</li>
+                </ul>
+            </li>
+            <li>Cuando todos los renglones de la bandeja están guardados, la bandeja aparece en verde: ya podés devolverla.</li>
+        </ol>
+        <p>Con el último renglón, la recepción pasa a <strong>Confirmada</strong> y la mercadería queda disponible en los compartimentos. Al guardado se vuelve desde el botón <strong>Guardar en …</strong> de la recepción.</p>
 
         <h2>Dejar el stock disponible</h2>
         <p>Si elegiste <strong>mantener el material en recepción</strong>, ya está disponible: no hay nada más que hacer.</p>

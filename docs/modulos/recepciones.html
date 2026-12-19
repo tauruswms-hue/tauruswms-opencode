@@ -111,6 +111,35 @@
                 </tbody>
             </table>
         </div>
+        <h3>Guardado en VLM / carrusel</h3>
+        <p>
+            Tercera opción del cierre (solo la web, <code>modo=vlm</code> + <code>equipo</code>; lógica en
+            <code>modules/vlm.py</code>). Un compartimento es una ubicación de almacenamiento cuyo tipo de almacenamiento
+            es <code>automatizado</code>: equipo en <code>pasillo</code>, bandeja en <code>estante</code>, compartimento en
+            <code>posicion</code>, código <code>&lt;equipo&gt;-B&lt;nn&gt;-C&lt;nn&gt;</code>. Se crean con
+            <em>Generar VLM / Carrusel</em> en Ubicaciones (<code>POST /ubicaciones/generar</code>, permiso propio, migración
+            <code>add_ubicaciones_generar_permiso.sql</code>); los códigos existentes se saltean.
+        </p>
+        <ul>
+            <li><code>asignar</code>: cada renglón (material de un contenedor) va entero a un compartimento con lugar
+                (mismos máximos que la capacidad) que esté vacío o tenga solo ese material con el mismo lote y tipo de
+                stock. Preferencia: donde ya está; después un vacío de una bandeja que ya se llama; después el primero por
+                orden. Bloquea los compartimentos del equipo (<code>FOR UPDATE</code>). Si un renglón no entra, el cierre no
+                se hace.</li>
+            <li><code>cerrar_en_vlm</code>: recepción Cerrada, stock Saliendo en recepción y Entrando en el compartimento
+                con el contenedor original, y el guardado <code>vlm_guardados</code> (<code>GVL-AAAA-NNNNN</code>) con un
+                renglón por asignación en <code>vlm_guardados_detalle</code> (migración <code>add_vlm_guardados.sql</code>).</li>
+            <li>Pantalla <code>/recepciones/cerrar/&lt;id&gt;/vlm/&lt;id_guardado&gt;</code>, por bandeja; cada renglón se
+                confirma con <code>POST …/guardar</code> <code>{id_detalle, modo}</code>: <code>caja</code> (el contenedor
+                entra entero) o <code>vaciar</code> (el stock pasa al contenedor del compartimento,
+                <code>VC</code> + id de la ubicación con 8 dígitos; no se mezcla con otro lote o tipo del mismo material).
+                Movimientos <code>GUARDADO_VLM</code> con <code>documento</code> = número del guardado. Con el último
+                renglón el guardado queda Confirmado y la recepción Confirmada.</li>
+            <li>Con un guardado pendiente, <em>Confirmar entrada al stock</em> no se permite. Los compartimentos no se
+                ofrecen en el buscador de destino común.</li>
+            <li>Pendiente (etapa 3): enviar los guardados al software del equipo y recibir su confirmación.</li>
+        </ul>
+
         <h3>Elección del destino al cerrar</h3>
         <p>
             Cada campo de destino viene con una ubicación propuesta (la definida al crear la recepción o, si no hay,

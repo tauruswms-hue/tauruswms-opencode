@@ -1,0 +1,88 @@
+{# Generar los compartimentos de un VLM o carrusel (POST /ubicaciones/generar, modules/vlm.py) #}
+{% set tipos_auto = (tipos_almacenamiento or []) | selectattr('automatizado') | selectattr('activo') | list %}
+{% set tipos_almac = (tipos or []) | rejectattr('operacion', 'in', ['R', 'S', 'r', 's']) | list %}
+<div id="modalGenerarVlm" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloGenerarVlm"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); justify-content:center; align-items:flex-start; overflow-y:auto;">
+    <form method="POST" action="{{ url_for('ubicaciones.generar') }}" class="vlm-gen"
+          style="background:white; width:min(640px, 96vw); border-radius:8px; margin:auto; box-sizing:border-box;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px 10px; border-bottom:1px solid #eee;">
+            <h3 id="tituloGenerarVlm" style="margin:0; font-size:1.15rem;"><i class="fas fa-th" style="color:#6c3483;"></i> Generar VLM / Carrusel</h3>
+            <button type="button" onclick="cerrarGenerarVlm()" aria-label="Cerrar" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div style="padding:12px 20px;">
+            <p style="margin:0 0 12px; color:#555; font-size:.88rem;">
+                Crea una ubicación por compartimento: <strong>EQUIPO-B01-C01</strong>, <strong>EQUIPO-B01-C02</strong>...
+                (bandeja y compartimento). Los códigos que ya existen no se tocan, así que sirve también para agregar bandejas.
+            </p>
+            {% if not tipos_auto %}
+            <div style="background:#fff3cd; color:#856404; border-radius:6px; padding:10px 12px; font-size:.85rem; margin-bottom:12px;">
+                <i class="fas fa-exclamation-triangle"></i> No hay tipos de almacenamiento automatizados activos.
+                Creá uno (por ejemplo VLM o Carrusel, o usá <em>Tipos sugeridos</em>) en Tipos de almacenamiento.
+            </div>
+            {% endif %}
+            <div class="vlm-gen-grid">
+                <div><label for="gen_equipo">Equipo *</label>
+                    <input type="text" id="gen_equipo" name="equipo" required maxlength="12" placeholder="VLM1" autocomplete="off"
+                           style="text-transform:uppercase;"></div>
+                <div><label for="gen_bandejas">Bandejas *</label>
+                    <input type="number" id="gen_bandejas" name="bandejas" required min="1" max="999" value="20"></div>
+                <div><label for="gen_comp" title="Compartimentos por bandeja">Comp. por bandeja *</label>
+                    <input type="number" id="gen_comp" name="compartimentos" required min="1" max="99" value="10"></div>
+                <div><label for="gen_almac">Tipo de almacenamiento *</label>
+                    <select id="gen_almac" name="id_tipo_almacenamiento" required>
+                        {% for t in tipos_auto %}<option value="{{ t.id }}">{{ t.codigo }} — {{ t.nombre }}</option>{% endfor %}
+                    </select></div>
+                <div><label for="gen_tipo">Tipo de ubicación *</label>
+                    <select id="gen_tipo" name="id_tipoubicacion" required>
+                        {% for t in tipos_almac %}<option value="{{ t.id }}">{{ t.descripcion }}</option>{% endfor %}
+                    </select></div>
+                <div><label for="gen_zona">Zona</label>
+                    <select id="gen_zona" name="id_zona"><option value="">Sin zona</option>
+                        {% for z in zonas or [] if z.activo %}<option value="{{ z.id }}">{{ z.codigo }} — {{ z.nombre }}</option>{% endfor %}
+                    </select></div>
+                <div><label for="gen_cap" title="Por compartimento">Capacidad (unidades)</label>
+                    <input type="number" id="gen_cap" name="capacidad_maxima" min="0" step="any" placeholder="0 = sin límite"></div>
+                <div><label for="gen_peso">Peso máximo (kg)</label>
+                    <input type="number" id="gen_peso" name="peso_maximo" min="0" step="any" placeholder="0 = sin límite"></div>
+                <div><label for="gen_vol">Volumen máximo (m³)</label>
+                    <input type="number" id="gen_vol" name="volumen_maximo" min="0" step="any" placeholder="0 = sin límite"></div>
+                <div class="vlm-gen-ancho"><label for="gen_nombre">Nombre</label>
+                    <input type="text" id="gen_nombre" name="nombre" maxlength="60" placeholder="VLM planta baja (opcional)"></div>
+            </div>
+            <p id="gen_resumen" style="margin:10px 0 0; font-size:.85rem; color:#1a365d;"></p>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding:12px 20px 16px; border-top:1px solid #eee; flex-wrap:wrap;">
+            <button type="button" onclick="cerrarGenerarVlm()" style="background:#95a5a6; color:white; border:none; padding:9px 18px; border-radius:4px; cursor:pointer;">Cancelar</button>
+            <button type="submit" {% if not tipos_auto or not tipos_almac %}disabled{% endif %}
+                    style="background:#6c3483; color:white; border:none; padding:9px 18px; border-radius:4px; cursor:pointer; font-weight:bold;">
+                <i class="fas fa-th"></i> Generar</button>
+        </div>
+    </form>
+</div>
+<style>
+.vlm-gen-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; align-items: end; }
+.vlm-gen-grid .vlm-gen-ancho { grid-column: 1 / -1; }
+.vlm-gen-grid label { display: block; font-size: .82rem; font-weight: bold; margin-bottom: 3px; }
+.vlm-gen-grid input, .vlm-gen-grid select { width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+@media (max-width: 600px) { .vlm-gen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .vlm-gen-grid { grid-template-columns: 1fr; } }
+</style>
+<script>
+function abrirGenerarVlm() {
+    document.getElementById('modalGenerarVlm').style.display = 'flex';
+    actualizarResumenVlm();
+    document.getElementById('gen_equipo').focus();
+}
+function cerrarGenerarVlm() { document.getElementById('modalGenerarVlm').style.display = 'none'; }
+function actualizarResumenVlm() {
+    const eq = (document.getElementById('gen_equipo').value || 'EQUIPO').trim().toUpperCase();
+    const b = parseInt(document.getElementById('gen_bandejas').value || 0, 10);
+    const c = parseInt(document.getElementById('gen_comp').value || 0, 10);
+    const ancho = Math.max(2, String(b || 1).length);
+    const cod = (n, w) => String(n).padStart(w, '0');
+    document.getElementById('gen_resumen').textContent = b > 0 && c > 0
+        ? `Se crean hasta ${b * c} ubicaciones: de ${eq}-B${cod(1, ancho)}-C01 a ${eq}-B${cod(b, ancho)}-C${cod(c, 2)}.`
+        : '';
+}
+['gen_equipo', 'gen_bandejas', 'gen_comp'].forEach(id => document.getElementById(id)?.addEventListener('input', actualizarResumenVlm));
+</script>

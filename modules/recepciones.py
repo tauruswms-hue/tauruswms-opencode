@@ -13,6 +13,7 @@ from flask import (
     url_for,
 )
 
+from modules import vlm
 from modules.auditoria import registrar_movimiento
 from modules.batch_utils import (
     DatoInvalido,
@@ -730,6 +731,8 @@ def ver(id_recepcion):
                                                                           recepcion['id_ubicacion_recep']),
                                           'carga': destinos.resumen_carga(carga)}
                 filtros_destino = destinos.opciones_filtros(cursor, tenant_id)
+            equipos_vlm = vlm.equipos(cursor, tenant_id) if recepcion['estado'] == 'Abierta' else []
+            guardados_vlm = vlm.guardados_de_recepcion(cursor, id_recepcion, tenant_id)
 
             # OMC de la recepción: una por cada destino elegido al cerrar
             cursor.execute("""
@@ -749,6 +752,8 @@ def ver(id_recepcion):
                                ubicaciones_destino=ubicaciones_destino,
                                sugerencias_destino=sugerencias,
                                filtros_destino=filtros_destino,
+                               equipos_vlm=equipos_vlm,
+                               guardados_vlm=guardados_vlm,
                                omcs_relacionadas=omcs_relacionadas)
     finally:
         conn.close()
@@ -1051,9 +1056,11 @@ def cerrar(id_recepcion):
       * 'almacenamiento': se mueve a una ubicación de almacenamiento. El stock
         queda Entrando en el destino y se genera una OMC Pendiente para confirmar
         el traslado (mismo circuito que la confirmación de entrada).
+      * 'vlm' (solo la web): se guarda en los compartimentos de un VLM o carrusel (`equipo`);
+        se genera un guardado que el operario confirma bandeja por bandeja (modules/vlm.py).
     """
     modo = (request.form.get('modo') or '').strip().lower()
-    if modo not in MODOS_CIERRE:
+    if modo not in (*MODOS_CIERRE, 'vlm'):
         flash("Debe elegir si el material queda en la ubicación de recepción o se mueve a una de almacenamiento.", "warning")
         return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
 
@@ -1090,6 +1097,23 @@ def cerrar(id_recepcion):
 
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')
+            if modo == 'vlm':
+                equipo = (request.form.get('equipo') or '').strip().upper()
+                if not equipo:
+                    flash("Elegí el VLM o carrusel donde se guarda el material.", "warning")
+                    return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+                try:
+                    numero, id_guardado = vlm.cerrar_en_vlm(
+                        cursor, conn, recepcion, items, equipo, tenant_id, ahora, usuario,
+                        lambda item: contenedor_item(item.get('id_contenedor'), recepcion))
+                except DatoInvalido as e:
+                    conn.rollback()
+                    flash(str(e), "danger")
+                    return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+                conn.commit()
+                flash(f"Recepción {recepcion['numero']} cerrada. Guardado {numero} en {equipo}: llamá cada bandeja "
+                      "y confirmá lo que guardás.", "success")
+                return redirect(url_for('recepciones.guardado_vlm', id_recepcion=id_recepcion, id_guardado=id_guardado))
             if modo == 'recepcion':
                 cerrar_en_recepcion(cursor, conn, recepcion, items, tenant_id, ahora, usuario)
                 conn.commit()
@@ -1116,6 +1140,52 @@ def cerrar(id_recepcion):
         conn.rollback()
         flash(error_interno("Error al cerrar la recepción (sin cambios guardados)", e), "danger")
         return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+    finally:
+        conn.close()
+
+
+# ============================================================================
+# GUARDADO EN VLM / CARRUSEL (bajo /recepciones/cerrar/*: lo hace quien puede cerrar)
+# ============================================================================
+@recepciones_bp.route('/recepciones/cerrar/<int:id_recepcion>/vlm/<int:id_guardado>')
+def guardado_vlm(id_recepcion, id_guardado):
+    tenant_id = get_tenant_filter()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cabecera, bandejas = vlm.guardado(cursor, id_guardado, tenant_id)
+            if not cabecera or cabecera['id_recepcion'] != id_recepcion:
+                flash("El guardado no existe.", "danger")
+                return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+        return render_template('recepciones_vlm.html', guardado=cabecera, bandejas=bandejas)
+    finally:
+        conn.close()
+
+
+@recepciones_bp.route('/recepciones/cerrar/<int:id_recepcion>/vlm/<int:id_guardado>/guardar', methods=['POST'])
+def guardar_vlm(id_recepcion, id_guardado):
+    """Confirma un renglón del guardado: {id_detalle, modo: 'caja' | 'vaciar'}."""
+    d = request.json or {}
+    tenant_id = get_tenant_filter()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""SELECT 1 FROM vlm_guardados_detalle dd JOIN vlm_guardados g ON g.id_guardado = dd.id_guardado
+                              WHERE dd.id = %s AND g.id_guardado = %s AND g.id_recepcion = %s
+                                AND (%s IS NULL OR g.tenant_id = %s)""",
+                           (_id(d.get('id_detalle')), id_guardado, id_recepcion, tenant_id, tenant_id))
+            if not cursor.fetchone():
+                return jsonify({'ok': False, 'msg': 'El renglón no es de este guardado.'})
+            estado = vlm.guardar_renglon(cursor, conn, _id(d.get('id_detalle')), str(d.get('modo') or ''),
+                                         tenant_id, session.get('nombre', 'sistema'), datetime.now())
+            conn.commit()
+            return jsonify({'ok': True, **estado})
+    except DatoInvalido as e:
+        conn.rollback()
+        return jsonify({'ok': False, 'msg': str(e)})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'ok': False, 'msg': error_interno('No se pudo registrar el guardado', e)})
     finally:
         conn.close()
 
@@ -1188,6 +1258,14 @@ def confirmar_stock(id_recepcion):
             if pendiente:
                 flash(f"La entrada de esta recepción se confirma confirmando la OMC {pendiente['numero']}.", "warning")
                 return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
+            cursor.execute("SELECT id_guardado, numero FROM vlm_guardados WHERE id_recepcion = %s AND estado = 'Pendiente'",
+                           (id_recepcion,))
+            guardado = cursor.fetchone()
+            if guardado:
+                flash(f"La entrada de esta recepción se confirma guardando en el VLM / carrusel ({guardado['numero']}).",
+                      "warning")
+                return redirect(url_for('recepciones.guardado_vlm', id_recepcion=id_recepcion,
+                                        id_guardado=guardado['id_guardado']))
 
             ahora = datetime.now()
             usuario = session.get('nombre', 'sistema')

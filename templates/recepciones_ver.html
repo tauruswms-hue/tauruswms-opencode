@@ -213,7 +213,9 @@
             </button>
             {% endif %}
             {% elif recepcion.estado == 'Cerrada' %}
-            {% if omcs_relacionadas %}
+            {% if guardados_vlm %}
+            {# El guardado en el VLM confirma la entrada: se muestra abajo #}
+            {% elif omcs_relacionadas %}
             {% for omc in omcs_relacionadas %}
             <a href="{{ url_for('omc.ver', id_omc=omc.id_omc) }}"
                {% if omcs_relacionadas|length > 1 and omc.destino_codigo %}title="Destino {{ omc.destino_codigo }}"{% endif %}
@@ -240,6 +242,13 @@
             </button>
             {% endif %}
             {% endif %}
+            {% for g in guardados_vlm or [] %}
+            <a href="{{ url_for('recepciones.guardado_vlm', id_recepcion=recepcion.id_recepcion, id_guardado=g.id_guardado) }}"
+               style="background:#6c3483; color:white; padding:10px 18px; border-radius:4px; text-decoration:none; font-weight:bold; display:inline-flex; align-items:center; gap:6px;">
+                <i class="fas fa-th"></i> {{ 'Guardar en' if g.estado == 'Pendiente' else 'Guardado en' }} {{ g.equipo }}
+                <span style="background:{{ '#f39c12' if g.estado == 'Pendiente' else '#27ae60' }}; padding:1px 7px; border-radius:10px; font-size:0.72rem;">{{ g.numero }}</span>
+            </a>
+            {% endfor %}
             {% include 'partials/_volver.html' %}
             <a href="{{ url_for('recepciones.listar') }}" class="btn btn-secondary btn-sm"
                style="text-decoration:none;">
@@ -577,6 +586,15 @@
                     </span>
                 </label>
 
+                <label class="cierre-opcion{% if not equipos_vlm %} cierre-opcion-off{% endif %}">
+                    <input type="radio" name="modo" value="vlm" id="modo_vlm"
+                           onchange="actualizarModoCierre()" {% if not equipos_vlm %}disabled{% endif %}>
+                    <span class="cierre-texto">
+                        <strong>Guardar en un VLM / Carrusel</strong>
+                        <small>{% if equipos_vlm %}El sistema reparte el material en compartimentos del equipo, agrupado por bandeja, y se confirma a medida que se guarda.{% else %}No hay VLM ni carruseles cargados: se generan desde Ubicaciones (<em>Generar VLM / Carrusel</em>).{% endif %}</small>
+                    </span>
+                </label>
+
                 {% if not ubicaciones_destino %}
                 <div class="cierre-aviso">
                     <i class="fas fa-exclamation-triangle"></i>
@@ -584,6 +602,22 @@
                 </div>
                 {% endif %}
             </fieldset>
+
+            {% if equipos_vlm %}
+            <div id="bloqueVlm" style="display:none; margin-bottom:16px;">
+                <label for="sel_equipo" style="display:block; font-weight:bold; margin-bottom:6px;">
+                    Equipo <span style="color:red;">*</span></label>
+                <select name="equipo" id="sel_equipo" onchange="actualizarModoCierre()" disabled
+                        style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px;">
+                    {% if equipos_vlm|length > 1 %}<option value="">Elegí el VLM o carrusel...</option>{% endif %}
+                    {% for e in equipos_vlm %}
+                    <option value="{{ e.equipo }}">{{ e.equipo }} — {{ e.tipo }} · {{ e.bandejas }} bandeja(s), {{ e.libres }} de {{ e.compartimentos }} compartimentos libres</option>
+                    {% endfor %}
+                </select>
+                <small style="display:block; color:#666; margin-top:4px;">Cada material va a un compartimento con lugar
+                    (primero donde ya está ese material y lote; después los libres de las bandejas que ya se llaman).</small>
+            </div>
+            {% endif %}
 
             {# Un campo de destino: input oculto con el nombre que espera el servidor, la ubicación elegida
                (de entrada la definida al crear la recepción o la sugerida) y el botón para buscar otra. #}
@@ -665,7 +699,7 @@
 
             <div id="avisoEntrando" style="display:none; background:#d4edda; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#155724;">
                 <i class="fas fa-info-circle"></i>
-                El stock quedará en estado <strong>Entrando</strong> en el destino y deberá confirmarse (confirmando la OMC) para estar disponible.
+                El stock quedará en estado <strong>Entrando</strong> en el destino y deberá confirmarse (la OMC o, en un VLM / carrusel, el guardado de cada renglón) para estar disponible.
             </div>
 
             <div style="background:#fff3cd; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.85rem; color:#856404;">
@@ -716,6 +750,12 @@ function cerrarModal() {
 function actualizarModoCierre() {
     const radioMover = document.getElementById('modo_almacenamiento');
     const mover = !!(radioMover && radioMover.checked);
+    const radioVlm = document.getElementById('modo_vlm');
+    const enVlm = !!(radioVlm && radioVlm.checked);
+    const bloqueVlm = document.getElementById('bloqueVlm');
+    const equipo = document.getElementById('sel_equipo');
+    if (bloqueVlm) bloqueVlm.style.display = enVlm ? 'block' : 'none';
+    if (equipo) equipo.disabled = !enVlm;
     const bloque = document.getElementById('bloqueDestino');
     const aviso = document.getElementById('avisoEntrando');
     const chkMismo = document.getElementById('chk_mismo_destino');
@@ -741,7 +781,10 @@ function actualizarModoCierre() {
         label.classList.toggle('seleccionada', !!(radio && radio.checked));
     });
 
-    if (mover) {
+    if (enVlm) {
+        aviso.style.display = 'block';
+        resumen.textContent = (equipo && equipo.value ? equipo.value : 'el equipo elegido') + ' (Entrando, por bandeja)';
+    } else if (mover) {
         const elegidas = campos.filter(c => c.value).map(c => codigoElegido(c.id));
         const unicas = Array.from(new Set(elegidas));
         if (unicas.length === 1) resumen.textContent = unicas[0] + ' (Entrando)';
@@ -758,6 +801,12 @@ function codigoElegido(idCampo) {
 }
 
 function validarCierre() {
+    const radioVlm = document.getElementById('modo_vlm');
+    if (radioVlm && radioVlm.checked) {
+        const equipo = document.getElementById('sel_equipo');
+        if (!equipo || !equipo.value) { alert('Elegí el VLM o carrusel.'); return false; }
+        return true;
+    }
     const radioMover = document.getElementById('modo_almacenamiento');
     if (!radioMover || !radioMover.checked) return true;
     const faltante = Array.from(document.querySelectorAll('.select-destino-comun, .select-destino-contenedor'))

@@ -517,6 +517,49 @@ CREATE TABLE [omc_contenedores] (
 );
 CREATE INDEX [idx_omc_cont_tenant] ON [omc_contenedores] ([tenant_id]);
 
+-- --- vlm_guardados ---;
+CREATE TABLE [vlm_guardados] (
+    [id_guardado] INT IDENTITY(1,1) PRIMARY KEY,
+    [numero] NVARCHAR(20) NOT NULL,
+    [equipo] NVARCHAR(20) NOT NULL,
+    [id_recepcion] INT,
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'Pendiente',
+    [usuario_creacion] NVARCHAR(100),
+    [fecha_creacion] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [usuario_confirmacion] NVARCHAR(100),
+    [fecha_confirmacion] DATETIME2,
+    [tenant_id] INT,
+    CONSTRAINT [fk_vlm_guardados_id_recepcion] FOREIGN KEY ([id_recepcion]) REFERENCES [recepciones_cabecera] ([id_recepcion]) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX [uk_vlm_guardados_numero_tenant] ON [vlm_guardados] ([numero], [tenant_id]);
+CREATE INDEX [idx_vlm_guardados_recepcion] ON [vlm_guardados] ([id_recepcion]);
+CREATE INDEX [idx_vlm_guardados_tenant] ON [vlm_guardados] ([tenant_id]);
+
+-- --- vlm_guardados_detalle ---;
+CREATE TABLE [vlm_guardados_detalle] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [id_guardado] INT NOT NULL,
+    [bandeja] NVARCHAR(20),
+    [id_ubicacion] INT NOT NULL,
+    [id_material] INT NOT NULL,
+    [lote] NVARCHAR(100) NOT NULL,
+    [tipo_stock] NVARCHAR(20) NOT NULL,
+    [fecha_vencimiento] DATE,
+    [cantidad] decimal(15,4) NOT NULL,
+    [id_contenedor_origen] NVARCHAR(10) NOT NULL,
+    [id_contenedor_destino] NVARCHAR(10),
+    [modo] NVARCHAR(10),
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'Pendiente',
+    [usuario_guardado] NVARCHAR(100),
+    [fecha_guardado] DATETIME2,
+    [tenant_id] INT,
+    CONSTRAINT [fk_vlm_guardados_detalle_id_guardado] FOREIGN KEY ([id_guardado]) REFERENCES [vlm_guardados] ([id_guardado]) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT [fk_vlm_guardados_detalle_id_ubicacion] FOREIGN KEY ([id_ubicacion]) REFERENCES [ubicaciones] ([id]) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT [fk_vlm_guardados_detalle_id_material] FOREIGN KEY ([id_material]) REFERENCES [materiales] ([id]) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX [idx_vlm_det_guardado] ON [vlm_guardados_detalle] ([id_guardado]);
+CREATE INDEX [idx_vlm_det_tenant] ON [vlm_guardados_detalle] ([tenant_id]);
+
 -- --- inventarios_cabecera ---;
 CREATE TABLE [inventarios_cabecera] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

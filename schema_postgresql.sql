@@ -164,6 +164,7 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/elim
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/importar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/exportar/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/plantilla/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/ubicaciones/generar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion/guardar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipoubicacion/eliminar/*') ON CONFLICT DO NOTHING;
@@ -837,6 +838,49 @@ CREATE TABLE "omc_contenedores" (
     CONSTRAINT "fk_omc_contenedores_id_ubicacion_origen" FOREIGN KEY ("id_ubicacion_origen") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX "idx_omc_cont_tenant" ON "omc_contenedores" ("tenant_id");
+
+-- --- vlm_guardados ---;
+CREATE TABLE "vlm_guardados" (
+    "id_guardado" SERIAL,
+    "numero" VARCHAR(20) NOT NULL,
+    "equipo" VARCHAR(20) NOT NULL,
+    "id_recepcion" INTEGER,
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'Pendiente' CHECK ("estado" IN ('Pendiente','Confirmado')),
+    "usuario_creacion" VARCHAR(100),
+    "fecha_creacion" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "usuario_confirmacion" VARCHAR(100),
+    "fecha_confirmacion" datetime,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_guardados_id_recepcion" FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "uk_vlm_guardados_numero_tenant" ON "vlm_guardados" ("numero", "tenant_id");
+CREATE INDEX "idx_vlm_guardados_recepcion" ON "vlm_guardados" ("id_recepcion");
+CREATE INDEX "idx_vlm_guardados_tenant" ON "vlm_guardados" ("tenant_id");
+
+-- --- vlm_guardados_detalle ---;
+CREATE TABLE "vlm_guardados_detalle" (
+    "id" SERIAL,
+    "id_guardado" INTEGER NOT NULL,
+    "bandeja" VARCHAR(20),
+    "id_ubicacion" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" VARCHAR(100) NOT NULL,
+    "tipo_stock" VARCHAR(20) NOT NULL,
+    "fecha_vencimiento" date,
+    "cantidad" decimal(15,4) NOT NULL,
+    "id_contenedor_origen" VARCHAR(10) NOT NULL,
+    "id_contenedor_destino" VARCHAR(10),
+    "modo" VARCHAR(10),
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'Pendiente' CHECK ("estado" IN ('Pendiente','Guardado')),
+    "usuario_guardado" VARCHAR(100),
+    "fecha_guardado" datetime,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_guardados_detalle_id_guardado" FOREIGN KEY ("id_guardado") REFERENCES "vlm_guardados" ("id_guardado") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_guardados_detalle_id_ubicacion" FOREIGN KEY ("id_ubicacion") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_guardados_detalle_id_material" FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
+CREATE INDEX "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE "inventarios_cabecera" (

@@ -870,6 +870,68 @@ WMS_TABLES = [
         ],
     },
     {
+        # Guardado en un VLM o carrusel al cerrar una recepción (modules/vlm.py): el equipo y los
+        # renglones asignados a sus compartimentos, que el operario confirma bandeja por bandeja.
+        "name": "vlm_guardados",
+        "columns": [
+            {"name": "id_guardado",          "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "numero",               "type": "varchar(20)",  "not_null": True},
+            {"name": "equipo",               "type": "varchar(20)",  "not_null": True},
+            {"name": "id_recepcion",         "type": "int"},
+            {"name": "estado",               "type": "enum('Pendiente','Confirmado')", "not_null": True, "default": "'Pendiente'"},
+            {"name": "usuario_creacion",     "type": "varchar(100)"},
+            {"name": "fecha_creacion",       "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "usuario_confirmacion", "type": "varchar(100)"},
+            {"name": "fecha_confirmacion",   "type": "datetime"},
+            {"name": "tenant_id",            "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["numero", "tenant_id"], "name": "uk_vlm_guardados_numero_tenant", "unique": True},
+            {"columns": ["id_recepcion"],        "name": "idx_vlm_guardados_recepcion"},
+            {"columns": ["tenant_id"],           "name": "idx_vlm_guardados_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_recepcion"], "ref_table": "recepciones_cabecera", "ref_columns": ["id_recepcion"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+        ],
+    },
+    {
+        # Un renglón: lo de un material de un contenedor de la recepción, a un compartimento.
+        # `modo` se elige al guardar: 'caja' (entra el contenedor entero) o 'vaciar' (al contenedor
+        # del compartimento, `id_contenedor_destino`).
+        "name": "vlm_guardados_detalle",
+        "columns": [
+            {"name": "id",                    "type": "int",           "pk": True, "autoincrement": True},
+            {"name": "id_guardado",           "type": "int",           "not_null": True},
+            {"name": "bandeja",               "type": "varchar(20)"},
+            {"name": "id_ubicacion",          "type": "int",           "not_null": True},
+            {"name": "id_material",           "type": "int",           "not_null": True},
+            {"name": "lote",                  "type": "varchar(100)",  "not_null": True},
+            {"name": "tipo_stock",            "type": "varchar(20)",   "not_null": True},
+            {"name": "fecha_vencimiento",     "type": "date"},
+            {"name": "cantidad",              "type": "decimal(15,4)", "not_null": True},
+            {"name": "id_contenedor_origen",  "type": "varchar(10)",   "not_null": True},
+            {"name": "id_contenedor_destino", "type": "varchar(10)"},
+            {"name": "modo",                  "type": "varchar(10)"},
+            {"name": "estado",                "type": "enum('Pendiente','Guardado')", "not_null": True, "default": "'Pendiente'"},
+            {"name": "usuario_guardado",      "type": "varchar(100)"},
+            {"name": "fecha_guardado",        "type": "datetime"},
+            {"name": "tenant_id",             "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["id_guardado"], "name": "idx_vlm_det_guardado"},
+            {"columns": ["tenant_id"],   "name": "idx_vlm_det_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_guardado"],  "ref_table": "vlm_guardados", "ref_columns": ["id_guardado"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
+            {"columns": ["id_ubicacion"], "ref_table": "ubicaciones",   "ref_columns": ["id"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+            {"columns": ["id_material"],  "ref_table": "materiales",    "ref_columns": ["id"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+        ],
+    },
+    {
         "name": "inventarios_cabecera",
         "columns": [
             {"name": "id",               "type": "int",          "pk": True, "autoincrement": True},
@@ -1299,6 +1361,7 @@ ROUTE_CATALOG = [
     {"grupo": "Ubicaciones", "rutas": [
         "/ubicaciones", "/ubicaciones/guardar", "/ubicaciones/eliminar/*",
         "/ubicaciones/importar", "/ubicaciones/exportar/*", "/ubicaciones/plantilla/*",
+        "/ubicaciones/generar",
     ]},
     {"grupo": "Tipos de ubicacion", "rutas": [
         "/tipoubicacion", "/tipoubicacion/guardar", "/tipoubicacion/eliminar/*",
@@ -1397,6 +1460,7 @@ ROUTES_OPERADOR = [
     "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     "/ubicaciones", "/ubicaciones/guardar", "/ubicaciones/eliminar/*",
     "/ubicaciones/importar", "/ubicaciones/exportar/*", "/ubicaciones/plantilla/*",
+    "/ubicaciones/generar",
     "/tipoubicacion", "/tipoubicacion/guardar", "/tipoubicacion/eliminar/*",
     "/tipoubicacion/importar", "/tipoubicacion/exportar/*", "/tipoubicacion/plantilla/*",
     "/zonas", "/zonas/guardar", "/zonas/eliminar/*",

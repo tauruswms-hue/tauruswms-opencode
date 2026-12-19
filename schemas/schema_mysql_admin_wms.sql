@@ -164,6 +164,7 @@ INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/ubicacion
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/ubicaciones/importar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/ubicaciones/exportar/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/ubicaciones/plantilla/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/ubicaciones/generar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipoubicacion');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipoubicacion/guardar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/tipoubicacion/eliminar/*');
@@ -837,6 +838,49 @@ CREATE TABLE `omc_contenedores` (
     CONSTRAINT `fk_omc_contenedores_id_ubicacion_origen` FOREIGN KEY (`id_ubicacion_origen`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_omc_cont_tenant` ON `omc_contenedores` (`tenant_id`);
+
+-- --- vlm_guardados ---;
+CREATE TABLE `vlm_guardados` (
+    `id_guardado` int AUTO_INCREMENT PRIMARY KEY,
+    `numero` varchar(20) NOT NULL,
+    `equipo` varchar(20) NOT NULL,
+    `id_recepcion` int,
+    `estado` ENUM('Pendiente','Confirmado') NOT NULL DEFAULT 'Pendiente',
+    `usuario_creacion` varchar(100),
+    `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `usuario_confirmacion` varchar(100),
+    `fecha_confirmacion` datetime,
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_guardados_numero_tenant` (`numero`, `tenant_id`),
+    CONSTRAINT `fk_vlm_guardados_id_recepcion` FOREIGN KEY (`id_recepcion`) REFERENCES `recepciones_cabecera` (`id_recepcion`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_guardados_recepcion` ON `vlm_guardados` (`id_recepcion`);
+CREATE INDEX `idx_vlm_guardados_tenant` ON `vlm_guardados` (`tenant_id`);
+
+-- --- vlm_guardados_detalle ---;
+CREATE TABLE `vlm_guardados_detalle` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `id_guardado` int NOT NULL,
+    `bandeja` varchar(20),
+    `id_ubicacion` int NOT NULL,
+    `id_material` int NOT NULL,
+    `lote` varchar(100) NOT NULL,
+    `tipo_stock` varchar(20) NOT NULL,
+    `fecha_vencimiento` date,
+    `cantidad` decimal(15,4) NOT NULL,
+    `id_contenedor_origen` varchar(10) NOT NULL,
+    `id_contenedor_destino` varchar(10),
+    `modo` varchar(10),
+    `estado` ENUM('Pendiente','Guardado') NOT NULL DEFAULT 'Pendiente',
+    `usuario_guardado` varchar(100),
+    `fecha_guardado` datetime,
+    `tenant_id` int,
+    CONSTRAINT `fk_vlm_guardados_detalle_id_guardado` FOREIGN KEY (`id_guardado`) REFERENCES `vlm_guardados` (`id_guardado`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_guardados_detalle_id_ubicacion` FOREIGN KEY (`id_ubicacion`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_guardados_detalle_id_material` FOREIGN KEY (`id_material`) REFERENCES `materiales` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_det_guardado` ON `vlm_guardados_detalle` (`id_guardado`);
+CREATE INDEX `idx_vlm_det_tenant` ON `vlm_guardados_detalle` (`tenant_id`);
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE `inventarios_cabecera` (
