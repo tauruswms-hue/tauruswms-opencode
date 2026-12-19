@@ -7,6 +7,47 @@
 /* Las grillas de la ficha colapsan en tablet (2 columnas) y móvil (1) */
 @media screen and (max-width: 1024px) { .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 @media screen and (max-width: 768px) { .rec-grid { grid-template-columns: 1fr !important; } }
+/* Ficha compacta: encabezado, datos y carga de un ítem entran en una pantalla de notebook */
+.rec-ver { padding: 12px 20px; max-width: 1200px; margin: auto; }
+.rec-ver-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.rec-ver-header h2 { margin: 0; font-size: 1.45rem; }
+.rec-ver-card { background: white; border-radius: 8px; padding: 14px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 14px; }
+.rec-datos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
+.rec-datos > div { min-width: 0; }
+.rec-datos .rec-dato-ancho { grid-column: span 2; }
+.rec-datos dt { color: #777; font-size: .75rem; font-weight: normal; margin: 0 0 2px; }
+.rec-datos dd { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.rec-datos code { background: #eaf4fb; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.rec-datos code.rec-principal { background: #f0f0f0; font-weight: bold; }
+.rec-item-titulo { margin: 0 0 10px; color: #1a365d; }
+.rec-item .rec-rotulo { display: block; font-size: .82rem; font-weight: bold; margin-bottom: 3px; }
+.rec-item input[type="text"], .rec-item input[type="number"], .rec-item input[type="date"], .rec-item select {
+    width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: .92rem; }
+.rec-busqueda { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.rec-busqueda > div { min-width: 0; }
+.rec-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin-top: 10px; align-items: end; }
+.rec-campos .rec-campo-ancho { grid-column: span 2; }
+.rec-item-acciones { display: flex; gap: 8px; }
+.rec-item-acciones button { flex: 1 1 auto; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; color: white; white-space: nowrap; }
+@media screen and (max-width: 1024px) { .rec-datos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media screen and (max-width: 768px) {
+    .rec-ver { padding: 8px 10px; }
+    .rec-ver-header h2 { font-size: 1.15rem; }
+    .rec-ver-card { padding: 12px; margin-bottom: 10px; }
+    .rec-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+    .rec-datos .rec-dato-ancho { grid-column: auto; }
+    .rec-datos .rec-dato-fecha { grid-column: 1 / -1; }  /* fecha y usuario en un renglón */
+    .rec-datos .rec-dato-vacio { display: none; }       /* en el celular no ocupan lugar los datos vacíos */
+}
+@media screen and (max-width: 480px) {
+    /* El buscador también recibe el lector (código + Enter): en el celular basta con un campo */
+    #filaScannerWrapper { display: none !important; }
+    /* Acciones del encabezado en un solo renglón */
+    .header-actions.rec-ver-header > div > button,
+    .header-actions.rec-ver-header > div > a { flex: 1 1 auto; padding: 8px 10px !important; font-size: .88rem; }
+    .rec-busqueda { grid-template-columns: 1fr; }
+    .rec-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+}
     /* Resultados del buscador de materiales: se arman con nodos del DOM, sin
        HTML interpolado, para que los nombres con comillas no rompan el clic. */
     .item-material {
@@ -63,12 +104,12 @@
         margin-top: 4px;
     }
 </style>
-<div style="padding:20px; max-width:1200px; margin:auto;">
+<div class="rec-ver">
 
     <!-- ENCABEZADO -->
-    <div class="header-actions" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <div style="display:block;">
-            <h2 style="margin:0;">
+    <div class="header-actions rec-ver-header">
+        <div style="display:block; min-width:0;">
+            <h2>
                 <i class="fas fa-warehouse"></i> {{ recepcion.numero }}
                 {% if recepcion.estado == 'Abierta' %}
                 <span style="background:#f39c12; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">Abierta</span>
@@ -80,11 +121,11 @@
                 <span style="background:#e74c3c; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">Anulada</span>
                 {% endif %}
             </h2>
-            <div style="color:#666; font-size:0.9rem; margin-top:4px;">
+            <div style="color:#666; font-size:0.9rem; margin-top:2px;">
                 {{ recepcion.proveedor_codigo }} — {{ recepcion.proveedor_nombre }}
             </div>
         </div>
-        <div style="display:flex; gap:10px; align-items:center;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             {% if recepcion.estado == 'Abierta' %}
             <button onclick="abrirModalCerrar()"
                     {% if total_recibido == 0 %}disabled title="Agregue ítems con cantidad recibida mayor a cero antes de cerrar"{% else %}title="Cerrar la recepción y elegir si el material queda en recepción o se mueve a almacenamiento"{% endif %}
@@ -138,78 +179,31 @@
         </div>
     </div>
 
-    <!-- PANEL DE INFORMACIÓN -->
-    <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px;">
-        <div style="background:white; border-radius:8px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">
-            <h5 style="margin:0 0 14px; color:#1a365d; border-bottom:2px solid #f6ad55; padding-bottom:8px;">
-                <i class="fas fa-info-circle"></i> Datos Generales
-            </h5>
-            <table style="width:100%; font-size:0.9rem; border-collapse:collapse;">
-                <tr>
-                    <td style="color:#666; padding:5px 0; width:40%;">Contenedor principal</td>
-                    <td><code style="background:#f0f0f0; padding:3px 8px; border-radius:4px; font-size:1rem; font-weight:bold;">{{ recepcion.id_contenedor }}</code></td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Contenedores cargados</td>
-                    <td>
-                        {% for c in (contenedores if detalle else []) %}
-                        <code style="background:#eaf4fb; padding:2px 6px; border-radius:4px; margin-right:4px;">{{ c }}</code>
-                        {% else %}<em style="color:#aaa;">Sin materiales</em>{% endfor %}
-                    </td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Remito / Referencia</td>
-                    <td>{{ recepcion.referencia_externa or '—' }}</td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Ubic. Recepción</td>
-                    <td>{{ recepcion.ubicacion_recep_codigo }} — {{ recepcion.ubicacion_recep_nombre }}</td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Ubic. Destino</td>
-                    <td>
-                        {% if recepcion.ubicacion_dest_codigo %}
-                        {{ recepcion.ubicacion_dest_codigo }} — {{ recepcion.ubicacion_dest_nombre }}
-                        {% else %}
-                        <em style="color:#aaa;">Se define al cerrar</em>
-                        {% endif %}
-                    </td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Observaciones</td>
-                    <td>{{ recepcion.observaciones or '—' }}</td>
-                </tr>
-            </table>
-        </div>
-        <div style="background:white; border-radius:8px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">
-            <h5 style="margin:0 0 14px; color:#1a365d; border-bottom:2px solid #f6ad55; padding-bottom:8px;">
-                <i class="fas fa-clock"></i> Trazabilidad
-            </h5>
-            <table style="width:100%; font-size:0.9rem; border-collapse:collapse;">
-                <tr>
-                    <td style="color:#666; padding:5px 0; width:40%;">Fecha apertura</td>
-                    <td>{{ recepcion.fecha_recepcion.strftime('%d/%m/%Y %H:%M') if recepcion.fecha_recepcion else '—' }}</td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Usuario apertura</td>
-                    <td>{{ recepcion.usuario_creacion }}</td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Fecha cierre</td>
-                    <td>{{ recepcion.fecha_cierre.strftime('%d/%m/%Y %H:%M') if recepcion.fecha_cierre else '—' }}</td>
-                </tr>
-                <tr>
-                    <td style="color:#666; padding:5px 0;">Usuario cierre</td>
-                    <td>{{ recepcion.usuario_cierre or '—' }}</td>
-                </tr>
-            </table>
-        </div>
-    </div>
+    <!-- DATOS DE LA RECEPCIÓN -->
+    <section class="rec-ver-card" style="border-top:3px solid #f6ad55;" aria-label="Datos de la recepción">
+        <dl class="rec-datos">
+            <div><dt>Contenedor principal</dt>
+                <dd><code class="rec-principal">{{ recepcion.id_contenedor }}</code></dd></div>
+            <div class="rec-dato-ancho"><dt>Contenedores cargados</dt>
+                <dd>{% for c in (contenedores if detalle else []) %}<code>{{ c }}</code>{% else %}<em style="color:#aaa;">Sin materiales</em>{% endfor %}</dd></div>
+            <div{% if not recepcion.referencia_externa %} class="rec-dato-vacio"{% endif %}><dt>Remito / Referencia</dt><dd>{{ recepcion.referencia_externa or '—' }}</dd></div>
+            <div><dt>Ubic. Recepción</dt><dd>{{ recepcion.ubicacion_recep_codigo }} — {{ recepcion.ubicacion_recep_nombre }}</dd></div>
+            <div><dt>Ubic. Destino</dt>
+                <dd>{% if recepcion.ubicacion_dest_codigo %}{{ recepcion.ubicacion_dest_codigo }} — {{ recepcion.ubicacion_dest_nombre }}{% else %}<em style="color:#aaa;">Se define al cerrar</em>{% endif %}</dd></div>
+            <div class="rec-dato-ancho rec-dato-fecha"><dt>Apertura</dt>
+                <dd>{{ recepcion.fecha_recepcion.strftime('%d/%m/%Y %H:%M') if recepcion.fecha_recepcion else '—' }}
+                    <span style="color:#666;">· {{ recepcion.usuario_creacion }}</span></dd></div>
+            <div class="rec-dato-ancho rec-dato-fecha{% if not recepcion.fecha_cierre %} rec-dato-vacio{% endif %}"><dt>Cierre</dt>
+                <dd>{% if recepcion.fecha_cierre %}{{ recepcion.fecha_cierre.strftime('%d/%m/%Y %H:%M') }}
+                    <span style="color:#666;">· {{ recepcion.usuario_cierre or '—' }}</span>{% else %}—{% endif %}</dd></div>
+            <div class="rec-dato-ancho{% if not recepcion.observaciones %} rec-dato-vacio{% endif %}"><dt>Observaciones</dt><dd>{{ recepcion.observaciones or '—' }}</dd></div>
+        </dl>
+    </section>
 
     <!-- PANEL AGREGAR ÍTEM (solo si está Abierta) -->
     {% if recepcion.estado == 'Abierta' %}
-    <div id="panelAgregarItem" style="background:white; border-radius:8px; padding:22px; box-shadow:0 2px 8px rgba(0,0,0,0.07); margin-bottom:20px; border-left:4px solid #3498db;">
-        <h5 style="margin:0 0 16px; color:#1a365d;">
+    <div id="panelAgregarItem" class="rec-ver-card rec-item" style="border-left:4px solid #3498db;">
+        <h5 class="rec-item-titulo">
             <i class="fas fa-plus-circle" style="color:#3498db;"></i>
             <span id="tituloPanel">Agregar material</span>
         </h5>
@@ -218,107 +212,93 @@
         <!-- ID del proveedor para los endpoints AJAX -->
         <input type="hidden" id="id_proveedor_rec" value="{{ recepcion.id_proveedor }}">
 
-        <!-- ── BUSCADOR DE MATERIAL ── -->
-        <div style="margin-bottom:14px;">
-            <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:6px;">
-                Material <span style="color:red;">*</span>
-            </label>
-
-            <!-- Fila: lector de código de barras -->
-            <div id="filaScannerWrapper" style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-                <div style="position:relative; flex:1;">
-                    <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#f39c12;">
-                        <i class="fas fa-barcode"></i>
-                    </span>
-                    <input type="text" id="inp_scanner"
-                           placeholder="Foco aquí para leer código de barras y presionar Enter..."
-                           autocomplete="off"
-                           style="width:100%; padding:8px 8px 8px 32px; border:2px dashed #f39c12; border-radius:4px; background:#fffbf0; box-sizing:border-box;">
+        <!-- ── BUSCADOR DE MATERIAL: lector y búsqueda por texto, lado a lado ── -->
+        <div class="rec-busqueda">
+            <div id="filaScannerWrapper" style="display:flex; gap:6px; align-items:flex-end;">
+                <div style="flex:1; min-width:0;">
+                    <label class="rec-rotulo" for="inp_scanner">Lector de código de barras</label>
+                    <div style="position:relative;">
+                        <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#f39c12;">
+                            <i class="fas fa-barcode"></i>
+                        </span>
+                        <input type="text" id="inp_scanner"
+                               placeholder="Leé el código y presioná Enter..."
+                               autocomplete="off"
+                               style="padding-left:32px; border:2px dashed #f39c12; background:#fffbf0;">
+                    </div>
                 </div>
                 <button type="button" onclick="document.getElementById('inp_scanner').value=''"
-                        title="Limpiar scanner"
-                        style="padding:8px 12px; background:#ffeeba; border:1px solid #f39c12; border-radius:4px; cursor:pointer; color:#856404;">
+                        title="Limpiar scanner" aria-label="Limpiar scanner"
+                        style="padding:7px 11px; background:#ffeeba; border:1px solid #f39c12; border-radius:4px; cursor:pointer; color:#856404;">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
 
-            <!-- Cuadro de búsqueda por texto -->
-            <div style="position:relative;">
-                <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa;">
-                    <i class="fas fa-search"></i>
-                </span>
-                <input type="text" id="inp_buscar_mat"
-                       placeholder="Buscar por código, descripción o código de barras..."
-                       autocomplete="off"
-                       role="combobox" aria-expanded="false" aria-autocomplete="list"
-                       aria-controls="dropdown_mat" aria-label="Buscar material"
-                       style="width:100%; padding:8px 8px 8px 32px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
-                <!-- Dropdown de resultados -->
-                <div id="dropdown_mat" role="listbox" aria-label="Materiales encontrados"
-                     style="display:none; position:absolute; top:100%; left:0; right:0;
-                     background:white; border:1px solid #ddd; border-top:none; border-radius:0 0 4px 4px;
-                     z-index:1000; max-height:220px; overflow-y:auto; box-shadow:0 4px 8px rgba(0,0,0,0.12);">
+            <div>
+                <label class="rec-rotulo" for="inp_buscar_mat">Material <span style="color:red;">*</span></label>
+                <div style="position:relative;">
+                    <span style="position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa;">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text" id="inp_buscar_mat"
+                           placeholder="Código, descripción o código de barras..."
+                           autocomplete="off"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list"
+                           aria-controls="dropdown_mat"
+                           style="padding-left:32px;">
+                    <!-- Dropdown de resultados -->
+                    <div id="dropdown_mat" role="listbox" aria-label="Materiales encontrados"
+                         style="display:none; position:absolute; top:100%; left:0; right:0;
+                         background:white; border:1px solid #ddd; border-top:none; border-radius:0 0 4px 4px;
+                         z-index:1000; max-height:220px; overflow-y:auto; box-shadow:0 4px 8px rgba(0,0,0,0.12);">
+                    </div>
                 </div>
             </div>
-
-            <!-- Material seleccionado -->
-            <input type="hidden" id="sel_material" value="">
-            <div id="mat_seleccionado" style="display:none; margin-top:8px; padding:8px 12px;
-                 background:#eaf4fb; border:1px solid #bee3f8; border-radius:4px; font-size:0.88rem;">
-                <span id="mat_sel_texto" style="font-weight:bold;"></span>
-                <span id="mat_sel_unidad" style="color:#666; margin-left:8px;"></span>
-                <button type="button" onclick="limpiarMaterial()"
-                        style="float:right; border:none; background:none; cursor:pointer; color:#e74c3c; font-size:1rem;"
-                        title="Cambiar material">✕</button>
-            </div>
-
-            {% if not materiales %}
-            <small style="color:#e74c3c; display:block; margin-top:4px;">
-                <i class="fas fa-exclamation-triangle"></i>
-                Este proveedor no tiene materiales asignados.
-                <a href="{{ url_for('materiales.listar') }}">Asignar materiales</a>
-            </small>
-            {% endif %}
         </div>
 
+        <!-- Material seleccionado -->
+        <input type="hidden" id="sel_material" value="">
+        <div id="mat_seleccionado" style="display:none; margin-top:8px; padding:6px 12px;
+             background:#eaf4fb; border:1px solid #bee3f8; border-radius:4px; font-size:0.88rem;">
+            <span id="mat_sel_texto" style="font-weight:bold;"></span>
+            <span id="mat_sel_unidad" style="color:#666; margin-left:8px;"></span>
+            <button type="button" onclick="limpiarMaterial()"
+                    style="float:right; border:none; background:none; cursor:pointer; color:#e74c3c; font-size:1rem;"
+                    title="Cambiar material" aria-label="Cambiar material">✕</button>
+        </div>
+
+        {% if not materiales %}
+        <small style="color:#e74c3c; display:block; margin-top:4px;">
+            <i class="fas fa-exclamation-triangle"></i>
+            Este proveedor no tiene materiales asignados.
+            <a href="{{ url_for('materiales.listar') }}">Asignar materiales</a>
+        </small>
+        {% endif %}
+
         <!-- Resto de campos -->
-        <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:14px;">
+        <div class="rec-campos">
             <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Contenedor</label>
+                <label class="rec-rotulo" for="inp_contenedor"
+                       title="Editable: podés cargar el mismo material en contenedores distintos.">Contenedor
+                    <i class="fas fa-question-circle" style="color:#999; font-weight:normal;" aria-hidden="true"></i></label>
                 <input type="text" id="inp_contenedor" list="listadoContenedores" maxlength="10"
                        value="{{ recepcion.id_contenedor }}" autocomplete="off"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                       title="Editable: podés cargar el mismo material en contenedores distintos.">
                 <datalist id="listadoContenedores">
                     {% for c in contenedores %}<option value="{{ c }}">{% endfor %}
                 </datalist>
-                <small style="color:#666;">Editable: podés cargar el mismo material en contenedores distintos.</small>
             </div>
             <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Lote</label>
-                <input type="text" id="inp_lote" placeholder="UNICO" maxlength="100"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                <label class="rec-rotulo" for="inp_lote">Lote</label>
+                <input type="text" id="inp_lote" placeholder="UNICO" maxlength="100">
             </div>
             <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Fecha vencimiento</label>
-                <input type="date" id="inp_fecha_venc"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
-            </div>
-        </div>
-
-        <div class="rec-grid" style="display:grid; grid-template-columns:1fr 1fr 1fr 2fr; gap:16px; align-items:end;">
-            <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Cant. Esperada</label>
-                <input type="number" id="inp_cant_esp" placeholder="0" min="0" step="0.0001"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                <label class="rec-rotulo" for="inp_fecha_venc">Fecha vencimiento</label>
+                <input type="date" id="inp_fecha_venc">
             </div>
             <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Cant. Recibida *</label>
-                <input type="number" id="inp_cant_rec" placeholder="0" min="0" step="0.0001"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; border-color:#27ae60; box-sizing:border-box;">
-            </div>
-            <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Tipo Stock</label>
-                <select id="sel_tipo_stock" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
+                <label class="rec-rotulo" for="sel_tipo_stock">Tipo Stock</label>
+                <select id="sel_tipo_stock">
                     <option value="Libre Venta">Libre Venta</option>
                     <option value="Calidad">Calidad</option>
                     <option value="Bloqueado">Bloqueado</option>
@@ -326,28 +306,33 @@
                 </select>
             </div>
             <div>
-                <label style="display:block; font-size:0.85rem; font-weight:bold; margin-bottom:4px;">Observaciones</label>
-                <input type="text" id="inp_obs" placeholder="Opcional..."
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box;">
+                <label class="rec-rotulo" for="inp_cant_esp">Cant. Esperada</label>
+                <input type="number" id="inp_cant_esp" placeholder="0" min="0" step="0.0001">
             </div>
-        </div>
-
-        <div style="display:flex; gap:10px; margin-top:16px;">
-            <button onclick="guardarItem()"
-                    style="background:#3498db; color:white; border:none; padding:10px 22px; border-radius:4px; cursor:pointer; font-weight:bold;">
-                <i class="fas fa-plus"></i> <span id="btnItemTexto">Agregar</span>
-            </button>
-            <button onclick="limpiarPanel()"
-                    style="background:#bdc3c7; color:white; border:none; padding:10px 16px; border-radius:4px; cursor:pointer;">
-                <i class="fas fa-times"></i> Limpiar
-            </button>
+            <div>
+                <label class="rec-rotulo" for="inp_cant_rec">Cant. Recibida *</label>
+                <input type="number" id="inp_cant_rec" placeholder="0" min="0" step="0.0001"
+                       style="border-color:#27ae60;">
+            </div>
+            <div>
+                <label class="rec-rotulo" for="inp_obs">Observaciones</label>
+                <input type="text" id="inp_obs" placeholder="Opcional...">
+            </div>
+            <div class="rec-item-acciones">
+                <button type="button" onclick="guardarItem()" style="background:#3498db; font-weight:bold;">
+                    <i class="fas fa-plus"></i> <span id="btnItemTexto">Agregar</span>
+                </button>
+                <button type="button" onclick="limpiarPanel()" style="background:#bdc3c7;">
+                    <i class="fas fa-times"></i> Limpiar
+                </button>
+            </div>
         </div>
     </div>
     {% endif %}
 
     <!-- TABLA DE DETALLE -->
-    <div style="background:white; border-radius:8px; padding:22px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <div class="rec-ver-card" style="margin-bottom:0;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px 12px; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <h5 style="margin:0; color:#1a365d;">
                 <i class="fas fa-list"></i> Materiales Recibidos
                 <span id="contadorItems" style="background:#1a365d; color:white; padding:2px 8px; border-radius:10px; font-size:0.8rem; margin-left:6px;">{{ detalle|length }}</span>
@@ -368,35 +353,35 @@
             <table id="tablaDetalle" style="width:100%; border-collapse:collapse; font-size:0.9rem;">
                 <thead>
                     <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
-                        <th scope="col" style="padding:10px; text-align:left; min-width:180px;">Material</th>
-                        <th scope="col" style="padding:10px; text-align:left;">Contenedor</th>
-                        <th scope="col" style="padding:10px; text-align:left;">Lote</th>
-                        <th scope="col" style="padding:10px; text-align:left;">Tipo Stock</th>
-                        <th scope="col" style="padding:10px; text-align:right;">Esperada</th>
-                        <th scope="col" style="padding:10px; text-align:right;">Recibida</th>
-                        <th scope="col" style="padding:10px; text-align:center;">Vencimiento</th>
-                        <th scope="col" style="padding:10px; text-align:left;">Observ.</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left; min-width:180px;">Material</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left;">Contenedor</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left;">Lote</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left;">Tipo Stock</th>
+                        <th scope="col" style="padding:8px 10px; text-align:right;">Esperada</th>
+                        <th scope="col" style="padding:8px 10px; text-align:right;">Recibida</th>
+                        <th scope="col" style="padding:8px 10px; text-align:center;">Vencimiento</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left;">Observ.</th>
                         {% if recepcion.estado == 'Abierta' %}
-                        <th scope="col" style="padding:10px; text-align:center;">Acciones</th>
+                        <th scope="col" style="padding:8px 10px; text-align:center;">Acciones</th>
                         {% endif %}
                     </tr>
                 </thead>
                 <tbody id="tbodyDetalle">
                     {% for d in detalle %}
                     <tr id="fila-{{ d.id_detalle }}" style="border-bottom:1px solid #eee;">
-                        <td style="padding:10px;">
+                        <td style="padding:8px 10px;">
                             <strong>{{ d.material_codigo }}</strong> — {{ d.material_nombre }}<br>
                             {% if d.codigo_referencia_prov %}
                             <small style="color:#888;">Ref. proveedor: {{ d.codigo_referencia_prov }}</small>
                             {% endif %}
                         </td>
-                        <td style="padding:10px;">
+                        <td style="padding:8px 10px;">
                             <code style="font-size:0.85rem;">{{ d.id_contenedor or recepcion.id_contenedor }}</code>
                         </td>
-                        <td style="padding:10px;">
+                        <td style="padding:8px 10px;">
                             <code style="font-size:0.85rem;">{{ d.lote }}</code>
                         </td>
-                        <td style="padding:10px;">
+                        <td style="padding:8px 10px;">
                             {% if d.tipo_stock == 'Libre Venta' %}
                             <span style="color:#27ae60; font-weight:bold;">● {{ d.tipo_stock }}</span>
                             {% elif d.tipo_stock == 'Calidad' %}
@@ -407,18 +392,18 @@
                             <span style="color:#95a5a6; font-weight:bold;">● {{ d.tipo_stock }}</span>
                             {% endif %}
                         </td>
-                        <td style="padding:10px; text-align:right; color:#888;">
+                        <td style="padding:8px 10px; text-align:right; color:#888;">
                             {% if d.cantidad_esperada %} {{ '{:,.4f}'.format(d.cantidad_esperada).rstrip('0').rstrip('.').replace(',', '.') }} {% else %}—{% endif %}
                         </td>
-                        <td style="padding:10px; text-align:right; font-weight:bold; color:#1a365d;">
+                        <td style="padding:8px 10px; text-align:right; font-weight:bold; color:#1a365d;">
                             {{ '{:,.4f}'.format(d.cantidad_recibida).rstrip('0').rstrip('.').replace(',', '.') }}
                         </td>
-                        <td style="padding:10px; text-align:center; color:#666;">
+                        <td style="padding:8px 10px; text-align:center; color:#666;">
                             {{ d.fecha_vencimiento.strftime('%d/%m/%Y') if d.fecha_vencimiento else '—' }}
                         </td>
-                        <td style="padding:10px; color:#666; font-size:0.85rem;">{{ d.observaciones or '—' }}</td>
+                        <td style="padding:8px 10px; color:#666; font-size:0.85rem;">{{ d.observaciones or '—' }}</td>
                         {% if recepcion.estado == 'Abierta' %}
-                        <td style="padding:10px; text-align:center; white-space:nowrap;">
+                        <td style="padding:8px 10px; text-align:center; white-space:nowrap;">
                             {% set item = {
                                 'id_detalle': d.id_detalle,
                                 'id_material': d.id_material,
@@ -449,10 +434,10 @@
                 <tfoot>
                     <tr style="background:#f8f9fa; font-weight:bold; border-top:2px solid #dee2e6;">
                         <td colspan="4" style="padding:10px; color:#1a365d;">TOTAL</td>
-                        <td style="padding:10px; text-align:right; color:#888;" id="footEsperada">
+                        <td style="padding:8px 10px; text-align:right; color:#888;" id="footEsperada">
                             {{ '{:,.4f}'.format(detalle|sum(attribute='cantidad_esperada')).rstrip('0').rstrip('.').replace(',','.') }}
                         </td>
-                        <td style="padding:10px; text-align:right; color:#1a365d;" id="footRecibida">
+                        <td style="padding:8px 10px; text-align:right; color:#1a365d;" id="footRecibida">
                             {{ '{:,.4f}'.format(detalle|sum(attribute='cantidad_recibida')).rstrip('0').rstrip('.').replace(',','.') }}
                         </td>
                         <td colspan="{{ 3 if recepcion.estado == 'Abierta' else 2 }}"></td>
