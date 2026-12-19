@@ -11,17 +11,22 @@
 @media screen and (max-width: 768px) { .rec-grid { grid-template-columns: 1fr !important; } }
 /* Ficha compacta: encabezado, datos y carga de un ítem entran en una pantalla de notebook */
 .rec-ver { padding: 12px 20px; max-width: 1200px; margin: auto; }
-.rec-ver-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.rec-ver-header h2 { margin: 0; font-size: 1.45rem; }
+.rec-ver-header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.rec-ver-header h2 { margin: 0; font-size: 1.25rem; }
+.rec-ver-proveedor { color: #666; font-size: .9rem; font-weight: normal; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+.header-actions.rec-ver-header > div > button,
+.header-actions.rec-ver-header > div > a { padding: 7px 14px !important; font-size: .9rem; }
 .rec-ver-card { background: white; border-radius: 8px; padding: 14px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 14px; }
-.rec-datos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
-.rec-datos > div { min-width: 0; }
-.rec-datos .rec-dato-ancho { grid-column: span 2; }
-.rec-datos dt { color: #777; font-size: .75rem; font-weight: normal; margin: 0 0 2px; }
-.rec-datos dd { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+/* Datos de la recepción en un renglón (sólo los que tienen valor): más lugar para la carga y la grilla */
+.rec-datos-card { padding: 8px 14px; margin-bottom: 10px; }
+.rec-datos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin: 0; }
+.rec-datos > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rec-datos .rec-dato-vacio { display: none; }
+.rec-datos dt { color: #777; font-size: .75rem; font-weight: normal; margin: 0; white-space: nowrap; }
+.rec-datos dd { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
 .rec-datos code { background: #eaf4fb; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
 .rec-datos code.rec-principal { background: #f0f0f0; font-weight: bold; }
-.rec-item-titulo { margin: 0 0 8px; color: #1a365d; }
+.rec-item-titulo { margin: 0 0 6px; color: #1a365d; }
 .rec-item .rec-rotulo { display: block; font-size: .82rem; font-weight: bold; margin-bottom: 3px; }
 .rec-item input[type="text"], .rec-item input[type="number"], .rec-item input[type="date"], .rec-item select {
     width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: .92rem; }
@@ -55,22 +60,18 @@
     .rec-carga > .rec-carga-obs { grid-column: span 1; }
     .rec-carga > .rec-item-acciones { grid-column: 1 / -1; }
 }
-@media screen and (max-width: 1024px) { .rec-datos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media screen and (max-width: 768px) {
     .rec-ver { padding: 8px 10px; }
     .rec-ver-header h2 { font-size: 1.15rem; }
     .rec-ver-card { padding: 12px; margin-bottom: 10px; }
-    .rec-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-    .rec-datos .rec-dato-ancho { grid-column: auto; }
-    .rec-datos .rec-dato-fecha { grid-column: 1 / -1; }  /* fecha y usuario en un renglón */
-    .rec-datos .rec-dato-vacio { display: none; }       /* en el celular no ocupan lugar los datos vacíos */
+    .rec-datos { gap: 3px 14px; }
 }
 @media screen and (max-width: 480px) {
     /* El buscador también recibe el lector (código + Enter): en el celular basta con un campo */
     #filaScannerWrapper { display: none !important; }
     /* Acciones del encabezado en un solo renglón */
     .header-actions.rec-ver-header > div > button,
-    .header-actions.rec-ver-header > div > a { flex: 1 1 auto; padding: 8px 10px !important; font-size: .88rem; }
+    .header-actions.rec-ver-header > div > a { flex: 1 1 auto; padding: 7px 10px !important; font-size: .88rem; }
 }
     /* Resultados del buscador de materiales: se arman con nodos del DOM, sin
        HTML interpolado, para que los nombres con comillas no rompan el clic. */
@@ -144,10 +145,8 @@
                 {% else %}
                 <span style="background:#e74c3c; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">Anulada</span>
                 {% endif %}
+                <span class="rec-ver-proveedor">{{ recepcion.proveedor_codigo }} — {{ recepcion.proveedor_nombre }}</span>
             </h2>
-            <div style="color:#666; font-size:0.9rem; margin-top:2px;">
-                {{ recepcion.proveedor_codigo }} — {{ recepcion.proveedor_nombre }}
-            </div>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             {% if recepcion.estado == 'Abierta' %}
@@ -204,23 +203,22 @@
     </div>
 
     <!-- DATOS DE LA RECEPCIÓN -->
-    <section class="rec-ver-card" style="border-top:3px solid #f6ad55;" aria-label="Datos de la recepción">
+    <section class="rec-ver-card rec-datos-card" style="border-top:3px solid #f6ad55;" aria-label="Datos de la recepción">
         <dl class="rec-datos">
-            <div><dt>Contenedor principal</dt>
-                <dd><code class="rec-principal">{{ recepcion.id_contenedor }}</code></dd></div>
-            <div class="rec-dato-ancho"><dt>Contenedores cargados</dt>
-                <dd>{% for c in (contenedores if detalle else []) %}<code>{{ c }}</code>{% else %}<em style="color:#aaa;">Sin materiales</em>{% endfor %}</dd></div>
-            <div{% if not recepcion.referencia_externa %} class="rec-dato-vacio"{% endif %}><dt>Remito / Referencia</dt><dd>{{ recepcion.referencia_externa or '—' }}</dd></div>
-            <div><dt>Ubic. Recepción</dt><dd>{{ recepcion.ubicacion_recep_codigo }} — {{ recepcion.ubicacion_recep_nombre }}</dd></div>
-            <div><dt>Ubic. Destino</dt>
-                <dd>{% if recepcion.ubicacion_dest_codigo %}{{ recepcion.ubicacion_dest_codigo }} — {{ recepcion.ubicacion_dest_nombre }}{% else %}<em style="color:#aaa;">Se define al cerrar</em>{% endif %}</dd></div>
-            <div class="rec-dato-ancho rec-dato-fecha"><dt>Apertura</dt>
+            <div><dt>Contenedores</dt>
+                <dd><code class="rec-principal" title="Contenedor principal">{{ recepcion.id_contenedor }}</code>
+                    {%- for c in (contenedores if detalle else []) if c != recepcion.id_contenedor %}<code>{{ c }}</code>{% endfor %}</dd></div>
+            <div><dt>Recepción en</dt><dd>{{ recepcion.ubicacion_recep_codigo }} — {{ recepcion.ubicacion_recep_nombre }}</dd></div>
+            <div{% if not recepcion.referencia_externa %} class="rec-dato-vacio"{% endif %}><dt>Remito</dt><dd>{{ recepcion.referencia_externa or '—' }}</dd></div>
+            <div{% if not recepcion.ubicacion_dest_codigo %} class="rec-dato-vacio"{% endif %}><dt>Destino</dt>
+                <dd>{{ recepcion.ubicacion_dest_codigo }} — {{ recepcion.ubicacion_dest_nombre }}</dd></div>
+            <div><dt>Apertura</dt>
                 <dd>{{ recepcion.fecha_recepcion.strftime('%d/%m/%Y %H:%M') if recepcion.fecha_recepcion else '—' }}
                     <span style="color:#666;">· {{ recepcion.usuario_creacion }}</span></dd></div>
-            <div class="rec-dato-ancho rec-dato-fecha{% if not recepcion.fecha_cierre %} rec-dato-vacio{% endif %}"><dt>Cierre</dt>
+            <div{% if not recepcion.fecha_cierre %} class="rec-dato-vacio"{% endif %}><dt>Cierre</dt>
                 <dd>{% if recepcion.fecha_cierre %}{{ recepcion.fecha_cierre.strftime('%d/%m/%Y %H:%M') }}
-                    <span style="color:#666;">· {{ recepcion.usuario_cierre or '—' }}</span>{% else %}—{% endif %}</dd></div>
-            <div class="rec-dato-ancho{% if not recepcion.observaciones %} rec-dato-vacio{% endif %}"><dt>Observaciones</dt><dd>{{ recepcion.observaciones or '—' }}</dd></div>
+                    <span style="color:#666;">· {{ recepcion.usuario_cierre or '—' }}</span>{% endif %}</dd></div>
+            <div{% if not recepcion.observaciones %} class="rec-dato-vacio"{% endif %}><dt>Observaciones</dt><dd>{{ recepcion.observaciones or '—' }}</dd></div>
         </dl>
     </section>
 
