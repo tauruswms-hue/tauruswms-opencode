@@ -133,8 +133,11 @@
             <li><code>cantidad_esperada</code> (lo anunciado en el remito) y <code>cantidad_recibida</code> (lo que
             llegó) van por separado. <code>cantidad</code> sola completa las dos. Al menos una tiene que ser mayor a
             0; con recibida en 0 el renglón queda anunciado y no genera stock al cerrar.</li>
-            <li><code>lote</code> es obligatorio si el material lleva trazabilidad por lote o serie (sin él queda
-            <code>UNICO</code>). <code>fecha_vencimiento</code> va como <code>AAAA-MM-DD</code>.
+            <li><code>lote</code> y <code>fecha_vencimiento</code> (<code>AAAA-MM-DD</code>) según la trazabilidad
+            del material: <strong>ninguna</strong>, sin lote (queda <code>UNICO</code>) ni vencimiento;
+            <strong>lote</strong>, los dos obligatorios; <strong>serie</strong>, el número de serie va en
+            <code>lote</code>, sin vencimiento, con cantidad 0 o 1 y sin repetirse (ni en el stock ni en otra
+            recepción Abierta).
             <code>tipo_stock</code> tiene que ser uno de los tipos de stock del sistema (por defecto
             <code>Libre Venta</code>).</li>
         </ul>
@@ -191,7 +194,12 @@
                     <tr><td><code>MATERIAL_NO_ENCONTRADO</code></td><td><code>material_codigo</code></td><td>Ningún material tiene ese código, código de barras o código del proveedor.</td></tr>
                     <tr><td><code>MATERIAL_INACTIVO</code></td><td><code>material_codigo</code></td><td>El material está inactivo.</td></tr>
                     <tr><td><code>MATERIAL_NO_ASIGNADO</code></td><td><code>material_codigo</code></td><td>El material no está asignado al proveedor de la recepción.</td></tr>
-                    <tr><td><code>LOTE_OBLIGATORIO</code></td><td><code>lote</code></td><td>El material lleva trazabilidad por lote o serie y no vino lote.</td></tr>
+                    <tr><td><code>LOTE_OBLIGATORIO</code></td><td><code>lote</code></td><td>El material lleva trazabilidad por lote o serie y no vino el lote o el número de serie.</td></tr>
+                    <tr><td><code>LOTE_NO_CORRESPONDE</code></td><td><code>lote</code></td><td>El material no lleva trazabilidad y vino un lote.</td></tr>
+                    <tr><td><code>VENCIMIENTO_OBLIGATORIO</code></td><td><code>fecha_vencimiento</code></td><td>El material lleva trazabilidad por lote y no vino la fecha de vencimiento.</td></tr>
+                    <tr><td><code>VENCIMIENTO_NO_CORRESPONDE</code></td><td><code>fecha_vencimiento</code></td><td>El material no lleva trazabilidad o es por serie, y vino una fecha de vencimiento.</td></tr>
+                    <tr><td><code>CANTIDAD_SERIE</code></td><td><code>cantidad_esperada</code> / <code>cantidad_recibida</code></td><td>Material por serie con una cantidad distinta de 0 o 1 (también al sumar con <code>modo: sumar</code>).</td></tr>
+                    <tr><td><code>SERIE_REPETIDA</code></td><td><code>lote</code></td><td>El número de serie ya está en el stock o en otra recepción Abierta.</td></tr>
                     <tr><td><code>LOTE_INVALIDO</code></td><td><code>lote</code></td><td>El lote es demasiado largo.</td></tr>
                     <tr><td><code>LOTE_DISTINTO</code></td><td><code>lote</code></td><td>Con <code>modo: sumar</code>, el renglón existente tiene otro lote o tipo de stock.</td></tr>
                     <tr><td><code>CANTIDAD_INVALIDA</code></td><td><code>cantidad_esperada</code> / <code>cantidad_recibida</code></td><td>No es un número, es negativa, es demasiado grande o ninguna es mayor a 0.</td></tr>

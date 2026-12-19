@@ -117,8 +117,8 @@ def _recepciones(d):
 def test_alta_y_modificacion_por_referencia(entorno):
     d = entorno
     rid = _anunciar(d, 'R-0001-1', [
-        {'material_codigo': d['mat'], 'lote': 'L1', 'cantidad_esperada': 10},
-        {'material_codigo': 'REFP-' + d['prov'][-8:], 'lote': 'L2', 'cantidad': 5, 'contenedor': 'TIRC' + d['prov'][-6:]},
+        {'material_codigo': d['mat'], 'lote': 'L1', 'fecha_vencimiento': '2030-12-31', 'cantidad_esperada': 10},
+        {'material_codigo': 'REFP-' + d['prov'][-8:], 'lote': 'L2', 'fecha_vencimiento': '2030-12-31', 'cantidad': 5, 'contenedor': 'TIRC' + d['prov'][-6:]},
     ], observaciones='Remito 1')
     res = _procesar(d)
     assert (res['procesados'], res['errores']) == (1, 0), res['errores_detalle']
@@ -135,7 +135,7 @@ def test_alta_y_modificacion_por_referencia(entorno):
     assert (reg['id_recepcion_wms'], reg['numero_recepcion_wms']) == (rec['id_recepcion'], rec['numero'])
 
     # el sistema de gestión corrige el remito: misma referencia -> misma recepción, renglones reemplazados
-    rid2 = _anunciar(d, 'R-0001-1', [{'material_codigo': d['mat'], 'lote': 'L9', 'cantidad': 7}],
+    rid2 = _anunciar(d, 'R-0001-1', [{'material_codigo': d['mat'], 'lote': 'L9', 'fecha_vencimiento': '2030-12-31', 'cantidad': 7}],
                      accion='modificacion', observaciones='Remito 1 corregido', ubicacion_destino_codigo=None)
     res = _procesar(d)
     assert (res['procesados'], res['errores']) == (1, 0), res['errores_detalle']
@@ -150,7 +150,7 @@ def test_alta_y_modificacion_por_referencia(entorno):
 def test_un_item_con_error_no_graba_nada(entorno):
     d = entorno
     rid = _anunciar(d, 'R-0002-1', [
-        {'material_codigo': d['mat'], 'lote': 'L1', 'cantidad': 1},
+        {'material_codigo': d['mat'], 'lote': 'L1', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1},
         {'material_codigo': d['mat'], 'cantidad': 2, 'contenedor': 'TIRX' + d['prov'][-6:]},   # sin lote
         {'material_codigo': 'NO-EXISTE', 'cantidad': 1},
     ])
@@ -168,7 +168,7 @@ def test_un_item_con_error_no_graba_nada(entorno):
 def test_datos_de_cabecera_obligatorios(entorno):
     d = entorno
     sin_items = _anunciar(d, 'R-0003-1', None)
-    sin_ubicacion = _anunciar(d, 'R-0003-2', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 1}],
+    sin_ubicacion = _anunciar(d, 'R-0003-2', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}],
                               ubicacion_recep_codigo='NO-EXISTE')
     res = _procesar(d)
     assert res['errores'] == 2
@@ -180,8 +180,8 @@ def test_datos_de_cabecera_obligatorios(entorno):
 @requires_db
 def test_baja_anula_solo_si_sigue_abierta(entorno):
     d = entorno
-    _anunciar(d, 'R-0004-1', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 1}])
-    _anunciar(d, 'R-0004-2', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 1}])
+    _anunciar(d, 'R-0004-1', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}])
+    _anunciar(d, 'R-0004-2', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}])
     assert _procesar(d)['procesados'] == 2
     _, rec2 = _recepciones(d)
 
@@ -194,7 +194,7 @@ def test_baja_anula_solo_si_sigue_abierta(entorno):
 
     baja1 = _anunciar(d, 'R-0004-1', None, accion='baja')
     baja2 = _anunciar(d, 'R-0004-2', None, accion='baja')
-    modif2 = _anunciar(d, 'R-0004-2', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 9}],
+    modif2 = _anunciar(d, 'R-0004-2', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 9}],
                        accion='modificacion')
     sin_recepcion = _anunciar(d, 'R-0004-9', None, accion='baja')
     res = _procesar(d)
@@ -209,7 +209,7 @@ def test_baja_anula_solo_si_sigue_abierta(entorno):
     assert float(_recepciones(d)[1]['items'][0]['cantidad_recibida']) == 1.0
 
     # anulada, la referencia queda libre: un alta nueva crea otra recepción
-    _anunciar(d, 'R-0004-1', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 3}])
+    _anunciar(d, 'R-0004-1', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 3}])
     assert _procesar(d)['procesados'] == 1
     assert [r['estado'] for r in _recepciones(d) if r['referencia_externa'] == 'R-0004-1'] == ['Anulada', 'Abierta']
 
@@ -218,7 +218,7 @@ def test_baja_anula_solo_si_sigue_abierta(entorno):
 def test_proceso_general_incluye_recepciones(entorno):
     assert ORDEN_PROCESO.index('materiales') < ORDEN_PROCESO.index('recepciones')
     d = entorno
-    _anunciar(d, 'R-0005-1', [{'material_codigo': d['mat'], 'lote': 'L', 'cantidad': 1}])
+    _anunciar(d, 'R-0005-1', [{'material_codigo': d['mat'], 'lote': 'L', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}])
     res = procesar_intercambio(tenant_id=d['tenant_id'], modulos=['recepciones'])
     assert res['procesados'] == 1, res['errores_detalle']
     assert len(_recepciones(d)) == 1

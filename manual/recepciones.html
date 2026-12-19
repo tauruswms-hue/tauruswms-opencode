@@ -35,7 +35,13 @@
             <li>Si el código no se puede usar, el sistema dice por qué: por ejemplo, que el material existe pero no está asignado a este proveedor, o que está inactivo.</li>
             <li>Sólo se ofrecen materiales activos vinculados al proveedor elegido. Si no aparece uno que esperás, revisá el proveedor o avisá al administrador.</li>
             <li>Elegí el <strong>contenedor</strong>: viene sugerido el principal, pero podés escribir otro (por ejemplo, el número del pallet). Un mismo material puede ir en contenedores distintos, pero una sola vez en cada uno. No se puede usar un contenedor de otra recepción ni uno que ya tenga mercadería.</li>
-            <li>Completá <strong>lote</strong> (si lo dejás vacío se usa <em>UNICO</em>), <strong>vencimiento</strong>, <strong>cantidad esperada</strong>, <strong>cantidad recibida</strong> y <strong>tipo de stock</strong>.</li>
+            <li>Completá la <strong>cantidad recibida</strong> y el <strong>tipo de stock</strong>. Los demás datos dependen de cómo se controla el material (se define en Materiales):
+                <ul>
+                    <li><strong>Sin trazabilidad:</strong> no se carga lote ni vencimiento.</li>
+                    <li><strong>Por lote:</strong> el <strong>lote</strong> y la <strong>fecha de vencimiento</strong> son obligatorios.</li>
+                    <li><strong>Por número de serie:</strong> se carga el <strong>N° de serie</strong>, sin vencimiento, y la cantidad es siempre 1. Cada unidad se carga por separado, y un número de serie no puede repetirse ni estar ya en el depósito.</li>
+                </ul>
+            </li>
             <li>Apretá <strong>Agregar</strong> para cada material. Podés corregir o eliminar ítems mientras la recepción siga Abierta.</li>
         </ul>
         <div class="aviso">

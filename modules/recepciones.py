@@ -381,10 +381,10 @@ def _renglon(datos, cantidad_recibida='cantidad_recibida'):
     }
 
 
-def _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, lote):
-    """Verifica que el material se pueda recibir: activo, de la empresa y asignado al proveedor.
-
-    Un material con trazabilidad por lote o serie tiene que traer su lote.
+def _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, renglon, id_detalle=0):
+    """Verifica que el material se pueda recibir: activo, de la empresa y asignado al proveedor,
+    y que el renglón respete su trazabilidad (`validar_trazabilidad`). `id_detalle`: el renglón que se
+    modifica (no cuenta como serie repetida).
     """
     cursor.execute("""SELECT m.codigo, m.activo, m.trazabilidad,
                              (SELECT COUNT(*) FROM material_proveedor mp
@@ -399,12 +399,85 @@ def _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, lote):
     if not material['asignado']:
         raise DatoInvalido(f'El material "{material["codigo"]}" no está asignado al proveedor de la recepción.',
                            'material_codigo', 'MATERIAL_NO_ASIGNADO')
-    trazabilidad = (material['trazabilidad'] or 'ninguna').lower()
-    if trazabilidad in ('lote', 'serie') and lote.upper() == LOTE_UNICO:
-        raise DatoInvalido(f'El material "{material["codigo"]}" lleva trazabilidad por {trazabilidad}: '
-                           f'hay que indicar {"el lote" if trazabilidad == "lote" else "la serie"}.',
-                           'lote', 'LOTE_OBLIGATORIO')
+    validar_trazabilidad(cursor, material, id_material, renglon, tenant_id, id_detalle)
     return material
+
+
+def trazabilidad_de(material):
+    """'ninguna', 'lote' o 'serie'."""
+    return (material.get('trazabilidad') or 'ninguna').lower()
+
+
+def validar_trazabilidad(cursor, material, id_material, renglon, tenant_id, id_detalle=0):
+    """El lote/serie y el vencimiento de un renglón según la trazabilidad del material.
+
+    La columna `lote` guarda el lote o el número de serie:
+      - ninguna: sin lote (queda UNICO) y sin vencimiento.
+      - lote: lote y fecha de vencimiento obligatorios.
+      - serie: número de serie obligatorio, sin vencimiento, una unidad por serie y sin repetirse
+        (ni en el stock ni en otra recepción Abierta).
+    Es la única regla para la ficha, el móvil, la API, Intercambio y la importación.
+    """
+    trazabilidad = trazabilidad_de(material)
+    codigo = material['codigo']
+    sin_lote = renglon['lote'].upper() == LOTE_UNICO
+    vencimiento = renglon.get('fecha_vencimiento')
+    if trazabilidad == 'lote':
+        if sin_lote:
+            raise DatoInvalido(f'El material "{codigo}" lleva trazabilidad por lote: hay que indicar el lote.',
+                               'lote', 'LOTE_OBLIGATORIO')
+        if not vencimiento:
+            raise DatoInvalido(f'El material "{codigo}" lleva trazabilidad por lote: hay que indicar la fecha '
+                               'de vencimiento.', 'fecha_vencimiento', 'VENCIMIENTO_OBLIGATORIO')
+        return
+    if trazabilidad == 'serie':
+        if sin_lote:
+            raise DatoInvalido(f'El material "{codigo}" lleva trazabilidad por número de serie: hay que indicar '
+                               'el número de serie.', 'lote', 'LOTE_OBLIGATORIO')
+        if vencimiento:
+            raise DatoInvalido(f'El material "{codigo}" se controla por número de serie: no lleva fecha de '
+                               'vencimiento.', 'fecha_vencimiento', 'VENCIMIENTO_NO_CORRESPONDE')
+        cantidad_de_serie(material, renglon)
+        serie_libre(cursor, id_material, codigo, renglon['lote'], tenant_id, id_detalle)
+        return
+    if not sin_lote:
+        raise DatoInvalido(f'El material "{codigo}" no lleva trazabilidad: no se indica lote ni número de serie.',
+                           'lote', 'LOTE_NO_CORRESPONDE')
+    renglon['lote'] = LOTE_UNICO
+    if vencimiento:
+        raise DatoInvalido(f'El material "{codigo}" no lleva trazabilidad por lote: no se indica fecha de '
+                           'vencimiento.', 'fecha_vencimiento', 'VENCIMIENTO_NO_CORRESPONDE')
+
+
+def cantidad_de_serie(material, renglon):
+    """Un número de serie es una unidad: la cantidad esperada y la recibida van en 0 o 1."""
+    if trazabilidad_de(material) != 'serie':
+        return
+    for campo in ('cantidad_esperada', 'cantidad_recibida'):
+        if renglon.get(campo) not in (0, 1):
+            raise DatoInvalido(f'El material "{material["codigo"]}" se controla por número de serie: cada serie '
+                               'es una unidad (cantidad 1). Cargá cada número de serie por separado.',
+                               campo, 'CANTIDAD_SERIE')
+
+
+def serie_libre(cursor, id_material, codigo, serie, tenant_id, id_detalle=0):
+    """El número de serie no puede estar en el stock ni en otro renglón de una recepción Abierta."""
+    cursor.execute(f"""SELECT 1 FROM stockcontable
+                       WHERE Material = %s AND Lote = %s AND (StockTotal > 0 OR StockEntrando > 0 OR StockSaliendo > 0)
+                         AND (%s IS NULL OR tenant_id = %s) {limit_sql(1)}""",
+                   (id_material, serie, tenant_id, tenant_id))
+    if cursor.fetchone():
+        raise DatoInvalido(f'El número de serie {serie} del material "{codigo}" ya está en el stock.',
+                           'lote', 'SERIE_REPETIDA')
+    cursor.execute(f"""SELECT c.numero FROM recepciones_detalle d
+                       JOIN recepciones_cabecera c ON c.id_recepcion = d.id_recepcion
+                       WHERE d.id_material = %s AND d.lote = %s AND c.estado = 'Abierta' AND d.id_detalle <> %s
+                         AND (%s IS NULL OR d.tenant_id = %s) {limit_sql(1)}""",
+                   (id_material, serie, id_detalle or 0, tenant_id, tenant_id))
+    otra = cursor.fetchone()
+    if otra:
+        raise DatoInvalido(f'El número de serie {serie} del material "{codigo}" ya está cargado en la recepción '
+                           f'{otra["numero"]}.', 'lote', 'SERIE_REPETIDA')
 
 
 def referencia_externa(valor):
@@ -605,7 +678,7 @@ def ver(id_recepcion):
 
             cursor.execute("""
                 SELECT d.*, m.codigo AS material_codigo, m.nombre AS material_nombre,
-                       mp.codigo_referencia_prov,
+                       COALESCE(m.trazabilidad, 'ninguna') AS trazabilidad, mp.codigo_referencia_prov,
                        un.nombre AS unidad_nombre
                 FROM recepciones_detalle d
                 JOIN materiales m ON d.id_material = m.id
@@ -623,7 +696,7 @@ def ver(id_recepcion):
                 SELECT m.id, m.codigo, m.nombre,
                        COALESCE(m.codigo_barras, '') AS codigo_barras,
                        mp.codigo_referencia_prov,
-                       un.nombre AS unidad_nombre
+                       un.nombre AS unidad_nombre, COALESCE(m.trazabilidad, 'ninguna') AS trazabilidad
                 FROM materiales m
                 JOIN material_proveedor mp ON m.id = mp.id_material
                 LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
@@ -692,7 +765,7 @@ def buscar_material_por_codigo(cursor, codigo, id_proveedor, tenant_id):
     sin_ceros = codigo.lstrip('0') if codigo.isdigit() else ''
     cursor.execute(f"""
         SELECT m.id, m.codigo, m.nombre, COALESCE(m.codigo_barras, '') AS codigo_barras,
-               mp.codigo_referencia_prov, un.nombre AS unidad_nombre, m.activo,
+               mp.codigo_referencia_prov, un.nombre AS unidad_nombre, m.activo, m.trazabilidad,
                CASE WHEN mp.id_material IS NULL THEN 0 ELSE 1 END AS del_proveedor,
                pr.nombre AS presentacion_nombre, pr.cantidad_unidades AS presentacion_unidades,
                CASE WHEN m.codigo = %s THEN 0
@@ -724,6 +797,7 @@ def buscar_material_por_codigo(cursor, codigo, id_proveedor, tenant_id):
         return None, f'El material {nombre} está inactivo: reactivalo en Materiales para poder recibirlo.'
     material = {k: fila[k] for k in ('id', 'codigo', 'nombre', 'codigo_barras', 'codigo_referencia_prov',
                                       'unidad_nombre')}
+    material['trazabilidad'] = trazabilidad_de(fila)
     material['presentacion'] = material['presentacion_unidades'] = None
     if fila['presentacion_nombre']:
         unidades = float(fila['presentacion_unidades']) if fila['presentacion_unidades'] is not None else None
@@ -745,7 +819,7 @@ def buscar_materiales(id_proveedor):
                 SELECT m.id, m.codigo, m.nombre,
                        COALESCE(m.codigo_barras, '') AS codigo_barras,
                        mp.codigo_referencia_prov,
-                       un.nombre AS unidad_nombre
+                       un.nombre AS unidad_nombre, COALESCE(m.trazabilidad, 'ninguna') AS trazabilidad
                 FROM materiales m
                 JOIN material_proveedor mp ON m.id = mp.id_material
                 LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
@@ -851,7 +925,8 @@ def guardar_item():
                 actual = cursor.fetchone()
                 if not actual:
                     raise DatoInvalido('El renglón que se intenta modificar no existe.')
-                _material_del_proveedor(cursor, actual['id_material'], rec['id_proveedor'], tenant_id, renglon['lote'])
+                _material_del_proveedor(cursor, actual['id_material'], rec['id_proveedor'], tenant_id, renglon,
+                                        id_detalle)
                 material_unico_en_contenedor(cursor, id_recepcion, actual['id_material'], contenedor, id_detalle)
                 cursor.execute("""
                     UPDATE recepciones_detalle
@@ -864,7 +939,7 @@ def guardar_item():
             else:
                 if not id_material:
                     return jsonify({"ok": False, "msg": "Debe seleccionar un material."})
-                _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
+                _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon)
                 material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor)
                 id_detalle = execute_insert(cursor, """
                     INSERT INTO recepciones_detalle
@@ -1239,6 +1314,12 @@ def importar():
                                                    'en ese contenedor de la recepción. '
                                                    'Para recibirlo de nuevo, indique otro contenedor.')
                             vistos.add(clave)
+                            if linea['serie']:      # un número de serie una sola vez en el archivo
+                                clave_serie = ('serie', linea['id_material'], linea['lote'].upper())
+                                if clave_serie in vistos:
+                                    raise DatoInvalido(f'El número de serie {linea["lote"]} del material '
+                                                       f'"{row.get("material_codigo")}" está repetido en el archivo.')
+                                vistos.add(clave_serie)
                             lineas.append(linea)
                         except DatoInvalido as e:
                             errores_grupo.append({'fila': fila_num, 'codigo': agrupador, 'razon': str(e)})
@@ -1333,8 +1414,8 @@ def _linea_importada(cursor, row, id_proveedor, tenant_id):
         raise DatoInvalido(f'Material "{material_cod}" no encontrado')
     # En el archivo la cantidad es la esperada; la recibida se carga al recibir
     linea = _renglon({**row, 'cantidad_esperada': row.get('cantidad')}, cantidad_recibida=None)
-    _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, linea['lote'])
-    return {**linea, 'id_material': id_material,
+    material = _material_del_proveedor(cursor, id_material, id_proveedor, tenant_id, linea)
+    return {**linea, 'id_material': id_material, 'serie': trazabilidad_de(material) == 'serie',
             'contenedor': contenedor_item(row.get('contenedor'))}
 
 

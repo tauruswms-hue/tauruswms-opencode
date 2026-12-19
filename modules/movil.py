@@ -20,6 +20,8 @@ from modules.estados import EstadoCambiado
 from modules.omc import confirmar_omc
 from modules.recepciones import (
     MODOS_CIERRE,
+    _material_del_proveedor,
+    _renglon,
     buscar_material_por_codigo,
     cerrar_en_almacenamiento,
     cerrar_en_recepcion,
@@ -232,10 +234,6 @@ def recepcion_buscar(id_recepcion):
 def recepcion_agregar(id_recepcion):
     d = request.json or {}
     id_material = d.get('id_material')
-    lote = (d.get('lote') or 'UNICO').strip() or 'UNICO'
-    fecha_venc = d.get('fecha_vencimiento') or None
-    cantidad = float(d.get('cantidad') or 0)
-    tipo_stock = d.get('tipo_stock') or 'Libre Venta'
     id_detalle = d.get('id_detalle')
     tenant_id = get_tenant_filter()
 
@@ -244,9 +242,14 @@ def recepcion_agregar(id_recepcion):
 
     conn = get_db_connection()
     try:
+        # Mismas reglas que la ficha: cantidad, lote/serie y vencimiento según la trazabilidad del
+        # material. La cantidad esperada por ahora no se carga (un renglón nuevo la deja en 0).
+        renglon = _renglon({'lote': d.get('lote'), 'fecha_vencimiento': d.get('fecha_vencimiento'),
+                            'tipo_stock': d.get('tipo_stock'), 'cantidad_recibida': d.get('cantidad'),
+                            'cantidad_esperada': 0})
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT estado, id_contenedor FROM recepciones_cabecera "
+                "SELECT estado, id_contenedor, id_proveedor FROM recepciones_cabecera "
                 "WHERE id_recepcion = %s AND (%s IS NULL OR tenant_id = %s)",
                 (id_recepcion, tenant_id, tenant_id)
             )
@@ -263,25 +266,26 @@ def recepcion_agregar(id_recepcion):
                 if not actual:
                     return jsonify({"ok": False, "msg": "El renglón que se intenta modificar no existe."})
                 id_material = actual['id_material']
+            _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon, id_detalle or 0)
             material_unico_en_contenedor(cursor, id_recepcion, id_material, contenedor, id_detalle or 0)
 
             if id_detalle:
                 cursor.execute("""
                     UPDATE recepciones_detalle
-                    SET cantidad_esperada=%s, cantidad_recibida=%s, lote=%s,
+                    SET cantidad_recibida=%s, lote=%s,
                         fecha_vencimiento=%s, tipo_stock=%s, id_contenedor=%s
                     WHERE id_detalle=%s AND id_recepcion=%s
                       AND (%s IS NULL OR tenant_id = %s)
-                """, (cantidad, cantidad, lote, fecha_venc, tipo_stock, contenedor,
-                      id_detalle, id_recepcion, tenant_id, tenant_id))
+                """, (renglon['cantidad_recibida'], renglon['lote'], renglon['fecha_vencimiento'],
+                      renglon['tipo_stock'], contenedor, id_detalle, id_recepcion, tenant_id, tenant_id))
             else:
                 id_detalle = execute_insert(cursor, """
                     INSERT INTO recepciones_detalle
                         (id_recepcion, id_material, id_contenedor, lote, fecha_vencimiento,
                          cantidad_esperada, cantidad_recibida, tipo_stock, tenant_id)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (id_recepcion, id_material, contenedor, lote, fecha_venc,
-                      cantidad, cantidad, tipo_stock, tenant_id))
+                """, (id_recepcion, id_material, contenedor, renglon['lote'], renglon['fecha_vencimiento'],
+                      0, renglon['cantidad_recibida'], renglon['tipo_stock'], tenant_id))
             conn.commit()
             return jsonify({"ok": True, "id_detalle": id_detalle})
     except DatoInvalido as e:

@@ -158,16 +158,29 @@ def test_movil_hub_y_recepcion(client, usuario_admin_movil, datos_movil):
         )
         assert resp.status_code == 200
         mat = resp.get_json()
-        assert mat and mat.get('id') == datos_movil['id_material']
+        assert mat and mat.get('id') == datos_movil['id_material'] and mat['trazabilidad'] == 'lote'
+
+        # Mismas reglas que la ficha: un material por lote exige el vencimiento (antes el móvil no validaba)
+        resp = client.post(f'/movil/recepcion/{id_recepcion}/agregar', json={
+            'id_material': datos_movil['id_material'], 'lote': 'LOTE-MOVIL', 'cantidad': 50})
+        assert resp.get_json()['ok'] is False and 'fecha de vencimiento' in resp.get_json()['msg']
 
         # Agregar ítem
         resp = client.post(f'/movil/recepcion/{id_recepcion}/agregar', json={
             'id_material': datos_movil['id_material'],
-            'lote': 'LOTE-MOVIL',
+            'lote': 'LOTE-MOVIL', 'fecha_vencimiento': '2030-12-31',
             'cantidad': 50,
             'tipo_stock': 'Libre Venta',
         })
         assert resp.get_json()['ok'] is True
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cur:       # la cantidad esperada por ahora no se carga: queda en 0
+                cur.execute("SELECT cantidad_esperada, cantidad_recibida FROM recepciones_detalle WHERE id_recepcion = %s",
+                            (id_recepcion,))
+                assert [(float(r['cantidad_esperada']), float(r['cantidad_recibida'])) for r in cur.fetchall()] == [(0, 50)]
+        finally:
+            conn.close()
 
         # Inventario móvil
         resp = client.get('/movil/inventario')
@@ -263,7 +276,7 @@ def test_movil_cerrar_dejando_el_material_en_recepcion(client, usuario_admin_mov
     assert 'name="modo" value="recepcion"' in html and 'name="modo" value="almacenamiento"' in html
 
     client.post(f'/movil/recepcion/{id_recepcion}/agregar', json={
-        'id_material': datos_movil['id_material'], 'lote': 'LOTE-RECEP', 'cantidad': 7,
+        'id_material': datos_movil['id_material'], 'lote': 'LOTE-RECEP', 'fecha_vencimiento': '2030-12-31', 'cantidad': 7,
         'tipo_stock': 'Libre Venta',
     })
     resp = client.post(f'/movil/recepcion/{id_recepcion}/cerrar',

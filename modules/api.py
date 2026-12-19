@@ -49,6 +49,7 @@ from modules.recepciones import (
     _cantidad,
     _material_del_proveedor,
     _renglon,
+    cantidad_de_serie,
     cerrar_en_almacenamiento,
     contenedor_item,
     contenedores_items,
@@ -562,7 +563,8 @@ def aplicar_item_recepcion(cursor, rec, item, modo, tenant_id):
                 if datos.get(campo) in (None, ''):
                     datos[campo] = existente[campo]
     renglon = _renglon_api(datos)
-    material = _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon['lote'])
+    material = _material_del_proveedor(cursor, id_material, rec['id_proveedor'], tenant_id, renglon,
+                                       existente['id_detalle'] if existente else 0)
     observaciones = str(item.get('observaciones', '') or '').strip() or None
 
     if existente:
@@ -575,6 +577,7 @@ def aplicar_item_recepcion(cursor, rec, item, modo, tenant_id):
             for campo, rotulo in (('cantidad_esperada', 'Cantidad esperada'),
                                   ('cantidad_recibida', 'Cantidad recibida')):
                 renglon[campo] = _cantidad(float(existente[campo]) + renglon[campo], rotulo, campo)
+            cantidad_de_serie(material, renglon)            # una serie no se suma: es una unidad
         cursor.execute("""
             UPDATE recepciones_detalle
             SET cantidad_esperada = %s, cantidad_recibida = %s, lote = %s, fecha_vencimiento = %s,

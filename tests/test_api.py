@@ -180,10 +180,10 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         'ubicacion_destino_codigo': 'TEST-API-DEST-' + suf,
         'observaciones': 'creada por API',
         'items': [
-            {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-1',
+            {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-1', 'fecha_vencimiento': '2030-12-31',
              'cantidad': 50, 'tipo_stock': 'Libre Venta'},
             # Mismo material en otro contenedor: en el mismo se fundiría con el lote anterior
-            {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-2',
+            {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-2', 'fecha_vencimiento': '2030-12-31',
              'cantidad': 25, 'contenedor': 'TA' + suf[:8]},
         ],
     })
@@ -207,7 +207,7 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
         # Agregar otro ítem en un tercer contenedor
         resp = client.post(f'/api/v1/recepciones/{numero}/items', headers=headers, json=[{
             'material_codigo': 'TEST-API-MAT-' + suf,
-            'lote': 'LOTE-API-3',
+            'lote': 'LOTE-API-3', 'fecha_vencimiento': '2030-12-31',
             'cantidad': 10,
             'contenedor': 'TB' + suf[:8],
         }])
@@ -216,7 +216,7 @@ def test_api_flujo_recepcion_stock(client, tenant_api, datos_api):
 
         # La forma anterior (un ítem por llamada) ya no existe
         resp = client.post(f'/api/v1/recepciones/{numero}/agregar-item', headers=headers, json={
-            'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-4', 'cantidad': 1})
+            'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'LOTE-API-4', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1})
         assert resp.status_code == 404 and resp.get_json()['ok'] is False
 
         # Cerrar -> genera stock (Saliendo/Entrando) + OMC
@@ -317,11 +317,11 @@ def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api
             'proveedor_codigo': 'TEST-API-PROV-' + suf,
             'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
             'items': [
-                {'material_codigo': 'REF-API-' + suf, 'lote': 'L1',
+                {'material_codigo': 'REF-API-' + suf, 'lote': 'L1', 'fecha_vencimiento': '2030-12-31',
                  'cantidad_esperada': 100, 'cantidad_recibida': 98},
                 {'material_codigo': 'TEST-API-MAT-' + suf, 'cantidad': 5},          # sin lote
                 {'material_codigo': 'TEST-API-OTRO-' + suf, 'cantidad': 5},         # no es del proveedor
-                {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L2', 'cantidad': 5,
+                {'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L2', 'fecha_vencimiento': '2030-12-31', 'cantidad': 5,
                  'tipo_stock': 'Cualquiera', 'contenedor': 'TC' + suf[:8]},
             ],
         })
@@ -341,7 +341,7 @@ def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api
         url = f'/api/v1/recepciones/{numero}/items'
         # Solo lo anunciado (todavía no llegó): recibida queda en 0
         resp = client.post(url, headers=headers, json=[{
-            'material_codigo': datos_api['barcode'], 'lote': 'L3', 'cantidad_esperada': 30,
+            'material_codigo': datos_api['barcode'], 'lote': 'L3', 'fecha_vencimiento': '2030-12-31', 'cantidad_esperada': 30,
             'contenedor': 'TD' + suf[:8]}])
         assert resp.status_code == 200, resp.get_data(as_text=True)
         rec = client.get(f'/api/v1/recepciones/{numero}', headers=headers).get_json()['recepcion']
@@ -349,8 +349,8 @@ def test_api_items_de_recepcion_con_las_reglas_de_la_pantalla(client, tenant_api
                 if i['contenedor'] == ('TD' + suf[:8]).upper()] == [(30, 0)]
 
         # Datos inválidos: 422 sin tocar la base
-        for cuerpo in ({'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 0},
-                       {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 'diez'},
+        for cuerpo in ({'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'fecha_vencimiento': '2030-12-31', 'cantidad': 0},
+                       {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'fecha_vencimiento': '2030-12-31', 'cantidad': 'diez'},
                        {'material_codigo': 'REF-API-' + suf, 'lote': 'L4', 'cantidad': 1,
                         'fecha_vencimiento': '31/12/2027'}):
             assert client.post(url, headers=headers, json=[cuerpo]).status_code == 422, cuerpo
@@ -378,7 +378,7 @@ def test_api_items_en_lote(client, tenant_api, datos_api):
     resp = client.post('/api/v1/recepciones', headers=headers, json={
         'proveedor_codigo': 'TEST-API-PROV-' + suf,
         'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
-        'items': [{'material_codigo': mat, 'lote': 'L1', 'cantidad': 10}],
+        'items': [{'material_codigo': mat, 'lote': 'L1', 'fecha_vencimiento': '2030-12-31', 'cantidad': 10}],
     })
     assert resp.status_code == 200, resp.get_data(as_text=True)
     id_recepcion, numero, principal = (resp.get_json()[k] for k in ('id_recepcion', 'numero', 'contenedor'))
@@ -406,13 +406,13 @@ def test_api_items_en_lote(client, tenant_api, datos_api):
 
         # Sumar con otro lote no se puede
         resp = client.post(url, headers=headers, json={'modo': 'sumar', 'items': [
-            {'material_codigo': mat, 'lote': 'OTRO', 'cantidad': 1}]})
+            {'material_codigo': mat, 'lote': 'OTRO', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}]})
         assert resp.status_code == 422
         assert resp.get_json()['errores'][0]['codigo'] == 'LOTE_DISTINTO'
 
         # Todo o nada: un ítem inválido deja todo como estaba, con el error estructurado
         resp = client.post(url, headers=headers, json={'items': [
-            {'material_codigo': mat, 'lote': 'L2', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]},
+            {'material_codigo': mat, 'lote': 'L2', 'fecha_vencimiento': '2030-12-31', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]},
             {'material_codigo': mat, 'lote': 'L3', 'cantidad': 3, 'contenedor': 'TG' + suf[:8],
              'fecha_vencimiento': '31/12/2027'},
             {'material_codigo': 'NO-EXISTE-' + suf, 'cantidad': 1},
@@ -425,7 +425,7 @@ def test_api_items_en_lote(client, tenant_api, datos_api):
 
         # Validación en seco: responde como si grabara, pero no graba
         resp = client.post(url + '?validar=1', headers=headers, json=[
-            {'material_codigo': mat, 'lote': 'L2', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]}])
+            {'material_codigo': mat, 'lote': 'L2', 'fecha_vencimiento': '2030-12-31', 'cantidad': 3, 'contenedor': 'TF' + suf[:8]}])
         assert resp.status_code == 200
         assert resp.get_json()['grabado'] is False and resp.get_json()['items'][0]['accion'] == 'creado'
         assert renglones() == [(principal, 'L1', 15, 13)]
@@ -437,13 +437,13 @@ def test_api_items_en_lote(client, tenant_api, datos_api):
 
         # PUT reemplaza el detalle completo; un contenedor + material repetido es un error
         resp = client.put(url, headers=headers, json=[
-            {'material_codigo': mat, 'lote': 'L4', 'cantidad': 7},
-            {'material_codigo': ref, 'lote': 'L5', 'cantidad': 2, 'contenedor': 'TH' + suf[:8]}])
+            {'material_codigo': mat, 'lote': 'L4', 'fecha_vencimiento': '2030-12-31', 'cantidad': 7},
+            {'material_codigo': ref, 'lote': 'L5', 'fecha_vencimiento': '2030-12-31', 'cantidad': 2, 'contenedor': 'TH' + suf[:8]}])
         assert resp.status_code == 200, resp.get_data(as_text=True)
         assert renglones() == [(principal, 'L4', 7, 7), ('TH' + suf[:8].upper(), 'L5', 2, 2)]
         resp = client.put(url, headers=headers, json=[
-            {'material_codigo': mat, 'lote': 'L6', 'cantidad': 1},
-            {'material_codigo': ref, 'lote': 'L7', 'cantidad': 1}])
+            {'material_codigo': mat, 'lote': 'L6', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1},
+            {'material_codigo': ref, 'lote': 'L7', 'fecha_vencimiento': '2030-12-31', 'cantidad': 1}])
         assert resp.status_code == 422
         assert resp.get_json()['errores'][0]['codigo'] == 'MATERIAL_REPETIDO_EN_CONTENEDOR'
         assert len(renglones()) == 2
@@ -471,7 +471,7 @@ def test_api_alta_con_referencia_externa_es_idempotente(client, tenant_api, dato
         'proveedor_codigo': 'TEST-API-PROV-' + suf,
         'referencia_externa': 'REM-' + suf,
         'ubicacion_recep_codigo': 'TEST-API-RECEP-' + suf,
-        'items': [{'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L1', 'cantidad': 4}],
+        'items': [{'material_codigo': 'TEST-API-MAT-' + suf, 'lote': 'L1', 'fecha_vencimiento': '2030-12-31', 'cantidad': 4}],
     }
     resp = client.post('/api/v1/recepciones', headers=headers, json=cuerpo)
     assert resp.status_code == 200, resp.get_data(as_text=True)

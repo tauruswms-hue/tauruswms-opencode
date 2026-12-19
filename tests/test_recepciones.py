@@ -110,7 +110,8 @@ def datos(wms, usuario_wms):
     d['recep_inactiva'], d['recep_ajena'] = ubicacion(tipo_r, activo=0), ubicacion(tipo_r, de=tenant + 100000)
     d['proveedor'], d['proveedor_inactivo'] = proveedor(), proveedor(activo=0)
     d['material'], d['material_lote'] = material(), material('lote')
-    d['material_comillas'] = material(nombre='Tornillo 1/4" x 2"')
+    d['material_serie'] = material('serie')
+    d['material_comillas'] = material('lote', nombre='Tornillo 1/4" x 2"')
     d['material_ajeno_al_proveedor'], d['material_inactivo'] = material(del_proveedor=False), material(activo=0)
     return d
 
@@ -124,6 +125,9 @@ def _nueva(client, datos, **cambios):
 
 
 def _item(client, id_recepcion, id_material, **cambios):
+    # Un lote lleva su vencimiento (obligatorio para los materiales por lote)
+    if str(cambios.get('lote') or '').strip() and 'fecha_vencimiento' not in cambios:
+        cambios['fecha_vencimiento'] = '2030-12-31'
     r = client.post('/recepciones/guardar_item', json={
         'id_recepcion': id_recepcion, 'id_material': id_material, 'cantidad_esperada': 10, 'cantidad_recibida': 10,
         'tipo_stock': 'Libre Venta', **cambios})
@@ -286,6 +290,61 @@ def test_renglon_invalido_no_se_guarda(logged_client, wms, datos, cambio, mensaj
     wms.commit()
     cur.execute("SELECT COUNT(*) AS n FROM recepciones_detalle WHERE id_recepcion = %s", (id_recepcion,))
     assert cur.fetchone()['n'] == 0
+
+
+@requires_db
+@pytest.mark.parametrize('material, cambio, codigo', [
+    # Sin trazabilidad: ni lote ni vencimiento
+    ('material', {'lote': 'L-1', 'fecha_vencimiento': ''}, 'no lleva trazabilidad: no se indica lote ni número de serie'),
+    ('material', {'fecha_vencimiento': '2030-01-31'}, 'no lleva trazabilidad por lote: no se indica fecha de vencimiento'),
+    # Por lote: el vencimiento es obligatorio
+    ('material_lote', {'lote': 'L-1', 'fecha_vencimiento': ''}, 'hay que indicar la fecha de vencimiento'),
+    # Por serie: la serie, sin vencimiento y una unidad
+    ('material_serie', {}, 'hay que indicar el número de serie'),
+    ('material_serie', {'lote': 'S-1', 'cantidad_recibida': 2, 'cantidad_esperada': 0, 'fecha_vencimiento': ''},
+     'cada serie es una unidad'),
+    ('material_serie', {'lote': 'S-1', 'cantidad_recibida': 1, 'cantidad_esperada': 0}, 'no lleva fecha de vencimiento'),
+])
+def test_la_trazabilidad_del_material_define_lote_serie_y_vencimiento(logged_client, wms, datos, material, cambio, codigo):
+    id_recepcion, _ = _nueva(logged_client, datos)
+    respuesta = _item(logged_client, id_recepcion, datos[material], **cambio)
+    assert respuesta['ok'] is False and codigo in respuesta['msg'], respuesta
+
+
+@requires_db
+def test_un_numero_de_serie_es_una_unidad_y_no_se_repite(logged_client, wms, datos):
+    serie = 'SN-' + uuid.uuid4().hex[:8].upper()
+    primera, _ = _nueva(logged_client, datos)
+    alta = _item(logged_client, primera, datos['material_serie'], lote=serie, cantidad_recibida=1, cantidad_esperada=0,
+                 fecha_vencimiento='')
+    assert alta['ok'] is True
+    # Se puede volver a guardar el mismo renglón (no cuenta como repetida)
+    assert _item(logged_client, primera, datos['material_serie'], id_detalle=alta['id_detalle'], lote=serie,
+                 cantidad_recibida=1, cantidad_esperada=0, fecha_vencimiento='')['ok'] is True
+    # En otro contenedor u otra recepción abierta, no
+    otro = _item(logged_client, primera, datos['material_serie'], lote=serie.lower(), cantidad_recibida=1,
+                 cantidad_esperada=0, fecha_vencimiento='', id_contenedor='S' + uuid.uuid4().hex[:7].upper())
+    assert otro['ok'] is False and 'ya está cargado en la recepción' in otro['msg']
+    segunda, _ = _nueva(logged_client, datos)
+    otra = _item(logged_client, segunda, datos['material_serie'], lote=serie, cantidad_recibida=1, cantidad_esperada=0,
+                 fecha_vencimiento='')
+    assert otra['ok'] is False and 'ya está cargado en la recepción' in otra['msg']
+    # Una vez en el stock, tampoco
+    assert _cerrar(logged_client, primera, None, modo='recepcion')
+    otra = _item(logged_client, segunda, datos['material_serie'], lote=serie, cantidad_recibida=1, cantidad_esperada=0,
+                 fecha_vencimiento='')
+    assert otra['ok'] is False and 'ya está en el stock' in otra['msg']
+
+
+@requires_db
+def test_sin_trazabilidad_el_lote_queda_unico(logged_client, wms, datos):
+    id_recepcion, _ = _nueva(logged_client, datos)
+    alta = _item(logged_client, id_recepcion, datos['material'], lote='unico', fecha_vencimiento='')
+    assert alta['ok'] is True
+    wms.commit()
+    cur = wms.cursor()
+    cur.execute("SELECT lote, fecha_vencimiento FROM recepciones_detalle WHERE id_detalle = %s", (alta['id_detalle'],))
+    assert cur.fetchone() == {'lote': 'UNICO', 'fecha_vencimiento': None}
 
 
 @requires_db
@@ -552,8 +611,8 @@ def test_importar(logged_client, wms, datos):
         f'MALA,{prov},{recep},,{ajeno},,,5,',
         f'MALA,{prov},{recep},,{mat_lote},,,5,',
         f'MALA,{prov},{recep},,{mat},,,-1,',
-        f'REPETIDO,{prov},{recep},,{mat_lote},L-1,,5,',
-        f'REPETIDO,{prov},{recep},,{mat_lote},L-2,,5,',
+        f'REPETIDO,{prov},{recep},,{mat_lote},L-1,2027-06-30,5,',
+        f'REPETIDO,{prov},{recep},,{mat_lote},L-2,2027-06-30,5,',
         f'DESTINO,{prov},{recep},NOEXISTE,{mat},,,5,',
         f'UBICACION,{prov},{destino},,{mat},,,5,',
         f'PROVEEDOR,NOEXISTE,{recep},,{mat},,,5,',
@@ -667,6 +726,15 @@ def test_la_ficha_busca_el_codigo_exacto_con_enter():
     """Enter en el buscador busca el código exacto sin esperar la lista (antes no hacía nada)."""
     html = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
     assert 'buscarPorCodigo(q)' in html and "(mat && mat.error)" in html
+
+
+def test_la_ficha_no_muestra_la_cantidad_esperada():
+    """Por ahora la cantidad esperada no se carga desde la ficha: el campo va oculto y un ítem nuevo la deja en 0."""
+    html = (Path(__file__).resolve().parents[1] / 'templates' / 'recepciones_ver.html').read_text(encoding='utf-8')
+    assert '<input type="hidden" id="inp_cant_esp" value="">' in html
+    assert 'for="inp_cant_esp"' not in html
+    assert "cantidad_esperada:  document.getElementById('inp_cant_esp').value || 0" in html
+    assert '{% set mostrar_esperada = false %}' in html                 # tampoco la columna de la grilla
 
 
 def test_tab_con_un_codigo_escrito_busca_el_material():

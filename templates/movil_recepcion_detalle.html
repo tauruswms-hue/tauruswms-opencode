@@ -34,7 +34,7 @@
                 </form>
             </div>
             <div class="movil-sub">{{ i.material_nombre }}</div>
-            <div class="movil-sub">Contenedor {{ i.id_contenedor or recepcion.id_contenedor }} · Lote {{ i.lote }} · {{ i.tipo_stock }}</div>
+            <div class="movil-sub">Contenedor {{ i.id_contenedor or recepcion.id_contenedor }}{% if i.lote and i.lote|upper != 'UNICO' %} · {{ i.lote }}{% endif %}{% if i.fecha_vencimiento %} · Vence {{ i.fecha_vencimiento.strftime('%d/%m/%Y') }}{% endif %} · {{ i.tipo_stock }}</div>
         </li>
         {% endfor %}
     </ul>
@@ -140,22 +140,38 @@ function buscarBarcode() {
                 return;
             }
             input.value = '';
+            // Campos según la trazabilidad del material (la misma regla que valida el servidor):
+            // ninguna: sin lote ni vencimiento · lote: lote y vencimiento · serie: N° de serie y cantidad 1
+            var traz = mat.trazabilidad || 'ninguna';
+            var esSerie = traz === 'serie';
+            var camposTraz = '';
+            if (traz === 'lote') {
+                camposTraz =
+                    '<div class="movil-row">' +
+                        '<div style="flex:1; min-width:0;"><label class="movil-label" for="lote">Lote *</label>' +
+                        '<input id="lote" type="text" maxlength="100" class="movil-input" autocomplete="off"></div>' +
+                        '<div style="flex:1; min-width:0;"><label class="movil-label" for="vencimiento">Vencimiento *</label>' +
+                        '<input id="vencimiento" type="date" class="movil-input"></div>' +
+                    '</div>';
+            } else if (esSerie) {
+                camposTraz = '<label class="movil-label" for="lote">N° de serie *</label>' +
+                    '<input id="lote" type="text" maxlength="100" class="movil-input" autocomplete="off">';
+            }
             result.innerHTML =
                 '<div class="movil-row" style="justify-content:space-between;">' +
-                    '<div><div class="movil-titulo">' + esc(mat.codigo) + ' - ' + esc(mat.nombre) + '</div>' +
+                    '<div style="flex:1; min-width:0; overflow-wrap:anywhere;"><div class="movil-titulo">' + esc(mat.codigo) + ' - ' + esc(mat.nombre) + '</div>' +
                     '<div class="movil-sub">' + esc(mat.unidad_nombre || '') +
                         (mat.presentacion ? ' · Presentación: ' + esc(mat.presentacion) : '') + '</div></div>' +
-                    '<button type="button" class="movil-btn movil-btn-light" style="flex:0 0 auto; padding:8px 12px; margin:0;" onclick="this.closest(\'.movil-row\').parentNode.querySelector(\'.add-form\').style.display=\'block\'">Agregar</button>' +
+                    '<button type="button" class="movil-btn movil-btn-light" style="flex:0 0 auto; width:auto; padding:8px 12px; margin:0;" onclick="this.closest(\'.movil-row\').parentNode.querySelector(\'.add-form\').style.display=\'block\'">Agregar</button>' +
                 '</div>' +
                 '<div class="add-form" style="display:none;">' +
-                    '<label class="movil-label" for="cantidad">Cantidad recibida</label>' +
-                    '<div class="movil-row">' +
-                        '<input id="cantidad" type="number" step="0.01" min="0" value="' + (mat.presentacion_unidades || 1) + '" class="movil-input">' +
-                        '<input id="lote" type="text" class="movil-input" placeholder="Lote (UNICO)" value="UNICO" autocomplete="off">' +
-                    '</div>' +
+                    '<label class="movil-label" for="cantidad">Cantidad recibida' + (esSerie ? ' (una unidad por serie)' : '') + '</label>' +
+                    '<input id="cantidad" type="number" step="0.01" min="0" class="movil-input" value="' +
+                        (esSerie ? 1 : (mat.presentacion_unidades || 1)) + '"' + (esSerie ? ' readonly' : '') + '>' +
+                    camposTraz +
                     '<label class="movil-label" for="contenedor">Contenedor (editable)</label>' +
                     '<input id="contenedor" type="text" maxlength="10" class="movil-input" value="' + {{ recepcion.id_contenedor|tojson }} + '">' +
-                    '<button type="button" class="movil-btn movil-btn-primary" onclick="agregarItem(' + mat.id + ', document.getElementById(\'cantidad\').value, document.getElementById(\'lote\').value, document.getElementById(\'contenedor\').value)">Guardar ítem</button>' +
+                    '<button type="button" class="movil-btn movil-btn-primary" onclick="agregarItem(' + mat.id + ')">Guardar ítem</button>' +
                 '</div>';
         })
         .catch(function() {
@@ -164,11 +180,17 @@ function buscarBarcode() {
         });
 }
 
-function agregarItem(idMaterial, cantidad, lote, contenedor) {
+function agregarItem(idMaterial) {
+    var valor = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var lote = document.getElementById('lote'), venc = document.getElementById('vencimiento');
+    if (lote && !lote.value.trim()) { alert('Falta el ' + (venc ? 'lote' : 'número de serie') + '.'); lote.focus(); return; }
+    if (venc && !venc.value) { alert('Falta la fecha de vencimiento.'); venc.focus(); return; }
+    var cantidad = valor('cantidad'), contenedor = valor('contenedor');
     fetch('{{ url_for('movil.recepcion_agregar', id_recepcion=recepcion.id_recepcion) }}', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_material: idMaterial, cantidad: cantidad, lote: lote,
+        body: JSON.stringify({ id_material: idMaterial, cantidad: cantidad, lote: valor('lote'),
+                               fecha_vencimiento: valor('vencimiento') || null,
                                contenedor: contenedor, tipo_stock: 'Libre Venta' })
     })
     .then(function(resp) { return resp.json(); })

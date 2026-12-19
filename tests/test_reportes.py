@@ -184,7 +184,7 @@ def test_auditoria_flujo_api(client, tenant_api, datos_auditoria):
         'ubicacion_recep_codigo': 'TEST-AUD-RECEP-' + suf,
         'ubicacion_destino_codigo': 'TEST-AUD-DEST-' + suf,
         'items': [
-            {'material_codigo': 'TEST-AUD-MAT-' + suf, 'lote': 'LOTE-AUD-1',
+            {'material_codigo': 'TEST-AUD-MAT-' + suf, 'lote': 'LOTE-AUD-1', 'fecha_vencimiento': '2030-12-31',
              'cantidad': 40, 'tipo_stock': 'Libre Venta'},
         ],
     })

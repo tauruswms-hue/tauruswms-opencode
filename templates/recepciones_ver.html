@@ -3,6 +3,8 @@
 
 {% block content %}
 {% set total_recibido = detalle | sum(attribute='cantidad_recibida') %}
+{# La cantidad esperada todavía no se usa: no se carga ni se muestra (queda en la BD). Para habilitarla: true #}
+{% set mostrar_esperada = false %}
 <style>
 /* Las grillas de la ficha colapsan en tablet (2 columnas) y móvil (1) */
 @media screen and (max-width: 1024px) { .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
@@ -29,12 +31,14 @@
 .rec-carga > div { min-width: 0; grid-column: span 2; }
 .rec-carga > #filaScannerWrapper { grid-column: span 3; }
 .rec-carga > .rec-carga-material { grid-column: span 5; }
+.rec-carga > .rec-carga-obs { grid-column: span 4; }
 .rec-item.editando #filaScannerWrapper { display: none !important; }
 .rec-item.editando .rec-carga-material { grid-column: 1 / span 8; }
 .rec-item.editando .rec-mat-quitar { display: none; }        /* en edición el material no se cambia */
 .rec-mat-elegido { display: none; align-items: center; gap: 8px; min-height: 36px; padding: 4px 6px 4px 10px; box-sizing: border-box;
     background: #eaf4fb; border: 1px solid #bee3f8; border-radius: 4px; font-size: .88rem; }
 .rec-mat-elegido .rec-mat-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-item input:disabled { background: #f3f4f6; color: #999; cursor: not-allowed; }
 .rec-mat-quitar { flex: 0 0 auto; border: none; background: none; cursor: pointer; color: #e74c3c; font-size: 1rem; padding: 2px 6px; }
 .rec-item-acciones { display: flex; gap: 6px; }
 .rec-item-acciones button { border: none; padding: 8px 10px; border-radius: 4px; cursor: pointer; color: white; white-space: nowrap; }
@@ -42,12 +46,14 @@
 @media screen and (max-width: 1100px) {
     .rec-carga { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .rec-carga > div { grid-column: span 1; }
-    .rec-carga > #filaScannerWrapper, .rec-carga > .rec-carga-material { grid-column: span 2; }
+    .rec-carga > #filaScannerWrapper, .rec-carga > .rec-carga-material, .rec-carga > .rec-carga-obs { grid-column: span 2; }
     .rec-item.editando .rec-carga-material { grid-column: 1 / -1; }
 }
 @media screen and (max-width: 600px) {
     .rec-carga { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
     .rec-carga > #filaScannerWrapper, .rec-carga > .rec-carga-material { grid-column: 1 / -1; }
+    .rec-carga > .rec-carga-obs { grid-column: span 1; }
+    .rec-carga > .rec-item-acciones { grid-column: 1 / -1; }
 }
 @media screen and (max-width: 1024px) { .rec-datos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media screen and (max-width: 768px) {
@@ -302,12 +308,12 @@
                 </datalist>
             </div>
             <div>
-                <label class="rec-rotulo" for="inp_lote">Lote</label>
-                <input type="text" id="inp_lote" placeholder="UNICO" maxlength="100">
+                <label class="rec-rotulo" for="inp_lote" id="lbl_lote">Lote / Serie</label>
+                <input type="text" id="inp_lote" placeholder="Elegí el material" maxlength="100">
             </div>
 
             <div>
-                <label class="rec-rotulo" for="inp_fecha_venc">Vencimiento</label>
+                <label class="rec-rotulo" for="inp_fecha_venc" id="lbl_venc">Vencimiento</label>
                 <input type="date" id="inp_fecha_venc">
             </div>
             <div>
@@ -319,16 +325,15 @@
                     <option value="Mal Estado">Mal Estado</option>
                 </select>
             </div>
-            <div>
-                <label class="rec-rotulo" for="inp_cant_esp">Cant. Esperada</label>
-                <input type="number" id="inp_cant_esp" placeholder="0" min="0" step="0.0001">
-            </div>
+            <!-- Cant. Esperada: por ahora no se carga desde la pantalla (queda en 0). Oculta: al editar un
+                 ítem que la trae de la API, Intercambio o una importación, se conserva su valor. -->
+            <input type="hidden" id="inp_cant_esp" value="">
             <div>
                 <label class="rec-rotulo" for="inp_cant_rec">Cant. Recibida *</label>
                 <input type="number" id="inp_cant_rec" placeholder="0" min="0" step="0.0001"
                        style="border-color:#27ae60;">
             </div>
-            <div>
+            <div class="rec-carga-obs">
                 <label class="rec-rotulo" for="inp_obs">Observaciones</label>
                 <input type="text" id="inp_obs" placeholder="Opcional...">
             </div>
@@ -370,9 +375,9 @@
                     <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
                         <th scope="col" style="padding:8px 10px; text-align:left; min-width:180px;">Material</th>
                         <th scope="col" style="padding:8px 10px; text-align:left;">Contenedor</th>
-                        <th scope="col" style="padding:8px 10px; text-align:left;">Lote</th>
+                        <th scope="col" style="padding:8px 10px; text-align:left;">Lote / Serie</th>
                         <th scope="col" style="padding:8px 10px; text-align:left;">Tipo Stock</th>
-                        <th scope="col" style="padding:8px 10px; text-align:right;">Esperada</th>
+                        {% if mostrar_esperada %}<th scope="col" style="padding:8px 10px; text-align:right;">Esperada</th>{% endif %}
                         <th scope="col" style="padding:8px 10px; text-align:right;">Recibida</th>
                         <th scope="col" style="padding:8px 10px; text-align:center;">Vencimiento</th>
                         <th scope="col" style="padding:8px 10px; text-align:left;">Observ.</th>
@@ -407,9 +412,11 @@
                             <span style="color:#95a5a6; font-weight:bold;">● {{ d.tipo_stock }}</span>
                             {% endif %}
                         </td>
+                        {% if mostrar_esperada %}
                         <td style="padding:8px 10px; text-align:right; color:#888;">
                             {% if d.cantidad_esperada %} {{ '{:,.4f}'.format(d.cantidad_esperada).rstrip('0').rstrip('.').replace(',', '.') }} {% else %}—{% endif %}
                         </td>
+                        {% endif %}
                         <td style="padding:8px 10px; text-align:right; font-weight:bold; color:#1a365d;">
                             {{ '{:,.4f}'.format(d.cantidad_recibida).rstrip('0').rstrip('.').replace(',', '.') }}
                         </td>
@@ -431,7 +438,8 @@
                                 'observaciones': d.observaciones or '',
                                 'material_codigo': d.material_codigo or '',
                                 'material_nombre': d.material_nombre or '',
-                                'unidad_nombre': d.unidad_nombre or ''
+                                'unidad_nombre': d.unidad_nombre or '',
+                                'trazabilidad': d.trazabilidad or 'ninguna'
                             } %}
                             <button type="button" class="btn-editar-item" data-item='{{ item | tojson }}'
                                     style="background:none; border:none; cursor:pointer; color:#f39c12; margin:0 4px;" title="Editar">
@@ -449,9 +457,11 @@
                 <tfoot>
                     <tr style="background:#f8f9fa; font-weight:bold; border-top:2px solid #dee2e6;">
                         <td colspan="4" style="padding:10px; color:#1a365d;">TOTAL</td>
+                        {% if mostrar_esperada %}
                         <td style="padding:8px 10px; text-align:right; color:#888;" id="footEsperada">
                             {{ '{:,.4f}'.format(detalle|sum(attribute='cantidad_esperada')).rstrip('0').rstrip('.').replace(',','.') }}
                         </td>
+                        {% endif %}
                         <td style="padding:8px 10px; text-align:right; color:#1a365d;" id="footRecibida">
                             {{ '{:,.4f}'.format(detalle|sum(attribute='cantidad_recibida')).rstrip('0').rstrip('.').replace(',','.') }}
                         </td>
@@ -919,7 +929,37 @@ function seleccionarMaterial(m) {
     const cantRec = document.getElementById('inp_cant_rec');
     if (m.presentacion_unidades && !(parseFloat(cantRec.value) > 0)) cantRec.value = m.presentacion_unidades;
     mostrarMaterialElegido(true);
-    cantRec.focus();
+    aplicarTrazabilidad(m.trazabilidad || 'ninguna', true);
+}
+
+// Lote, N° de serie y vencimiento según la trazabilidad del material (la misma regla valida el servidor):
+//   ninguna: sin lote ni vencimiento · lote: lote y vencimiento obligatorios ·
+//   serie: N° de serie obligatorio, sin vencimiento y cantidad 1. null = todavía no se eligió material.
+function aplicarTrazabilidad(trazabilidad, enfocar) {
+    const lote = document.getElementById('inp_lote');
+    const venc = document.getElementById('inp_fecha_venc');
+    const cant = document.getElementById('inp_cant_rec');
+    const rotulos = {
+        lote: ['Lote *', 'Lote del proveedor', 'Vencimiento *'],
+        serie: ['N° de serie *', 'Leé o escribí la serie', 'Vencimiento'],
+        ninguna: ['Lote / Serie', 'No lleva', 'Vencimiento'],
+    };
+    const [rLote, phLote, rVenc] = rotulos[trazabilidad] || ['Lote / Serie', 'Elegí el material', 'Vencimiento'];
+    document.getElementById('lbl_lote').textContent = rLote;
+    document.getElementById('lbl_venc').textContent = rVenc;
+    lote.placeholder = phLote;
+    lote.disabled = trazabilidad === 'ninguna';
+    lote.required = trazabilidad === 'lote' || trazabilidad === 'serie';
+    venc.disabled = trazabilidad === 'ninguna' || trazabilidad === 'serie';
+    venc.required = trazabilidad === 'lote';
+    venc.title = venc.disabled ? 'Este material no lleva vencimiento' : '';
+    if (lote.disabled) lote.value = '';
+    if (venc.disabled) venc.value = '';
+    // Una serie es una unidad
+    cant.readOnly = trazabilidad === 'serie';
+    if (trazabilidad === 'serie') cant.value = 1;
+    if (!enfocar) return;
+    (trazabilidad === 'lote' || trazabilidad === 'serie' ? lote : cant).focus();
 }
 
 // El material elegido se muestra en el lugar del buscador
@@ -933,6 +973,7 @@ function mostrarMaterialElegido(elegido) {
 function limpiarMaterial() {
     document.getElementById('sel_material').value = '';
     mostrarMaterialElegido(false);
+    aplicarTrazabilidad(null, false);
     document.getElementById('mat_sel_texto').textContent = '';
     document.getElementById('inp_buscar_mat').value = '';
     document.getElementById('inp_buscar_mat').focus();
@@ -994,10 +1035,10 @@ document.addEventListener('click', function(e) {
     const d = JSON.parse(boton.dataset.item || '{}');
     editarItem(d.id_detalle, d.id_material, d.id_contenedor, d.lote, d.fecha_vencimiento, d.cantidad_esperada,
                d.cantidad_recibida, d.tipo_stock, d.observaciones, d.material_codigo,
-               d.material_nombre, d.unidad_nombre);
+               d.material_nombre, d.unidad_nombre, d.trazabilidad);
 });
 
-function editarItem(id_det, id_mat, contenedor, lote, fvenc, cant_esp, cant_rec, tipo, obs, mat_codigo, mat_nombre, mat_unidad) {
+function editarItem(id_det, id_mat, contenedor, lote, fvenc, cant_esp, cant_rec, tipo, obs, mat_codigo, mat_nombre, mat_unidad, trazabilidad) {
     document.getElementById('edit_id_detalle').value = id_det;
     document.getElementById('inp_contenedor').value = contenedor || '{{ recepcion.id_contenedor }}';
     // Mostrar material como seleccionado (no se puede cambiar en edición)
@@ -1016,6 +1057,7 @@ function editarItem(id_det, id_mat, contenedor, lote, fvenc, cant_esp, cant_rec,
     document.getElementById('inp_cant_rec').value    = cant_rec || '';
     document.getElementById('sel_tipo_stock').value  = tipo;
     document.getElementById('inp_obs').value         = obs;
+    aplicarTrazabilidad(trazabilidad || 'ninguna', false);
     document.getElementById('tituloPanel').textContent = 'Editar material';
     document.getElementById('btnItemTexto').textContent = 'Actualizar';
     document.getElementById('panelAgregarItem').scrollIntoView({behavior: 'smooth'});
@@ -1032,6 +1074,15 @@ function guardarItem() {
     }
     if (cant_rec <= 0) {
         alert('La cantidad recibida debe ser mayor a cero.'); return;
+    }
+    // Lo que pide la trazabilidad del material (el servidor lo vuelve a controlar)
+    const inpLote = document.getElementById('inp_lote'), inpVenc = document.getElementById('inp_fecha_venc');
+    if (inpLote.required && !inpLote.value.trim()) {
+        alert(`Falta el ${document.getElementById('lbl_lote').textContent.replace(' *', '').toLowerCase()}.`);
+        inpLote.focus(); return;
+    }
+    if (inpVenc.required && !inpVenc.value) {
+        alert('Falta la fecha de vencimiento: el material lleva trazabilidad por lote.'); inpVenc.focus(); return;
     }
 
     const btnTexto = document.getElementById('btnItemTexto');

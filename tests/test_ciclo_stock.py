@@ -142,7 +142,7 @@ def test_ciclo_stock_recepcion_confirmacion(client, usuario_superadmin, datos_st
         resp = client.post('/recepciones/guardar_item', json={
             'id_recepcion': id_recepcion,
             'id_material': datos_stock['id_material'],
-            'lote': 'LOTE-TEST',
+            'lote': 'LOTE-TEST', 'fecha_vencimiento': '2030-12-31',
             'cantidad_esperada': 100,
             'cantidad_recibida': 100,
             'tipo_stock': 'Libre Venta',

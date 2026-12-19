@@ -113,7 +113,8 @@ VALUES ('EMPRESA', 'PROV001', 'R-0001-00045678', 'R-01',
                 <code>cantidad_esperada</code>, <code>cantidad_recibida</code> o <code>cantidad</code>,
                 <code>lote</code>, <code>fecha_vencimiento</code>, <code>tipo_stock</code>, <code>contenedor</code>,
                 <code>observaciones</code>) y se controlan igual: material del proveedor (código, código de barras o
-                código del proveedor), lote si tiene trazabilidad, un material por contenedor, etc. Lo habitual es
+                código del proveedor), lote, número de serie y vencimiento según la trazabilidad del material (como en la
+                API), un material por contenedor, etc. Lo habitual es
                 anunciar solo <code>cantidad_esperada</code>: lo recibido lo carga el depósito.</li>
             <li><strong>Todo o nada:</strong> si un ítem tiene un error, no se graba nada y el registro queda en
                 <code>error</code> con el detalle de cada ítem (número, material, código del error y mensaje; los

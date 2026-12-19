@@ -65,9 +65,27 @@
                 unidades como cantidad recibida. Si el código es de un material que no se puede recibir, dice por
                 qué (no asignado al proveedor, inactivo o inexistente).</li>
             <li>Por ítem: contenedor (por defecto el principal; se guarda en
-                <code>recepciones_detalle.id_contenedor</code>), lote (si se deja vacío, <code>UNICO</code>), fecha de
-                vencimiento, cantidad esperada, cantidad recibida, tipo de stock (por defecto <code>Libre Venta</code>)
-                y observaciones.</li>
+                <code>recepciones_detalle.id_contenedor</code>), lote o número de serie y fecha de vencimiento (según la
+                trazabilidad, ver abajo), cantidad recibida, tipo de stock (por defecto <code>Libre Venta</code>)
+                y observaciones. La cantidad esperada por ahora no se carga ni se muestra en la ficha (ni en el
+                formulario ni en la grilla; <code>mostrar_esperada</code> en <code>recepciones_ver.html</code> la
+                vuelve a habilitar): un ítem nuevo la guarda en 0 y, al editar uno que la trae de la API, Intercambio o
+                una importación, conserva su valor.</li>
+            <li>Lote, número de serie y vencimiento según la <strong>trazabilidad</strong> del material
+                (<code>validar_trazabilidad</code> en <code>modules/recepciones.py</code>, la única regla para la
+                ficha, el móvil, la API, Intercambio y la importación). La columna <code>lote</code> guarda el lote o
+                el número de serie:
+                <table>
+                    <thead><tr><th scope="col">Trazabilidad</th><th scope="col">Lote / serie</th><th scope="col">Vencimiento</th><th scope="col">Cantidad</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>ninguna</code></td><td>No se indica (queda <code>UNICO</code>)</td><td>No se indica</td><td>Libre</td></tr>
+                        <tr><td><code>lote</code></td><td>Obligatorio</td><td>Obligatorio</td><td>Libre</td></tr>
+                        <tr><td><code>serie</code></td><td>Obligatorio (el número de serie); no puede estar en el stock ni en otra recepción Abierta</td><td>No se indica</td><td>0 o 1: cada serie es una unidad</td></tr>
+                    </tbody>
+                </table>
+                La ficha y el móvil muestran solo los campos que corresponden (rótulo <em>N° de serie</em> y cantidad
+                fija en 1 para las series). Pendiente: el stock admite una sola fila por material en un contenedor
+                (<code>uq_stock_pos</code>), así que dos series del mismo material van en contenedores distintos.</li>
             <li>Un material va una sola vez por contenedor: el stock tiene una fila por material dentro de un
                 contenedor, así que dos lotes en el mismo se fundirían. Para recibirlo otra vez se usa otro contenedor.</li>
             <li>Un contenedor elegido a mano no puede pertenecer a otra recepción ni tener stock
