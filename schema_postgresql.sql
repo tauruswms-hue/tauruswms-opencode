@@ -184,6 +184,10 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenami
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/importar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/exportar/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/plantilla/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/guardar') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/eliminar/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/probar/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/guardar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/eliminar/*') ON CONFLICT DO NOTHING;
@@ -295,6 +299,7 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/transportes') ON
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/rutas') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos/ver/*') ON CONFLICT DO NOTHING;
@@ -881,6 +886,32 @@ CREATE TABLE "vlm_guardados_detalle" (
 );
 CREATE INDEX "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
 CREATE INDEX "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
+
+-- --- vlm_equipos ---;
+CREATE TABLE "vlm_equipos" (
+    "id" SERIAL,
+    "codigo" VARCHAR(12) NOT NULL,
+    "nombre" VARCHAR(100) NOT NULL,
+    "tipo" VARCHAR(20) NOT NULL DEFAULT 'VLM',
+    "marca" VARCHAR(60),
+    "modelo" VARCHAR(60),
+    "aberturas" INTEGER NOT NULL DEFAULT 1,
+    "protocolo" VARCHAR(20) NOT NULL DEFAULT 'manual',
+    "host" VARCHAR(100),
+    "puerto" INTEGER,
+    "unit_id" INTEGER,
+    "puerto_serie" VARCHAR(30),
+    "baudios" INTEGER,
+    "paridad" VARCHAR(1),
+    "timeout_ms" INTEGER,
+    "mapa_registros" text,
+    "observaciones" VARCHAR(500),
+    "activo" BOOLEAN NOT NULL DEFAULT TRUE,
+    "fecha_alta" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "tenant_id" INTEGER
+);
+CREATE UNIQUE INDEX "uk_vlm_equipos_codigo_tenant" ON "vlm_equipos" ("codigo", "tenant_id");
+CREATE INDEX "idx_vlm_equipos_tenant" ON "vlm_equipos" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE "inventarios_cabecera" (

@@ -558,6 +558,32 @@ CREATE TABLE `vlm_guardados_detalle` (
 CREATE INDEX `idx_vlm_det_guardado` ON `vlm_guardados_detalle` (`id_guardado`);
 CREATE INDEX `idx_vlm_det_tenant` ON `vlm_guardados_detalle` (`tenant_id`);
 
+-- --- vlm_equipos ---;
+CREATE TABLE `vlm_equipos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `codigo` varchar(12) NOT NULL,
+    `nombre` varchar(100) NOT NULL,
+    `tipo` varchar(20) NOT NULL DEFAULT 'VLM',
+    `marca` varchar(60),
+    `modelo` varchar(60),
+    `aberturas` int NOT NULL DEFAULT 1,
+    `protocolo` varchar(20) NOT NULL DEFAULT 'manual',
+    `host` varchar(100),
+    `puerto` int,
+    `unit_id` int,
+    `puerto_serie` varchar(30),
+    `baudios` int,
+    `paridad` varchar(1),
+    `timeout_ms` int,
+    `mapa_registros` text,
+    `observaciones` varchar(500),
+    `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `fecha_alta` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_equipos_codigo_tenant` (`codigo`, `tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_equipos_tenant` ON `vlm_equipos` (`tenant_id`);
+
 -- --- inventarios_cabecera ---;
 CREATE TABLE `inventarios_cabecera` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

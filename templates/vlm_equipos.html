@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}VLM / Carruseles{% endblock %}
+
+{% block content %}
+<style>
+.vlmeq { padding: 20px; }
+.vlmeq-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.vlmeq-header h1 { margin: 0; }
+.vlmeq-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.vlmeq-acciones button { border: none; color: white; padding: 10px 18px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+.vlmeq-intro { color: #555; font-size: .9rem; margin: 0 0 16px; max-width: 900px; }
+.vlmeq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.vlmeq-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-top: 4px solid #6c3483;
+              display: flex; flex-direction: column; min-width: 0; }
+.vlmeq-card.inactivo { border-top-color: #95a5a6; opacity: .85; }
+.vlmeq-card.sin-config { border-top-color: #f39c12; }
+.vlmeq-cab { padding: 12px 14px 6px; display: flex; gap: 8px; justify-content: space-between; align-items: flex-start; }
+.vlmeq-cab h2 { margin: 0; font-size: 1.15rem; color: #4a235a; overflow-wrap: anywhere; }
+.vlmeq-cab h2 small { display: block; font-size: .82rem; color: #666; font-weight: normal; margin-top: 2px; }
+.vlmeq-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.vlmeq-badge { padding: 2px 9px; border-radius: 10px; font-size: .74rem; color: white; white-space: nowrap; }
+.vlmeq-datos { margin: 0; padding: 4px 14px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: .86rem; }
+.vlmeq-datos dt { color: #777; }
+.vlmeq-datos dd { margin: 0; overflow-wrap: anywhere; }
+.vlmeq-barra { height: 6px; background: #eceff1; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.vlmeq-barra span { display: block; height: 100%; background: #6c3483; }
+.vlmeq-pie { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid #f0f0f0; }
+.vlmeq-pie button, .vlmeq-pie a { border: 1px solid #ddd; background: #fafafa; color: #333; border-radius: 4px; padding: 6px 10px;
+              font-size: .82rem; cursor: pointer; text-decoration: none; display: inline-flex; gap: 5px; align-items: center; }
+.vlmeq-pie button:hover, .vlmeq-pie a:hover { background: #f0f0f0; }
+.vlmeq-pie .peligro { color: #c0392b; }
+.vlmeq-prueba { margin: 0 14px 10px; padding: 7px 10px; border-radius: 6px; font-size: .82rem; display: none; }
+.vlmeq-vacio { background: white; border-radius: 8px; padding: 30px 20px; text-align: center; color: #666; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+.vlmeq-form { background: white; width: min(760px, 96vw); border-radius: 8px; margin: auto; box-sizing: border-box;
+              display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+.vlmeq-form-cuerpo { overflow-y: auto; padding: 12px 20px; }
+.vlmeq-form fieldset { border: 1px solid #eee; border-radius: 6px; padding: 8px 12px 12px; margin: 0 0 12px; min-width: 0; }
+.vlmeq-form legend { font-weight: bold; color: #4a235a; padding: 0 6px; font-size: .92rem; }
+.vlmeq-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+.vlmeq-campos .doble { grid-column: span 2; }
+.vlmeq-campos .entero { grid-column: 1 / -1; }
+.vlmeq-form label { display: block; font-size: .8rem; font-weight: bold; margin-bottom: 3px; }
+.vlmeq-form input, .vlmeq-form select, .vlmeq-form textarea { width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font: inherit; font-size: .9rem; }
+.vlmeq-regs { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.vlmeq-regs th, .vlmeq-regs td { padding: 5px 6px; border-bottom: 1px solid #f2f2f2; text-align: left; vertical-align: middle; }
+.vlmeq-regs th { font-size: .78rem; color: #666; }
+.vlmeq-regs td small { display: block; color: #888; font-size: .74rem; }
+.vlmeq-regs input { max-width: 110px; }
+.vlmeq-ayuda { color: #666; font-size: .8rem; margin: 6px 0 0; }
+@media (max-width: 768px) {
+    .vlmeq { padding: 10px; }
+    .vlmeq-acciones { width: 100%; }
+    .vlmeq-acciones button { flex: 1 1 calc(50% - 10px); }
+    .vlmeq-grid { grid-template-columns: 1fr; }
+    .vlmeq-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+    .vlmeq-acciones button { flex-basis: 100%; }
+    .vlmeq-campos { grid-template-columns: 1fr; }
+    .vlmeq-campos .doble { grid-column: auto; }
+    .vlmeq-regs thead { display: none; }
+    .vlmeq-regs tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
+    .vlmeq-regs td { border: none; padding: 2px 0; }
+    .vlmeq-regs td:first-child { grid-column: 1 / -1; }
+    .vlmeq-regs input { max-width: none; }
+}
+</style>
+
+<div class="vlmeq">
+    <div class="vlmeq-header header-actions">
+        <h1><i class="fas fa-th"></i> VLM / Carruseles</h1>
+        <div class="vlmeq-acciones">
+            <button type="button" onclick="abrirGenerarVlm()" style="background:#6c3483;">
+                <i class="fas fa-th"></i> Generar compartimentos</button>
+            <button type="button" onclick="abrirEquipo()" style="background:#27ae60;">
+                <i class="fas fa-plus"></i> Nuevo equipo</button>
+        </div>
+    </div>
+    <p class="vlmeq-intro">Cada equipo es un conjunto de compartimentos (una ubicación por bandeja y compartimento, por ejemplo
+        <strong>VLM1-B07-C03</strong>). Acá se carga su nombre, marca, aberturas y la conexión con su PLC; un equipo
+        <strong>inactivo</strong> no se ofrece al cerrar recepciones.</p>
+
+    {% if equipos %}
+    <div class="vlmeq-grid">
+        {% for e in equipos %}
+        {% set info = e.compartimentos_info %}
+        <article class="vlmeq-card{% if not e.configurado %} sin-config{% elif not e.activo %} inactivo{% endif %}" aria-label="Equipo {{ e.codigo }}">
+            <div class="vlmeq-cab">
+                <h2>{{ e.codigo }}<small>{{ e.nombre or 'Sin configurar' }}{% if e.marca or e.modelo %} · {{ e.marca or '' }} {{ e.modelo or '' }}{% endif %}</small></h2>
+                <div class="vlmeq-badges">
+                    {% if e.configurado %}
+                    <span class="vlmeq-badge" style="background:#4a235a;">{{ e.tipo }}</span>
+                    <span class="vlmeq-badge" style="background:{{ '#27ae60' if e.activo else '#95a5a6' }};">{{ 'Activo' if e.activo else 'Inactivo' }}</span>
+                    {% else %}
+                    <span class="vlmeq-badge" style="background:#f39c12;" title="Tiene compartimentos pero no está configurado">Sin configurar</span>
+                    {% endif %}
+                </div>
+            </div>
+            <dl class="vlmeq-datos">
+                <dt>Compartimentos</dt>
+                <dd>{% if info %}{{ info.bandejas }} bandeja(s) · {{ info.compartimentos }} compartimento(s), {{ info.libres }} libre(s)
+                    <div class="vlmeq-barra" title="Ocupados"><span style="width:{{ ((info.compartimentos - info.libres) * 100 / info.compartimentos) | round | int if info.compartimentos else 0 }}%"></span></div>
+                    {% else %}<span style="color:#c0392b;">Todavía no tiene: usá <em>Generar compartimentos</em>.</span>{% endif %}</dd>
+                {% if e.configurado %}
+                <dt>Aberturas</dt><dd>{{ e.aberturas }}</dd>
+                <dt>Conexión</dt>
+                <dd>{{ protocolos.get(e.protocolo, e.protocolo) }}
+                    {% if e.protocolo == 'modbus_tcp' %} · {{ e.host }}:{{ e.puerto }} · unit {{ e.unit_id }}
+                    {% elif e.protocolo == 'modbus_rtu' %} · {{ e.puerto_serie }} {{ e.baudios }} {{ e.paridad }} · unit {{ e.unit_id }}{% endif %}</dd>
+                {% if e.protocolo != 'manual' %}
+                <dt>Registros</dt><dd>{{ e.mapa|length }} de {{ registros|length }} cargados</dd>
+                {% endif %}
+                {% endif %}
+                {% if e.pendientes %}
+                <dt>Guardados</dt><dd style="color:#b9770e;">{{ e.pendientes }} pendiente(s)</dd>
+                {% endif %}
+            </dl>
+            <div class="vlmeq-prueba" id="prueba-{{ e.codigo }}" role="status" aria-live="polite"></div>
+            <div class="vlmeq-pie">
+                <button type="button" onclick='abrirEquipo({{ e | tojson }})'>
+                    <i class="fas {{ 'fa-edit' if e.configurado else 'fa-cog' }}"></i> {{ 'Editar' if e.configurado else 'Configurar' }}</button>
+                <button type="button" onclick='abrirGenerarVlm({{ e.codigo | tojson }}, {{ (e.nombre or "") | tojson }})'>
+                    <i class="fas fa-th"></i> {{ 'Agregar bandejas' if info else 'Generar' }}</button>
+                {% if info %}
+                <a href="{{ url_for('ubicaciones.listar', q=e.codigo) }}"><i class="fas fa-warehouse"></i> Ubicaciones</a>
+                {% endif %}
+                {% if e.configurado and e.protocolo == 'modbus_tcp' %}
+                <button type="button" onclick='probarEquipo({{ e.id }}, {{ e.codigo | tojson }}, this)'><i class="fas fa-plug"></i> Probar conexión</button>
+                {% endif %}
+                {% if e.configurado and not info %}
+                <form method="POST" action="{{ url_for('vlm_equipos.eliminar', id_equipo=e.id) }}" style="display:inline;"
+                      onsubmit="return confirm('¿Eliminar el equipo {{ e.codigo }}?')">
+                    <button type="submit" class="peligro"><i class="fas fa-trash"></i> Eliminar</button>
+                </form>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="vlmeq-vacio">
+        <p style="margin:0 0 6px; font-size:1.05rem;"><i class="fas fa-th" style="color:#6c3483;"></i> Todavía no hay VLM ni carruseles.</p>
+        <p style="margin:0;">Cargá el equipo con <strong>Nuevo equipo</strong> y después generá sus compartimentos.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Equipo: datos, conexión y registros -->
+<div id="modalEquipo" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloEquipo"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); justify-content:center; align-items:flex-start; overflow-y:auto; padding:20px 0;">
+    <form method="POST" action="{{ url_for('vlm_equipos.guardar') }}" class="vlmeq-form" id="formEquipo">
+        <input type="hidden" name="id" id="eq_id">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px 10px; border-bottom:1px solid #eee;">
+            <h3 id="tituloEquipo" style="margin:0; font-size:1.15rem;">Nuevo equipo</h3>
+            <button type="button" onclick="cerrarEquipo()" aria-label="Cerrar" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="vlmeq-form-cuerpo">
+            <fieldset>
+                <legend>Equipo</legend>
+                <div class="vlmeq-campos">
+                    <div><label for="eq_codigo">Código *</label>
+                        <input type="text" id="eq_codigo" name="codigo" required maxlength="12" placeholder="VLM1" autocomplete="off" style="text-transform:uppercase;"></div>
+                    <div class="doble"><label for="eq_nombre">Nombre *</label>
+                        <input type="text" id="eq_nombre" name="nombre" required maxlength="{{ largos.nombre }}" placeholder="VLM planta baja"></div>
+                    <div><label for="eq_tipo">Tipo</label>
+                        <select id="eq_tipo" name="tipo">{% for t in tipos_equipo %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+                    <div class="doble"><label for="eq_marca">Marca</label>
+                        <input type="text" id="eq_marca" name="marca" maxlength="{{ largos.marca }}"></div>
+                    <div><label for="eq_modelo">Modelo</label>
+                        <input type="text" id="eq_modelo" name="modelo" maxlength="{{ largos.modelo }}"></div>
+                    <div><label for="eq_aberturas" title="Ventanas o bocas de acceso">Aberturas</label>
+                        <input type="number" id="eq_aberturas" name="aberturas" min="1" max="9" value="1"></div>
+                    <div class="doble"><label for="eq_activo">Estado</label>
+                        <select id="eq_activo" name="activo"><option value="1">Activo</option><option value="0">Inactivo (no recibe guardados)</option></select></div>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Conexión con el PLC</legend>
+                <div class="vlmeq-campos">
+                    <div class="doble"><label for="eq_protocolo">Protocolo</label>
+                        <select id="eq_protocolo" name="protocolo" onchange="actualizarProtocolo()">
+                            {% for clave, rotulo in protocolos.items() %}<option value="{{ clave }}">{{ rotulo }}</option>{% endfor %}
+                        </select></div>
+                    <div class="solo-modbus"><label for="eq_unit" title="Número de esclavo Modbus">Unit ID</label>
+                        <input type="number" id="eq_unit" name="unit_id" min="0" max="247" value="1"></div>
+                    <div class="solo-modbus"><label for="eq_timeout">Espera (ms)</label>
+                        <input type="number" id="eq_timeout" name="timeout_ms" min="100" max="60000" value="3000"></div>
+                    <div class="doble solo-tcp"><label for="eq_host">IP o nombre del PLC *</label>
+                        <input type="text" id="eq_host" name="host" maxlength="{{ largos.host }}" placeholder="192.168.1.50" autocomplete="off"></div>
+                    <div class="solo-tcp"><label for="eq_puerto">Puerto</label>
+                        <input type="number" id="eq_puerto" name="puerto" min="1" max="65535" value="502"></div>
+                    <div class="solo-rtu"><label for="eq_serie">Puerto serie *</label>
+                        <input type="text" id="eq_serie" name="puerto_serie" maxlength="{{ largos.puerto_serie }}" placeholder="COM3"></div>
+                    <div class="solo-rtu"><label for="eq_baudios">Baudios</label>
+                        <select id="eq_baudios" name="baudios">{% for b in baudios %}<option value="{{ b }}"{% if b == 9600 %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+                    <div class="solo-rtu"><label for="eq_paridad">Paridad</label>
+                        <select id="eq_paridad" name="paridad">{% for clave, rotulo in paridades.items() %}<option value="{{ clave }}">{{ rotulo }}</option>{% endfor %}</select></div>
+                </div>
+                <p class="vlmeq-ayuda solo-manual">Manual: el operario llama las bandejas desde la consola del equipo y confirma en el WMS lo que guarda.</p>
+            </fieldset>
+            <fieldset class="solo-modbus">
+                <legend>Mapa de registros</legend>
+                <table class="vlmeq-regs">
+                    <thead><tr><th scope="col">Dato</th><th scope="col">Tipo</th><th scope="col">Dirección</th></tr></thead>
+                    <tbody>
+                    {% for clave, rotulo, tipo_habitual, ayuda in registros %}
+                    <tr>
+                        <td><label for="reg_{{ clave }}" style="margin:0;">{{ rotulo }}</label><small>{{ ayuda }}</small></td>
+                        <td><select name="reg_{{ clave }}_tipo" id="reg_{{ clave }}_tipo" aria-label="Tipo de {{ rotulo }}" data-habitual="{{ tipo_habitual }}">
+                            {% for t, r in tipos_registro.items() %}<option value="{{ t }}"{% if t == tipo_habitual %} selected{% endif %}>{{ r }}</option>{% endfor %}
+                        </select></td>
+                        <td><input type="number" name="reg_{{ clave }}" id="reg_{{ clave }}" min="0" max="65535" placeholder="—"></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <p class="vlmeq-ayuda">Direcciones desde 0, como figuran en el mapa del fabricante. Los que no use el equipo quedan vacíos.</p>
+            </fieldset>
+            <div><label for="eq_obs">Observaciones</label>
+                <textarea id="eq_obs" name="observaciones" rows="2" maxlength="{{ largos.observaciones }}"></textarea></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding:12px 20px 14px; border-top:1px solid #eee; flex-wrap:wrap;">
+            <button type="button" onclick="cerrarEquipo()" style="background:#95a5a6; color:white; border:none; padding:9px 18px; border-radius:4px; cursor:pointer;">Cancelar</button>
+            <button type="submit" style="background:#27ae60; color:white; border:none; padding:9px 18px; border-radius:4px; cursor:pointer; font-weight:bold;">
+                <i class="fas fa-save"></i> Guardar</button>
+        </div>
+    </form>
+</div>
+
+{% set volver_generar = 'vlm' %}
+{% include 'partials/_modal_generar_vlm.html' %}
+
+<script>
+const REGISTROS_VLM = {{ registros | map(attribute=0) | list | tojson }};
+function actualizarProtocolo() {
+    const p = document.getElementById('eq_protocolo').value;
+    const ver = (sel, si) => document.querySelectorAll('#formEquipo ' + sel).forEach(el => {
+        el.style.display = si ? '' : 'none';
+        el.querySelectorAll('input, select').forEach(i => { i.disabled = !si; });
+    });
+    ver('.solo-manual', p === 'manual');
+    ver('.solo-modbus', p !== 'manual');
+    ver('.solo-tcp', p === 'modbus_tcp');
+    ver('.solo-rtu', p === 'modbus_rtu');
+    document.getElementById('eq_host').required = p === 'modbus_tcp';
+    document.getElementById('eq_serie').required = p === 'modbus_rtu';
+}
+function abrirEquipo(e) {
+    e = e || {};
+    const f = document.getElementById('formEquipo');
+    f.reset();
+    const valor = (id, v, defecto) => { document.getElementById(id).value = (v === null || v === undefined || v === '') ? defecto : v; };
+    valor('eq_id', e.id, '');
+    valor('eq_codigo', e.codigo, '');
+    valor('eq_nombre', e.nombre, '');
+    valor('eq_tipo', e.tipo, 'VLM');
+    valor('eq_marca', e.marca, '');
+    valor('eq_modelo', e.modelo, '');
+    valor('eq_aberturas', e.aberturas, 1);
+    valor('eq_activo', e.activo === undefined || e.activo === null ? 1 : (e.activo ? 1 : 0), 1);
+    valor('eq_protocolo', e.protocolo, 'manual');
+    valor('eq_unit', e.unit_id, 1);
+    valor('eq_timeout', e.timeout_ms, 3000);
+    valor('eq_host', e.host, '');
+    valor('eq_puerto', e.puerto, 502);
+    valor('eq_serie', e.puerto_serie, '');
+    valor('eq_baudios', e.baudios, 9600);
+    valor('eq_paridad', e.paridad, 'N');
+    valor('eq_obs', e.observaciones, '');
+    const mapa = e.mapa || {};
+    REGISTROS_VLM.forEach(clave => {
+        const tipo = document.getElementById('reg_' + clave + '_tipo');
+        tipo.value = (mapa[clave] && mapa[clave].tipo) || tipo.dataset.habitual;
+        document.getElementById('reg_' + clave).value = mapa[clave] ? mapa[clave].direccion : '';
+    });
+    document.getElementById('tituloEquipo').textContent = e.id ? 'Equipo ' + e.codigo
+        : (e.codigo ? 'Configurar ' + e.codigo : 'Nuevo equipo');
+    actualizarProtocolo();
+    document.getElementById('modalEquipo').style.display = 'flex';
+    document.getElementById(e.codigo ? 'eq_nombre' : 'eq_codigo').focus();
+}
+function cerrarEquipo() { document.getElementById('modalEquipo').style.display = 'none'; }
+function probarEquipo(id, codigo, boton) {
+    const caja = document.getElementById('prueba-' + codigo);
+    boton.disabled = true;
+    caja.style.display = 'block';
+    caja.style.background = '#eef2f7'; caja.style.color = '#333';
+    caja.textContent = 'Probando la conexión...';
+    fetch({{ url_for('vlm_equipos.probar', id_equipo=0)|tojson }}.replace(/0$/, id), {method: 'POST'})
+        .then(r => r.json())
+        .then(resp => {
+            caja.style.background = resp.ok ? '#e8f6ee' : '#fdecea';
+            caja.style.color = resp.ok ? '#1e7a46' : '#a93226';
+            caja.textContent = resp.msg || (resp.ok ? 'Conexión correcta.' : 'No se pudo conectar.');
+        })
+        .catch(() => { caja.style.background = '#fdecea'; caja.textContent = 'Error de conexión con el servidor.'; })
+        .finally(() => { boton.disabled = false; });
+}
+</script>
+{% endblock %}

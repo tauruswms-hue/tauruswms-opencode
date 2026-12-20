@@ -349,6 +349,8 @@ def generar():
         flash(error_interno('No se pudieron generar los compartimentos', e), "danger")
     finally:
         conn.close()
+    if request.form.get('volver') == 'vlm':
+        return redirect(url_for('vlm_equipos.listar'))
     return redirect(url_for('ubicaciones.listar', q=(request.form.get('equipo') or '').strip().upper()))
 
 

@@ -209,6 +209,14 @@ NAVEGACION = (
                 'palabras_clave': 'tipos almacenamiento rack mezzanine vlm carrusel piso estructura',
             },
             {
+                'clave': 'vlm',
+                'etiqueta': 'VLM / Carruseles',
+                'icono': 'fas fa-th',
+                'ruta': '/vlm',
+                'endpoint': 'vlm_equipos.listar',
+                'palabras_clave': 'vlm carrusel automatizado bandejas compartimentos plc modbus equipos',
+            },
+            {
                 'clave': 'stock',
                 'etiqueta': 'Stock',
                 'icono': 'fas fa-clipboard-check',

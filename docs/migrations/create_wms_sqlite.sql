@@ -557,6 +557,32 @@ CREATE TABLE IF NOT EXISTS "vlm_guardados_detalle" (
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
 
+-- --- vlm_equipos ---;
+CREATE TABLE IF NOT EXISTS "vlm_equipos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "codigo" TEXT NOT NULL,
+    "nombre" TEXT NOT NULL,
+    "tipo" TEXT NOT NULL DEFAULT 'VLM',
+    "marca" TEXT,
+    "modelo" TEXT,
+    "aberturas" INTEGER NOT NULL DEFAULT 1,
+    "protocolo" TEXT NOT NULL DEFAULT 'manual',
+    "host" TEXT,
+    "puerto" INTEGER,
+    "unit_id" INTEGER,
+    "puerto_serie" TEXT,
+    "baudios" INTEGER,
+    "paridad" TEXT,
+    "timeout_ms" INTEGER,
+    "mapa_registros" text,
+    "observaciones" TEXT,
+    "activo" INTEGER NOT NULL DEFAULT 1,
+    "fecha_alta" TEXT NOT NULL DEFAULT (datetime('now')),
+    "tenant_id" INTEGER,
+    UNIQUE ("codigo", "tenant_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_equipos_tenant" ON "vlm_equipos" ("tenant_id");
+
 -- --- inventarios_cabecera ---;
 CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -591,7 +591,7 @@
                            onchange="actualizarModoCierre()" {% if not equipos_vlm %}disabled{% endif %}>
                     <span class="cierre-texto">
                         <strong>Guardar en un VLM / Carrusel</strong>
-                        <small>{% if equipos_vlm %}El sistema reparte el material en compartimentos del equipo, agrupado por bandeja, y se confirma a medida que se guarda.{% else %}No hay VLM ni carruseles cargados: se generan desde Ubicaciones (<em>Generar VLM / Carrusel</em>).{% endif %}</small>
+                        <small>{% if equipos_vlm %}El sistema reparte el material en compartimentos del equipo, agrupado por bandeja, y se confirma a medida que se guarda.{% else %}No hay VLM ni carruseles activos con compartimentos: se cargan en Almacén &rsaquo; <em>VLM / Carruseles</em>.{% endif %}</small>
                     </span>
                 </label>
 
@@ -611,7 +611,7 @@
                         style="width:100%; padding:9px; border:1px solid #ddd; border-radius:4px;">
                     {% if equipos_vlm|length > 1 %}<option value="">Elegí el VLM o carrusel...</option>{% endif %}
                     {% for e in equipos_vlm %}
-                    <option value="{{ e.equipo }}">{{ e.equipo }} — {{ e.tipo }} · {{ e.bandejas }} bandeja(s), {{ e.libres }} de {{ e.compartimentos }} compartimentos libres</option>
+                    <option value="{{ e.equipo }}">{{ e.equipo }}{% if e.nombre %} ({{ e.nombre }}){% endif %} — {{ e.tipo }} · {{ e.bandejas }} bandeja(s), {{ e.libres }} de {{ e.compartimentos }} compartimentos libres</option>
                     {% endfor %}
                 </select>
                 <small style="display:block; color:#666; margin-top:4px;">Cada material va a un compartimento con lugar

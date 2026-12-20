@@ -71,7 +71,14 @@
         <p>El peso y el volumen se calculan con el peso bruto y el volumen de cada material: si un material no los tiene cargados, no suma en esa medida. Un movimiento que dejaría la ubicación por encima de su capacidad no se puede crear.</p>
 
         <h2>VLM y carruseles</h2>
-        <p>Un VLM o carrusel se carga como un conjunto de ubicaciones, una por <strong>compartimento</strong> de cada <strong>bandeja</strong>: por ejemplo <em>VLM1-B07-C03</em> es la bandeja 7, compartimento 3. En <strong>Ubicaciones</strong>, <strong>Generar VLM / Carrusel</strong> las crea todas juntas: indicá el código del equipo, cuántas bandejas tiene, cuántos compartimentos por bandeja y, si querés, la capacidad de cada compartimento. Para agregar bandejas, volvé a generar con el total: las que ya existen no se tocan.</p>
+        <p>Un VLM o carrusel se carga como un conjunto de ubicaciones, una por <strong>compartimento</strong> de cada <strong>bandeja</strong>: por ejemplo <em>VLM1-B07-C03</em> es la bandeja 7, compartimento 3. En <strong>VLM / Carruseles</strong> (o en <strong>Ubicaciones</strong>), <strong>Generar compartimentos</strong> las crea todas juntas: indicá el código del equipo, cuántas bandejas tiene, cuántos compartimentos por bandeja y, si querés, la capacidad de cada compartimento. Para agregar bandejas, volvé a generar con el total: las que ya existen no se tocan.</p>
+        <p>Los equipos se administran en <strong>Almacén &rsaquo; VLM / Carruseles</strong>: cada uno aparece como una tarjeta con sus bandejas, compartimentos y cuántos están libres. Con <strong>Nuevo equipo</strong> (o <strong>Configurar</strong>, en uno que ya tiene compartimentos) se carga el nombre, el tipo, la marca y el modelo, cuántas aberturas tiene y cómo se conecta con su PLC:</p>
+        <ul>
+            <li><strong>Manual</strong>: el operario llama las bandejas desde la consola del equipo y confirma en el sistema lo que guarda.</li>
+            <li><strong>Modbus TCP</strong>: la IP del PLC, el puerto (normalmente 502) y el número de esclavo (unit ID). <strong>Probar conexión</strong> verifica que el servidor llegue al equipo.</li>
+            <li><strong>Modbus RTU</strong>: el puerto serie, la velocidad y la paridad.</li>
+        </ul>
+        <p>Con Modbus se completa además el <strong>mapa de registros</strong> (bandeja a llamar, orden, estado, bandeja en la ventana, error...) con las direcciones que indica el fabricante. Un equipo <strong>inactivo</strong> no se ofrece al cerrar recepciones; sus compartimentos y su stock no cambian. Desde la misma tarjeta se generan los compartimentos o se agregan bandejas.</p>
         <p>Antes tiene que existir un tipo de almacenamiento marcado como <strong>automatizado</strong> (VLM, Carrusel). Los compartimentos no se ofrecen al mover a una ubicación común: se usan con la opción <strong>Guardar en un VLM / Carrusel</strong> al cerrar una recepción.</p>
 
         <h2>Etiquetas de ubicaciones</h2>

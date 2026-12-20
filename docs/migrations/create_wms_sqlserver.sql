@@ -560,6 +560,32 @@ CREATE TABLE [vlm_guardados_detalle] (
 CREATE INDEX [idx_vlm_det_guardado] ON [vlm_guardados_detalle] ([id_guardado]);
 CREATE INDEX [idx_vlm_det_tenant] ON [vlm_guardados_detalle] ([tenant_id]);
 
+-- --- vlm_equipos ---;
+CREATE TABLE [vlm_equipos] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [codigo] NVARCHAR(12) NOT NULL,
+    [nombre] NVARCHAR(100) NOT NULL,
+    [tipo] NVARCHAR(20) NOT NULL DEFAULT 'VLM',
+    [marca] NVARCHAR(60),
+    [modelo] NVARCHAR(60),
+    [aberturas] INT NOT NULL DEFAULT 1,
+    [protocolo] NVARCHAR(20) NOT NULL DEFAULT 'manual',
+    [host] NVARCHAR(100),
+    [puerto] INT,
+    [unit_id] INT,
+    [puerto_serie] NVARCHAR(30),
+    [baudios] INT,
+    [paridad] NVARCHAR(1),
+    [timeout_ms] INT,
+    [mapa_registros] NVARCHAR(MAX),
+    [observaciones] NVARCHAR(500),
+    [activo] BIT NOT NULL DEFAULT 1,
+    [fecha_alta] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [tenant_id] INT
+);
+CREATE UNIQUE INDEX [uk_vlm_equipos_codigo_tenant] ON [vlm_equipos] ([codigo], [tenant_id]);
+CREATE INDEX [idx_vlm_equipos_tenant] ON [vlm_equipos] ([tenant_id]);
+
 -- --- inventarios_cabecera ---;
 CREATE TABLE [inventarios_cabecera] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,

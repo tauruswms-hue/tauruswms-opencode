@@ -932,6 +932,39 @@ WMS_TABLES = [
         ],
     },
     {
+        # Configuración de cada VLM / carrusel (pantalla VLM / Carruseles, modules/vlm_equipos.py).
+        # `codigo` es el equipo de sus compartimentos (ubicaciones.pasillo). La conexión con el PLC
+        # (Modbus TCP o RTU) y el mapa de registros (JSON {clave: {tipo, direccion}}) quedan cargados
+        # para la comunicación con el equipo; `manual` = sin conexión.
+        "name": "vlm_equipos",
+        "columns": [
+            {"name": "id",             "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "codigo",         "type": "varchar(12)",  "not_null": True},
+            {"name": "nombre",         "type": "varchar(100)", "not_null": True},
+            {"name": "tipo",           "type": "varchar(20)",  "not_null": True, "default": "'VLM'"},
+            {"name": "marca",          "type": "varchar(60)"},
+            {"name": "modelo",         "type": "varchar(60)"},
+            {"name": "aberturas",      "type": "int",          "not_null": True, "default": 1},
+            {"name": "protocolo",      "type": "varchar(20)",  "not_null": True, "default": "'manual'"},
+            {"name": "host",           "type": "varchar(100)"},
+            {"name": "puerto",         "type": "int"},
+            {"name": "unit_id",        "type": "int"},
+            {"name": "puerto_serie",   "type": "varchar(30)"},
+            {"name": "baudios",        "type": "int"},
+            {"name": "paridad",        "type": "varchar(1)"},
+            {"name": "timeout_ms",     "type": "int"},
+            {"name": "mapa_registros", "type": "text"},
+            {"name": "observaciones",  "type": "varchar(500)"},
+            {"name": "activo",         "type": "boolean",      "not_null": True, "default": True},
+            {"name": "fecha_alta",     "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "tenant_id",      "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["codigo", "tenant_id"], "name": "uk_vlm_equipos_codigo_tenant", "unique": True},
+            {"columns": ["tenant_id"],           "name": "idx_vlm_equipos_tenant"},
+        ],
+    },
+    {
         "name": "inventarios_cabecera",
         "columns": [
             {"name": "id",               "type": "int",          "pk": True, "autoincrement": True},
@@ -1400,6 +1433,9 @@ ROUTE_CATALOG = [
         "/tipos-almacenamiento/sugeridos", "/tipos-almacenamiento/importar",
         "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
     ]},
+    {"grupo": "VLM / Carruseles", "rutas": [
+        "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
+    ]},
     {"grupo": "Clases de pedido", "rutas": [
         "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
         "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
@@ -1468,6 +1504,7 @@ ROUTES_OPERADOR = [
     "/tipos-almacenamiento", "/tipos-almacenamiento/guardar", "/tipos-almacenamiento/eliminar/*",
     "/tipos-almacenamiento/sugeridos", "/tipos-almacenamiento/importar",
     "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
+    "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
     "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
     "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
     "/clases-pedido/plantilla-datos/*",
@@ -1509,7 +1546,7 @@ ROUTES_CONSULTA = [
     "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     "/ubicaciones", "/tipoubicacion", "/proveedores",
     "/clientes", "/categorias", "/unidades", "/transportes", "/rutas",
-    "/zonas", "/tipos-almacenamiento", "/clases-pedido",
+    "/zonas", "/tipos-almacenamiento", "/vlm", "/clases-pedido",
     "/pedidos", "/pedidos/ver/*", "/pedidos/filtros/*",
     "/pedidos/buscar_contenedores", "/pedidos/contenedor_stock",
     "/recepciones", "/recepciones/ver/*", "/recepciones/buscar_*",

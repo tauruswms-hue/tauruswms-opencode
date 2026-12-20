@@ -1,6 +1,9 @@
 """VLM y carrusel: ubicaciones por bandeja y compartimento, y guardado al cerrar una recepción.
 
-Modelo (sin tablas propias para el equipo):
+Modelo:
+  - El equipo se configura en `vlm_equipos` (pantalla VLM / Carruseles, modules/vlm_equipos.py): nombre,
+    marca, conexión con el PLC y mapa de registros. Un equipo con compartimentos y sin configurar se
+    usa igual; uno configurado como inactivo no se ofrece al cerrar ni recibe guardados.
   - Un compartimento es una ubicación de almacenamiento cuyo tipo de almacenamiento está marcado como
     automatizado (`tipos_almacenamiento.automatizado`). El equipo va en `pasillo`, la bandeja en
     `estante` y el compartimento en `posicion`; el código es <equipo>-B<nn>-C<nn> (`generar`).
@@ -48,19 +51,52 @@ def contenedor_compartimento(id_ubicacion):
 
 # ── Equipos y generación de compartimentos ────────────────────────────────
 
-def equipos(cursor, tenant_id):
-    """[{equipo, tipo, bandejas, compartimentos, libres}] de los VLM / carruseles con compartimentos activos."""
+def compartimentos_por_equipo(cursor, tenant_id, solo_con_entrada=True):
+    """{equipo: {tipo, bandejas, compartimentos, libres}} de los compartimentos activos de cada equipo."""
+    entrada = 'AND COALESCE(u.disponible_entrada, 1) <> 0' if solo_con_entrada else ''
     cursor.execute(f"""
         SELECT u.pasillo AS equipo, MIN(ta.nombre) AS tipo, COUNT(DISTINCT u.estante) AS bandejas,
                COUNT(*) AS compartimentos,
                SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM stockcontable sc WHERE sc.Ubicacion = u.id
                                          AND (sc.StockTotal + sc.StockEntrando) > 0) THEN 1 ELSE 0 END) AS libres
         FROM ubicaciones u {_JOIN_COMPARTIMENTO}
-        WHERE {_ES_COMPARTIMENTO} AND COALESCE(u.disponible_entrada, 1) <> 0
+        WHERE {_ES_COMPARTIMENTO} {entrada}
           AND (%s IS NULL OR u.tenant_id = %s)
         GROUP BY u.pasillo ORDER BY u.pasillo
     """, (tenant_id, tenant_id))
-    return [{**f, 'libres': int(f['libres'] or 0)} for f in cursor.fetchall()]
+    return {str(f['equipo']).upper(): {**f, 'libres': int(f['libres'] or 0)} for f in cursor.fetchall()}
+
+
+def configuraciones(cursor, tenant_id):
+    """{codigo: fila de vlm_equipos} del tenant."""
+    cursor.execute("SELECT * FROM vlm_equipos WHERE (%s IS NULL OR tenant_id = %s) ORDER BY codigo",
+                   (tenant_id, tenant_id))
+    return {str(f['codigo']).upper(): f for f in cursor.fetchall()}
+
+
+def equipos(cursor, tenant_id):
+    """[{equipo, nombre, tipo, bandejas, compartimentos, libres}] de los VLM / carruseles que pueden recibir.
+
+    Los que tienen compartimentos que admiten entradas, salvo los configurados como inactivos.
+    """
+    config = configuraciones(cursor, tenant_id)
+    resultado = []
+    for codigo, f in compartimentos_por_equipo(cursor, tenant_id).items():
+        equipo = config.get(codigo)
+        if equipo and not equipo['activo']:
+            continue
+        resultado.append({**f, 'nombre': equipo['nombre'] if equipo else '',
+                          'tipo': equipo['tipo'] if equipo else f['tipo']})
+    return resultado
+
+
+def exigir_equipo_activo(cursor, tenant_id, equipo):
+    """DatoInvalido si el equipo está configurado como inactivo."""
+    cursor.execute("""SELECT activo FROM vlm_equipos WHERE codigo = %s AND (%s IS NULL OR tenant_id = %s)""",
+                   (equipo, tenant_id, tenant_id))
+    fila = cursor.fetchone()
+    if fila and not fila['activo']:
+        raise DatoInvalido(f'El equipo {equipo} está inactivo (VLM / Carruseles): no recibe guardados.')
 
 
 def _entero(valor, rotulo, minimo, maximo):
@@ -243,6 +279,7 @@ def cerrar_en_vlm(cursor, conn, recepcion, items, equipo, tenant_id, ahora, usua
     exigir_estado(cursor, 'recepciones_cabecera', 'id_recepcion', recepcion['id_recepcion'], 'Abierta',
                   'Cerrada', tenant_id, mensaje=f"La recepción {recepcion['numero']} ya no está Abierta.",
                   fecha_cierre=ahora, usuario_cierre=usuario)
+    exigir_equipo_activo(cursor, tenant_id, equipo)
     asignaciones = asignar(cursor, tenant_id, equipo, items, contenedor_de)
     sql_saliendo = upsert_incremental_sql('stockcontable', _COLS_STOCK, ['Ubicacion', 'Material', 'IDContenedor'],
                                           ['StockSaliendo'], ['UltimoMovimiento', 'UsuarioUltimoMov'])

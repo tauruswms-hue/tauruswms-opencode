@@ -5,6 +5,7 @@
      style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); justify-content:center; align-items:flex-start; overflow-y:auto;">
     <form method="POST" action="{{ url_for('ubicaciones.generar') }}" class="vlm-gen"
           style="background:white; width:min(640px, 96vw); border-radius:8px; margin:auto; box-sizing:border-box;">
+        <input type="hidden" name="volver" value="{{ volver_generar|default('') }}">
         <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px 10px; border-bottom:1px solid #eee;">
             <h3 id="tituloGenerarVlm" style="margin:0; font-size:1.15rem;"><i class="fas fa-th" style="color:#6c3483;"></i> Generar VLM / Carrusel</h3>
             <button type="button" onclick="cerrarGenerarVlm()" aria-label="Cerrar" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
@@ -68,10 +69,14 @@
 @media (max-width: 400px) { .vlm-gen-grid { grid-template-columns: 1fr; } }
 </style>
 <script>
-function abrirGenerarVlm() {
+function abrirGenerarVlm(equipo, nombre) {
+    if (typeof equipo === 'string') {
+        document.getElementById('gen_equipo').value = equipo;
+        document.getElementById('gen_nombre').value = nombre || '';
+    }
     document.getElementById('modalGenerarVlm').style.display = 'flex';
     actualizarResumenVlm();
-    document.getElementById('gen_equipo').focus();
+    document.getElementById(typeof equipo === 'string' ? 'gen_bandejas' : 'gen_equipo').focus();
 }
 function cerrarGenerarVlm() { document.getElementById('modalGenerarVlm').style.display = 'none'; }
 function actualizarResumenVlm() {

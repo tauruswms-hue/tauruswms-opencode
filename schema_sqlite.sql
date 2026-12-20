@@ -183,6 +183,10 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/importar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/exportar/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/tipos-almacenamiento/plantilla/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/guardar');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/eliminar/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/probar/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/guardar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -294,6 +298,7 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/transp
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/rutas');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -879,6 +884,32 @@ CREATE TABLE IF NOT EXISTS "vlm_guardados_detalle" (
 );
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
+
+-- --- vlm_equipos ---;
+CREATE TABLE IF NOT EXISTS "vlm_equipos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "codigo" TEXT NOT NULL,
+    "nombre" TEXT NOT NULL,
+    "tipo" TEXT NOT NULL DEFAULT 'VLM',
+    "marca" TEXT,
+    "modelo" TEXT,
+    "aberturas" INTEGER NOT NULL DEFAULT 1,
+    "protocolo" TEXT NOT NULL DEFAULT 'manual',
+    "host" TEXT,
+    "puerto" INTEGER,
+    "unit_id" INTEGER,
+    "puerto_serie" TEXT,
+    "baudios" INTEGER,
+    "paridad" TEXT,
+    "timeout_ms" INTEGER,
+    "mapa_registros" text,
+    "observaciones" TEXT,
+    "activo" INTEGER NOT NULL DEFAULT 1,
+    "fecha_alta" TEXT NOT NULL DEFAULT (datetime('now')),
+    "tenant_id" INTEGER,
+    UNIQUE ("codigo", "tenant_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_equipos_tenant" ON "vlm_equipos" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (

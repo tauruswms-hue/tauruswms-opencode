@@ -29,8 +29,8 @@
         <p>Después, registrar las migraciones como aplicadas:</p>
 <pre><code>python migrate.py --db wms --baseline</code></pre>
 
-        <h2>Tablas (29)</h2>
-        <p><code>zonas</code>, <code>tipoubicacion</code>, <code>tipos_almacenamiento</code>, <code>categorias</code>, <code>proveedores</code>, <code>rutas</code>, <code>unidades_medida</code>, <code>ubicaciones</code>, <code>transportes</code>, <code>transporte_rutas</code>, <code>clientes</code>, <code>cliente_contactos</code>, <code>materiales</code>, <code>material_proveedor</code>, <code>material_presentaciones</code>, <code>stockcontable</code>, <code>stock_movimientos</code>, <code>clases_pedido</code>, <code>recepciones_cabecera</code>, <code>recepciones_detalle</code>, <code>pedidos_cabecera</code>, <code>pedidos_detalle</code>, <code>pedidos_picking</code>, <code>omc</code>, <code>omc_contenedores</code>, <code>vlm_guardados</code>, <code>vlm_guardados_detalle</code>, <code>inventarios_cabecera</code>, <code>inventarios_detalle</code></p>
+        <h2>Tablas (30)</h2>
+        <p><code>zonas</code>, <code>tipoubicacion</code>, <code>tipos_almacenamiento</code>, <code>categorias</code>, <code>proveedores</code>, <code>rutas</code>, <code>unidades_medida</code>, <code>ubicaciones</code>, <code>transportes</code>, <code>transporte_rutas</code>, <code>clientes</code>, <code>cliente_contactos</code>, <code>materiales</code>, <code>material_proveedor</code>, <code>material_presentaciones</code>, <code>stockcontable</code>, <code>stock_movimientos</code>, <code>clases_pedido</code>, <code>recepciones_cabecera</code>, <code>recepciones_detalle</code>, <code>pedidos_cabecera</code>, <code>pedidos_detalle</code>, <code>pedidos_picking</code>, <code>omc</code>, <code>omc_contenedores</code>, <code>vlm_guardados</code>, <code>vlm_guardados_detalle</code>, <code>vlm_equipos</code>, <code>inventarios_cabecera</code>, <code>inventarios_detalle</code></p>
 
         <h2>Datos iniciales</h2>
         <p>El script solo carga las clases de pedido: Venta, Reposicion, Muestra y Devolucion. El resto de los
@@ -38,7 +38,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_wms_mysql.sql"><code>docs/migrations/create_wms_mysql.sql</code></a>
-        (611 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (637 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -600,6 +600,32 @@ CREATE TABLE `vlm_guardados_detalle` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_vlm_det_guardado` ON `vlm_guardados_detalle` (`id_guardado`);
 CREATE INDEX `idx_vlm_det_tenant` ON `vlm_guardados_detalle` (`tenant_id`);
+
+-- --- vlm_equipos ---;
+CREATE TABLE `vlm_equipos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `codigo` varchar(12) NOT NULL,
+    `nombre` varchar(100) NOT NULL,
+    `tipo` varchar(20) NOT NULL DEFAULT 'VLM',
+    `marca` varchar(60),
+    `modelo` varchar(60),
+    `aberturas` int NOT NULL DEFAULT 1,
+    `protocolo` varchar(20) NOT NULL DEFAULT 'manual',
+    `host` varchar(100),
+    `puerto` int,
+    `unit_id` int,
+    `puerto_serie` varchar(30),
+    `baudios` int,
+    `paridad` varchar(1),
+    `timeout_ms` int,
+    `mapa_registros` text,
+    `observaciones` varchar(500),
+    `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
+    `fecha_alta` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_equipos_codigo_tenant` (`codigo`, `tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_equipos_tenant` ON `vlm_equipos` (`tenant_id`);
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE `inventarios_cabecera` (

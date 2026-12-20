@@ -15,7 +15,7 @@
         <h1>Diagrama de taurus_wms</h1>
         <p class="bajada">Tablas de la base operativa y cómo se relacionan, divididas en áreas: depósito, materiales, distribución, stock, recepciones, pedidos, órdenes de movimiento e inventarios.</p>
 
-        <p>29 tablas, 38 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
+        <p>30 tablas, 38 relaciones declaradas como clave foránea y 7 relaciones lógicas. El script completo, con todas las columnas, está en
         <a href="../../inicio/base-de-datos/taurus-wms.html">taurus_wms</a>.</p>
 
         <h2>Cómo leer los diagramas</h2>
@@ -35,7 +35,7 @@
         </ul>
 
         <h2>Mapa general</h2>
-        <p>La base tiene 29 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
+        <p>La base tiene 30 tablas, agrupadas en 8 áreas. Este mapa muestra las áreas y de
         cuáles depende cada una: la flecha apunta al área cuyas tablas se usan. A la izquierda quedan los datos
         maestros, que no dependen de nadie; a la derecha, las operaciones, que se apoyan en ellos. Cada caja
         lleva al diagrama detallado de su área.</p>
@@ -45,13 +45,13 @@
 <path class="rel c0" d="M222,48 C254,48.5 254,29.0 286,29.0" marker-start="url(#flecha-wms-mapa-0)"><title>Clientes y distribución usa tablas de Depósito: transportes → ubicaciones</title></path>
 <path class="rel c0" d="M222,48 C254,48.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-0)"><title>Stock usa tablas de Depósito: stock_movimientos → ubicaciones, stockcontable → ubicaciones</title></path>
 <path class="rel c1" d="M222,182 C254,182.5 254,182.0 286,182.0" marker-start="url(#flecha-wms-mapa-1)"><title>Stock usa tablas de Materiales y proveedores: stock_movimientos → materiales, stockcontable → materiales</title></path>
-<path class="rel c1" d="M222,182 C250,182.5 250,151.0 278,151.0 L500,151 C528,151.0 528,67.5 556,67.5" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales, vlm_guardados_detalle → materiales</title></path>
-<path class="rel c0" d="M222,48 C250,48.5 250,3.0 278,3.0 L500,3 C528,3.0 528,67.5 556,67.5" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones, vlm_guardados_detalle → ubicaciones</title></path>
-<path class="rel c2" d="M492,29 C524,29.0 524,201.5 556,201.5" marker-start="url(#flecha-wms-mapa-2)"><title>Pedidos usa tablas de Clientes y distribución: pedidos_cabecera → clientes, pedidos_cabecera → rutas, pedidos_cabecera → transportes</title></path>
-<path class="rel c1" d="M222,182 C250,182.5 250,156.0 278,156.0 L500,156 C528,156.0 528,201.5 556,201.5" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales, pedidos_picking → materiales</title></path>
-<path class="rel c0" d="M222,48 C250,48.5 250,161.0 278,161.0 L500,161 C524,161.0 524,175.5 548,175.5 L770,176 C798,175.5 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
-<path class="rel c3" d="M762,68 C794,67.5 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-3)"><title>Órdenes de movimiento (OMC) usa tablas de Recepciones: omc → recepciones_cabecera</title></path>
-<path class="rel c4" d="M762,202 C794,201.5 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-4)"><title>Órdenes de movimiento (OMC) usa tablas de Pedidos: omc → pedidos_cabecera</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,151.0 278,151.0 L500,151 C528,151.0 528,58.0 556,58.0" marker-start="url(#flecha-wms-mapa-1)"><title>Recepciones usa tablas de Materiales y proveedores: recepciones_cabecera → proveedores, recepciones_detalle → materiales, vlm_guardados_detalle → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,3.0 278,3.0 L500,3 C528,3.0 528,58.0 556,58.0" marker-start="url(#flecha-wms-mapa-0)"><title>Recepciones usa tablas de Depósito: recepciones_cabecera → ubicaciones, vlm_guardados_detalle → ubicaciones</title></path>
+<path class="rel c2" d="M492,29 C524,29.0 524,211.0 556,211.0" marker-start="url(#flecha-wms-mapa-2)"><title>Pedidos usa tablas de Clientes y distribución: pedidos_cabecera → clientes, pedidos_cabecera → rutas, pedidos_cabecera → transportes</title></path>
+<path class="rel c1" d="M222,182 C250,182.5 250,156.0 278,156.0 L500,156 C528,156.0 528,211.0 556,211.0" marker-start="url(#flecha-wms-mapa-1)"><title>Pedidos usa tablas de Materiales y proveedores: pedidos_detalle → materiales, pedidos_picking → materiales</title></path>
+<path class="rel c0" d="M222,48 C250,48.5 250,161.0 278,161.0 L500,161 C524,161.0 524,185.0 548,185.0 L770,185 C798,185.0 798,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-0)"><title>Órdenes de movimiento (OMC) usa tablas de Depósito: omc → ubicaciones, omc_contenedores → ubicaciones</title></path>
+<path class="rel c3" d="M762,58 C794,58.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-3)"><title>Órdenes de movimiento (OMC) usa tablas de Recepciones: omc → recepciones_cabecera</title></path>
+<path class="rel c4" d="M762,211 C794,211.0 794,153.5 826,153.5" marker-start="url(#flecha-wms-mapa-4)"><title>Órdenes de movimiento (OMC) usa tablas de Pedidos: omc → pedidos_cabecera</title></path>
 <path class="rel c0" d="M222,48 C254,48.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-0)"><title>Inventarios usa tablas de Depósito: inventarios_detalle → ubicaciones</title></path>
 <path class="rel c1" d="M222,182 C254,182.5 254,278.0 286,278.0" marker-start="url(#flecha-wms-mapa-1)"><title>Inventarios usa tablas de Materiales y proveedores: inventarios_detalle → materiales</title></path>
 <a href="#area-deposito"><g class="tabla">
@@ -95,24 +95,25 @@
 <text class="col" x="296" y="228">stock_movimientos</text>
 </g></a>
 <a href="#area-recepciones"><g class="tabla">
-<rect class="caja" x="556" y="54" width="206" height="108" rx="5"/>
-<path class="titulo" d="M556,80 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="566" y="72">Recepciones</text>
-<rect class="franja c3" x="756" y="84" width="4" height="76" rx="2"/>
-<text class="col" x="566" y="94">recepciones_cabecera</text>
-<text class="col" x="566" y="114">recepciones_detalle</text>
-<text class="col" x="566" y="132">vlm_guardados</text>
-<text class="col" x="566" y="152">vlm_guardados_detalle</text>
+<rect class="caja" x="556" y="45" width="206" height="127" rx="5"/>
+<path class="titulo" d="M556,71 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="566" y="62">Recepciones</text>
+<rect class="franja c3" x="756" y="74" width="4" height="95" rx="2"/>
+<text class="col" x="566" y="85">recepciones_cabecera</text>
+<text class="col" x="566" y="104">recepciones_detalle</text>
+<text class="col" x="566" y="123">vlm_guardados</text>
+<text class="col" x="566" y="142">vlm_guardados_detalle</text>
+<text class="col" x="566" y="161">vlm_equipos</text>
 </g></a>
 <a href="#area-pedidos"><g class="tabla">
-<rect class="caja" x="556" y="188" width="206" height="108" rx="5"/>
-<path class="titulo" d="M556,214 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="566" y="206">Pedidos</text>
-<rect class="franja c4" x="756" y="218" width="4" height="76" rx="2"/>
-<text class="col" x="566" y="228">clases_pedido</text>
-<text class="col" x="566" y="248">pedidos_cabecera</text>
-<text class="col" x="566" y="266">pedidos_detalle</text>
-<text class="col" x="566" y="286">pedidos_picking</text>
+<rect class="caja" x="556" y="198" width="206" height="108" rx="5"/>
+<path class="titulo" d="M556,224 v-21 a5,5 0 0 1 5,-5 h196 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="566" y="215">Pedidos</text>
+<rect class="franja c4" x="756" y="227" width="4" height="76" rx="2"/>
+<text class="col" x="566" y="238">clases_pedido</text>
+<text class="col" x="566" y="257">pedidos_cabecera</text>
+<text class="col" x="566" y="276">pedidos_detalle</text>
+<text class="col" x="566" y="295">pedidos_picking</text>
 </g></a>
 <a href="#area-omc"><g class="tabla">
 <rect class="caja" x="826" y="140" width="206" height="70" rx="5"/>
@@ -138,7 +139,7 @@
                     <tr><td><a href="#area-materiales">Materiales y proveedores</a></td><td><code>categorias</code>, <code>unidades_medida</code>, <code>materiales</code>, <code>material_presentaciones</code>, <code>proveedores</code>, <code>material_proveedor</code></td></tr>
                     <tr><td><a href="#area-distribucion">Clientes y distribución</a></td><td><code>rutas</code>, <code>transportes</code>, <code>transporte_rutas</code>, <code>clientes</code>, <code>cliente_contactos</code></td></tr>
                     <tr><td><a href="#area-stock">Stock</a></td><td><code>stockcontable</code>, <code>stock_movimientos</code></td></tr>
-                    <tr><td><a href="#area-recepciones">Recepciones</a></td><td><code>recepciones_cabecera</code>, <code>recepciones_detalle</code>, <code>vlm_guardados</code>, <code>vlm_guardados_detalle</code></td></tr>
+                    <tr><td><a href="#area-recepciones">Recepciones</a></td><td><code>recepciones_cabecera</code>, <code>recepciones_detalle</code>, <code>vlm_guardados</code>, <code>vlm_guardados_detalle</code>, <code>vlm_equipos</code></td></tr>
                     <tr><td><a href="#area-pedidos">Pedidos</a></td><td><code>clases_pedido</code>, <code>pedidos_cabecera</code>, <code>pedidos_detalle</code>, <code>pedidos_picking</code></td></tr>
                     <tr><td><a href="#area-omc">Órdenes de movimiento (OMC)</a></td><td><code>omc</code>, <code>omc_contenedores</code></td></tr>
                     <tr><td><a href="#area-inventarios">Inventarios</a></td><td><code>inventarios_cabecera</code>, <code>inventarios_detalle</code></td></tr>
@@ -413,7 +414,7 @@
         <h3 id="area-recepciones">Recepciones</h3>
         <p>El ingreso de mercadería: una cabecera por recepción (proveedor, ubicación de recepción y de destino) y un renglón de detalle por material. Si se guarda en un VLM o carrusel, el guardado asigna cada renglón a un compartimento del equipo.</p>
         <div class="diagrama ancho">
-<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1204 255" width="1204" height="255" role="img" aria-label="Diagrama del área Recepciones de taurus_wms">
+<svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1204 377" width="1204" height="377" role="img" aria-label="Diagrama del área Recepciones de taurus_wms">
 <defs><marker id="flecha-wms-recepciones-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-recepciones-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-recepciones-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-recepciones-3" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c3" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-recepciones-4" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c4" d="M0,5 L10,1 L10,9 z"/></marker></defs>
 <path class="rel c1" d="M246,176 C288,176.0 288,166.5 330,166.5" marker-start="url(#flecha-wms-recepciones-1)"><title>recepciones_cabecera.id_proveedor → proveedores.id</title></path>
 <path class="rel c0" d="M246,80 C288,80.0 288,185.5 330,185.5" marker-start="url(#flecha-wms-recepciones-0)"><title>recepciones_cabecera.id_ubicacion_recep → ubicaciones.id</title></path>
@@ -475,6 +476,14 @@
 <text class="col" x="968" y="161">id_material</text>
 <text class="marca" x="1174" y="161" text-anchor="end">FK</text>
 <text class="resto" x="968" y="180">+ 12 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="16" y="291" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,317 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="308">vlm_equipos</text>
+<text class="col" x="26" y="331">id</text>
+<text class="marca" x="232" y="331" text-anchor="end">PK</text>
+<text class="resto" x="26" y="350">+ 19 columnas más</text>
 </g>
 <a href="#area-materiales"><g class="tabla externa">
 <rect class="caja" x="330" y="16" width="230" height="70" rx="5"/>
@@ -740,7 +749,7 @@
         <details class="ancho">
             <summary>Mostrar el diagrama completo</summary>
             <div class="diagrama">
-<svg class="der" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2146 1021" width="2146" height="1021" role="img" aria-label="Diagrama completo de tablas y relaciones de taurus_wms">
+<svg class="der" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2146 1143" width="2146" height="1143" role="img" aria-label="Diagrama completo de tablas y relaciones de taurus_wms">
 <defs><marker id="flecha-wms-todo-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-3" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c3" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-4" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c4" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-5" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c5" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-6" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c6" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-7" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c7" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-8" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c8" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-todo-9" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c9" d="M0,5 L10,1 L10,9 z"/></marker></defs>
 <path class="rel c0" d="M246,319 C288,319.0 288,367.0 330,367.0" marker-start="url(#flecha-wms-todo-0)"><title>ubicaciones.id_zona → zonas.id</title></path>
 <path class="rel c2" d="M246,511 C288,511.0 288,348.0 330,348.0" marker-start="url(#flecha-wms-todo-2)"><title>ubicaciones.id_tipo_almacenamiento → tipos_almacenamiento.id</title></path>
@@ -1098,6 +1107,14 @@
 <text class="col" x="1282" y="688">id_material</text>
 <text class="marca" x="1488" y="688" text-anchor="end">FK</text>
 <text class="resto" x="1282" y="706">+ 12 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="16" y="1057" width="230" height="70" rx="5"/>
+<path class="titulo" d="M16,1083 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="26" y="1074">vlm_equipos</text>
+<text class="col" x="26" y="1097">id</text>
+<text class="marca" x="232" y="1097" text-anchor="end">PK</text>
+<text class="resto" x="26" y="1116">+ 19 columnas más</text>
 </g>
 <g class="tabla">
 <rect class="caja" x="330" y="580" width="230" height="70" rx="5"/>

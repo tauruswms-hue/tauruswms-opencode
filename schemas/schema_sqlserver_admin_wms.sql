@@ -186,6 +186,10 @@ IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/tipos-almacenamiento/importar');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/tipos-almacenamiento/exportar/*');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/tipos-almacenamiento/plantilla/*');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/guardar');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/eliminar/*');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/probar/*');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido/guardar');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -297,6 +301,7 @@ IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/rutas');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/zonas');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/tipos-almacenamiento');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/vlm');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/clases-pedido');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/pedidos');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -885,6 +890,32 @@ CREATE TABLE [vlm_guardados_detalle] (
 );
 CREATE INDEX [idx_vlm_det_guardado] ON [vlm_guardados_detalle] ([id_guardado]);
 CREATE INDEX [idx_vlm_det_tenant] ON [vlm_guardados_detalle] ([tenant_id]);
+
+-- --- vlm_equipos ---;
+CREATE TABLE [vlm_equipos] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [codigo] NVARCHAR(12) NOT NULL,
+    [nombre] NVARCHAR(100) NOT NULL,
+    [tipo] NVARCHAR(20) NOT NULL DEFAULT 'VLM',
+    [marca] NVARCHAR(60),
+    [modelo] NVARCHAR(60),
+    [aberturas] INT NOT NULL DEFAULT 1,
+    [protocolo] NVARCHAR(20) NOT NULL DEFAULT 'manual',
+    [host] NVARCHAR(100),
+    [puerto] INT,
+    [unit_id] INT,
+    [puerto_serie] NVARCHAR(30),
+    [baudios] INT,
+    [paridad] NVARCHAR(1),
+    [timeout_ms] INT,
+    [mapa_registros] NVARCHAR(MAX),
+    [observaciones] NVARCHAR(500),
+    [activo] BIT NOT NULL DEFAULT 1,
+    [fecha_alta] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [tenant_id] INT
+);
+CREATE UNIQUE INDEX [uk_vlm_equipos_codigo_tenant] ON [vlm_equipos] ([codigo], [tenant_id]);
+CREATE INDEX [idx_vlm_equipos_tenant] ON [vlm_equipos] ([tenant_id]);
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE [inventarios_cabecera] (
