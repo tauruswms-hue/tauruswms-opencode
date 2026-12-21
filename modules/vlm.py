@@ -44,6 +44,12 @@ _JOIN_COMPARTIMENTO = """JOIN tipos_almacenamiento ta ON ta.id = u.id_tipo_almac
                          JOIN tipoubicacion t ON t.id = u.tipoubicacion"""
 
 
+def numero_bandeja(estante):
+    """El número de bandeja que entiende el PLC a partir del estante del compartimento ('B07' -> 7)."""
+    digitos = re.sub(r'\D', '', str(estante or ''))
+    return int(digitos) if digitos else None
+
+
 def contenedor_compartimento(id_ubicacion):
     """Contenedor del stock que se vacía en un compartimento (10 caracteres, como IDContenedor)."""
     return f'VC{int(id_ubicacion):08d}'

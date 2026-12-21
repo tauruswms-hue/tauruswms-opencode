@@ -30,7 +30,7 @@ def test_slug_de_encabezados():
 def test_anclas_unicas_por_pagina():
     gen = _generador()
     for ruta in DOCS.rglob('*.html'):
-        if ruta.name in gen.EXCLUIR:
+        if not gen.es_pagina(ruta):
             continue
         anclas = [e['a'] for e in gen.entradas_de(ruta) if e['a']]
         assert len(anclas) == len(set(anclas)), f'anclas repetidas en {ruta.name}'

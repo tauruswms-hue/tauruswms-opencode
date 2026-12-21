@@ -188,6 +188,9 @@ INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/guardar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/eliminar/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/probar/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/consola/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/comando/*');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/vlm/indicador/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido/guardar');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -300,6 +303,7 @@ INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/rutas');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/zonas');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/tipos-almacenamiento');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/vlm');
+INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/vlm/consola/*');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/clases-pedido');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/pedidos');
 INSERT IGNORE INTO `roles_rutas` (`rol`, `ruta`) VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -456,6 +460,7 @@ CREATE TABLE `ubicaciones` (
     `disponible_entrada` TINYINT(1) NOT NULL DEFAULT TRUE,
     `disponible_salida` TINYINT(1) NOT NULL DEFAULT TRUE,
     `orden_picking` int NOT NULL DEFAULT 0,
+    `indicador` int,
     `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
     `tenant_id` int,
     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -895,16 +900,17 @@ CREATE TABLE `vlm_equipos` (
     `tipo` varchar(20) NOT NULL DEFAULT 'VLM',
     `marca` varchar(60),
     `modelo` varchar(60),
-    `aberturas` int NOT NULL DEFAULT 1,
+    `bocas` int NOT NULL DEFAULT 1,
+    `estaciones_boca1` varchar(7),
+    `estaciones_boca2` varchar(7),
+    `indicador` varchar(10) NOT NULL DEFAULT 'led',
+    `indicador_max` int NOT NULL DEFAULT 32,
     `protocolo` varchar(20) NOT NULL DEFAULT 'manual',
     `host` varchar(100),
     `puerto` int,
     `unit_id` int,
-    `puerto_serie` varchar(30),
-    `baudios` int,
-    `paridad` varchar(1),
     `timeout_ms` int,
-    `mapa_registros` text,
+    `intervalo_ms` int,
     `observaciones` varchar(500),
     `activo` TINYINT(1) NOT NULL DEFAULT TRUE,
     `fecha_alta` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -912,6 +918,41 @@ CREATE TABLE `vlm_equipos` (
     UNIQUE KEY `uk_vlm_equipos_codigo_tenant` (`codigo`, `tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_vlm_equipos_tenant` ON `vlm_equipos` (`tenant_id`);
+
+-- --- vlm_estado ---;
+CREATE TABLE `vlm_estado` (
+    `id_equipo` int PRIMARY KEY,
+    `conectado` TINYINT(1) NOT NULL DEFAULT FALSE,
+    `registros` varchar(255),
+    `bandejas` varchar(255),
+    `error` varchar(500),
+    `validacion_b1` datetime,
+    `validacion_b2` datetime,
+    `controlador` varchar(100),
+    `fecha_lectura` datetime,
+    `tenant_id` int,
+    CONSTRAINT `fk_vlm_estado_id_equipo` FOREIGN KEY (`id_equipo`) REFERENCES `vlm_equipos` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_estado_tenant` ON `vlm_estado` (`tenant_id`);
+
+-- --- vlm_comandos ---;
+CREATE TABLE `vlm_comandos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `id_equipo` int NOT NULL,
+    `tipo` varchar(20) NOT NULL,
+    `boca` int NOT NULL DEFAULT 1,
+    `valor` int,
+    `estado` varchar(12) NOT NULL DEFAULT 'pendiente',
+    `error` varchar(500),
+    `usuario` varchar(100),
+    `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `fecha_envio` datetime,
+    `fecha_fin` datetime,
+    `tenant_id` int,
+    CONSTRAINT `fk_vlm_comandos_id_equipo` FOREIGN KEY (`id_equipo`) REFERENCES `vlm_equipos` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_comandos_equipo_estado` ON `vlm_comandos` (`id_equipo`, `estado`);
+CREATE INDEX `idx_vlm_comandos_tenant` ON `vlm_comandos` (`tenant_id`);
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE `inventarios_cabecera` (

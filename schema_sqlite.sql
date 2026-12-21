@@ -187,6 +187,9 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/guardar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/eliminar/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/probar/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/consola/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/comando/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/indicador/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/guardar');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -299,6 +302,7 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/rutas'
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/consola/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -454,6 +458,7 @@ CREATE TABLE IF NOT EXISTS "ubicaciones" (
     "disponible_entrada" INTEGER NOT NULL DEFAULT 1,
     "disponible_salida" INTEGER NOT NULL DEFAULT 1,
     "orden_picking" INTEGER NOT NULL DEFAULT 0,
+    "indicador" INTEGER,
     "activo" INTEGER NOT NULL DEFAULT 1,
     "tenant_id" INTEGER,
     "created_at" TEXT NOT NULL DEFAULT (datetime('now')),
@@ -893,16 +898,17 @@ CREATE TABLE IF NOT EXISTS "vlm_equipos" (
     "tipo" TEXT NOT NULL DEFAULT 'VLM',
     "marca" TEXT,
     "modelo" TEXT,
-    "aberturas" INTEGER NOT NULL DEFAULT 1,
+    "bocas" INTEGER NOT NULL DEFAULT 1,
+    "estaciones_boca1" TEXT,
+    "estaciones_boca2" TEXT,
+    "indicador" TEXT NOT NULL DEFAULT 'led',
+    "indicador_max" INTEGER NOT NULL DEFAULT 32,
     "protocolo" TEXT NOT NULL DEFAULT 'manual',
     "host" TEXT,
     "puerto" INTEGER,
     "unit_id" INTEGER,
-    "puerto_serie" TEXT,
-    "baudios" INTEGER,
-    "paridad" TEXT,
     "timeout_ms" INTEGER,
-    "mapa_registros" text,
+    "intervalo_ms" INTEGER,
     "observaciones" TEXT,
     "activo" INTEGER NOT NULL DEFAULT 1,
     "fecha_alta" TEXT NOT NULL DEFAULT (datetime('now')),
@@ -910,6 +916,41 @@ CREATE TABLE IF NOT EXISTS "vlm_equipos" (
     UNIQUE ("codigo", "tenant_id")
 );
 CREATE INDEX IF NOT EXISTS "idx_vlm_equipos_tenant" ON "vlm_equipos" ("tenant_id");
+
+-- --- vlm_estado ---;
+CREATE TABLE IF NOT EXISTS "vlm_estado" (
+    "id_equipo" INTEGER PRIMARY KEY,
+    "conectado" INTEGER NOT NULL DEFAULT 0,
+    "registros" TEXT,
+    "bandejas" TEXT,
+    "error" TEXT,
+    "validacion_b1" TEXT,
+    "validacion_b2" TEXT,
+    "controlador" TEXT,
+    "fecha_lectura" TEXT,
+    "tenant_id" INTEGER,
+    FOREIGN KEY ("id_equipo") REFERENCES "vlm_equipos" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_estado_tenant" ON "vlm_estado" ("tenant_id");
+
+-- --- vlm_comandos ---;
+CREATE TABLE IF NOT EXISTS "vlm_comandos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_equipo" INTEGER NOT NULL,
+    "tipo" TEXT NOT NULL,
+    "boca" INTEGER NOT NULL DEFAULT 1,
+    "valor" INTEGER,
+    "estado" TEXT NOT NULL DEFAULT 'pendiente',
+    "error" TEXT,
+    "usuario" TEXT,
+    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
+    "fecha_envio" TEXT,
+    "fecha_fin" TEXT,
+    "tenant_id" INTEGER,
+    FOREIGN KEY ("id_equipo") REFERENCES "vlm_equipos" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_comandos_equipo_estado" ON "vlm_comandos" ("id_equipo", "estado");
+CREATE INDEX IF NOT EXISTS "idx_vlm_comandos_tenant" ON "vlm_comandos" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE IF NOT EXISTS "inventarios_cabecera" (

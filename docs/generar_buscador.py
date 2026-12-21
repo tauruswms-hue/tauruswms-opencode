@@ -28,6 +28,13 @@ from pathlib import Path
 DOCS = Path(__file__).resolve().parent
 DESTINO = DOCS / 'assets' / 'buscador-indice.js'
 EXCLUIR = {'_plantilla.html'}
+# Carpetas con material de terceros (manuales del fabricante, etc.): no son páginas de la documentación
+CARPETAS_AJENAS = {'vlm'}
+
+
+def es_pagina(ruta):
+    """True si `ruta` es una página propia de la documentación (entra en el buscador)."""
+    return ruta.name not in EXCLUIR and ruta.relative_to(DOCS).parts[0] not in CARPETAS_AJENAS
 ENCABEZADOS = ('h1', 'h2', 'h3')
 SIN_TEXTO = ('svg', 'script', 'style')
 
@@ -112,7 +119,7 @@ def construir():
     """Contenido completo de buscador-indice.js."""
     entradas = []
     for ruta in sorted(DOCS.rglob('*.html'), key=lambda r: r.relative_to(DOCS).as_posix()):
-        if ruta.name not in EXCLUIR:
+        if es_pagina(ruta):
             entradas += entradas_de(ruta)
     lineas = ',\n'.join(json.dumps(e, ensure_ascii=False, separators=(',', ':')) for e in entradas)
     return ('// Índice del buscador de la documentación. Generado por docs/generar_buscador.py: no editar a mano.\n'

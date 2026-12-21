@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}Consola {{ equipo.codigo }}{% endblock %}
+
+{% block content %}
+{% set puede_mandar = tiene_permiso_ruta('/vlm/comando/' ~ equipo.id) %}
+{% set puede_led = tiene_permiso_ruta('/vlm/indicador/' ~ equipo.id) %}
+<style>
+.vcon { padding: 14px 20px; max-width: 1200px; margin: auto; }
+.vcon-header { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vcon-header h1 { margin: 0; font-size: 1.4rem; }
+.vcon-header h1 small { font-size: .9rem; color: #666; font-weight: normal; margin-left: 6px; }
+.vcon-header a.volver { background: #7f8c8d; color: white; padding: 7px 14px; border-radius: 4px; text-decoration: none; font-size: .9rem; }
+.vcon-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: white; border-radius: 8px;
+              padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; }
+.vcon-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 14px; font-size: .85rem; font-weight: bold; color: white; background: #95a5a6; }
+.vcon-pill.ok { background: #27ae60; } .vcon-pill.mov { background: #2e86c1; } .vcon-pill.mal { background: #c0392b; } .vcon-pill.aviso { background: #f39c12; }
+.vcon-lectura { color: #777; font-size: .82rem; margin-left: auto; }
+.vcon-alerta { background: #fdecea; color: #a93226; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: .9rem; display: none; }
+.vcon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.vcon-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-top: 4px solid #6c3483; padding: 12px 14px; min-width: 0; }
+.vcon-card h2 { margin: 0 0 8px; font-size: 1.1rem; color: #4a235a; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.vcon-estaciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.vcon-estacion { flex: 1 1 130px; border: 2px dashed #ccc; border-radius: 8px; padding: 10px; text-align: center; color: #888; }
+.vcon-estacion.ocupada { border: 2px solid #6c3483; background: #f5eef8; color: #4a235a; }
+.vcon-estacion strong { display: block; font-size: 1.4rem; }
+.vcon-estacion small { display: block; font-size: .78rem; }
+.vcon-fila { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.vcon-fila label { font-size: .82rem; font-weight: bold; color: #555; min-width: 64px; }
+.vcon-fila select, .vcon-fila input { padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; min-width: 0; }
+.vcon-fila input[type=number] { width: 80px; }
+.vcon button { border: none; border-radius: 4px; padding: 7px 12px; cursor: pointer; color: white; font-size: .86rem; white-space: nowrap; }
+.vcon button:disabled { opacity: .45; cursor: not-allowed; }
+.b-traer { background: #2e86c1; } .b-guardar { background: #6c3483; } .b-led { background: #f39c12; } .b-apagar { background: #7f8c8d; } .b-fijar { background: #27ae60; }
+.vcon-motivo { color: #b9770e; font-size: .8rem; margin-top: 6px; min-height: 1em; }
+.vcon-valida { font-size: .82rem; color: #555; margin-top: 8px; }
+.vcon-valida.reciente { color: #1e7a46; font-weight: bold; }
+.vcon-seccion { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); padding: 12px 14px; margin-bottom: 12px; }
+.vcon-seccion h2 { margin: 0 0 8px; font-size: 1.05rem; color: #333; }
+.vcon-tabla { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.vcon-tabla th, .vcon-tabla td { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+.vcon-tabla th { color: #666; font-size: .78rem; }
+.vcon-tabla td.error { color: #a93226; }
+.est-pendiente { color: #b9770e; } .est-enviado { color: #2e86c1; } .est-hecho { color: #1e7a46; } .est-error { color: #a93226; }
+.vcon-led-cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.vcon-led-cab select { padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; }
+.vcon-led td input { width: 80px; padding: 6px; border: 1px solid #ddd; border-radius: 4px; }
+.vcon-led td .ok { color: #1e7a46; font-size: .8rem; margin-left: 4px; }
+@media (max-width: 768px) {
+    .vcon { padding: 8px 10px; }
+    .vcon-grid { grid-template-columns: 1fr; }
+    .vcon-lectura { margin-left: 0; width: 100%; }
+    .vcon-tabla .ocultable { display: none; }
+}
+</style>
+
+<div class="vcon">
+    <div class="vcon-header header-actions">
+        <h1><i class="fas fa-gamepad" style="color:#6c3483;"></i> Consola {{ equipo.codigo }}<small>{{ equipo.nombre }}</small></h1>
+        <a class="volver" href="{{ url_for('vlm_equipos.listar') }}"><i class="fas fa-arrow-left"></i> VLM / Carruseles</a>
+    </div>
+
+    <div class="vcon-barra" aria-live="polite">
+        <span id="pillConexion" class="vcon-pill"><i class="fas fa-plug"></i> <span>…</span></span>
+        <span id="pillAlmacen" class="vcon-pill"><i class="fas fa-th"></i> <span>…</span></span>
+        <span class="vcon-lectura" id="lectura"></span>
+    </div>
+    <div class="vcon-alerta" id="alerta" role="alert"></div>
+
+    <div class="vcon-grid">
+        {% for boca, ests in estaciones.items() %}
+        <section class="vcon-card" aria-label="Boca {{ boca }}" data-boca="{{ boca }}">
+            <h2>Boca {{ boca }} <span class="vcon-pill" data-modo="{{ boca }}">…</span></h2>
+            <div class="vcon-estaciones">
+                {% for e in ests %}
+                <div class="vcon-estacion" data-estacion="{{ e }}"><small>Estación {{ e }}</small><strong>—</strong><small class="detalle">Libre</small></div>
+                {% endfor %}
+            </div>
+            {% if puede_mandar %}
+            <div class="vcon-fila">
+                <label for="bandeja_{{ boca }}">Bandeja</label>
+                <select id="bandeja_{{ boca }}" aria-label="Bandeja a traer a la boca {{ boca }}">
+                    {% for b in bandejas %}<option value="{{ b }}">{{ '%02d'|format(b) }}</option>{% endfor %}
+                </select>
+                <button type="button" class="b-traer" data-accion="traer" data-boca="{{ boca }}" {% if not bandejas %}disabled{% endif %}>
+                    <i class="fas fa-download"></i> Traer</button>
+                <button type="button" class="b-guardar" data-accion="guardar" data-boca="{{ boca }}"><i class="fas fa-upload"></i> Guardar bandeja</button>
+            </div>
+            {% if equipo.indicador != 'ninguno' %}
+            <div class="vcon-fila">
+                <label for="led_{{ boca }}">{{ 'Láser' if equipo.indicador == 'laser' else 'LED' }}</label>
+                <input type="number" id="led_{{ boca }}" min="0" max="{{ equipo.indicador_max }}" value="1">
+                <button type="button" class="b-led" data-accion="led_origen" data-boca="{{ boca }}" title="Pick-to-light: posición en la bandeja">Origen</button>
+                <button type="button" class="b-led" data-accion="led_destino" data-boca="{{ boca }}" title="Put-to-light: cajón de destino">Destino</button>
+                <button type="button" class="b-apagar" data-accion="apagar" data-boca="{{ boca }}">Apagar</button>
+            </div>
+            {% endif %}
+            <div class="vcon-motivo" data-motivo="{{ boca }}"></div>
+            {% endif %}
+            <div class="vcon-valida" data-validacion="{{ boca }}"></div>
+        </section>
+        {% endfor %}
+    </div>
+
+    <section class="vcon-seccion" aria-label="Últimas órdenes">
+        <h2><i class="fas fa-list"></i> Últimas órdenes</h2>
+        <div class="table-responsive">
+        <table class="vcon-tabla">
+            <thead><tr><th scope="col">Orden</th><th scope="col">Boca</th><th scope="col">Estado</th>
+                <th scope="col" class="ocultable">Usuario</th><th scope="col">Hora</th></tr></thead>
+            <tbody id="comandos"></tbody>
+        </table>
+        </div>
+    </section>
+
+    {% if equipo.indicador != 'ninguno' %}
+    <section class="vcon-seccion" aria-label="LED de los compartimentos">
+        <h2><i class="fas fa-lightbulb"></i> {{ 'Pulsos del láser' if equipo.indicador == 'laser' else 'LED' }} de cada compartimento</h2>
+        {% if bandejas %}
+        <p style="margin:0 0 8px; color:#666; font-size:.85rem;">Traé la bandeja, probá el número hasta que se encienda en el compartimento correcto y guardalo.
+            Es el que se usa después para señalar dónde guardar o retirar.</p>
+        <div class="vcon-led-cab">
+            <label for="ledBandeja" style="font-weight:bold; font-size:.85rem;">Bandeja</label>
+            <select id="ledBandeja">{% for b in bandejas %}<option value="{{ b }}">{{ '%02d'|format(b) }}</option>{% endfor %}</select>
+            {% if estaciones|length > 1 %}
+            <label for="ledBoca" style="font-weight:bold; font-size:.85rem;">Probar en</label>
+            <select id="ledBoca">{% for boca in estaciones %}<option value="{{ boca }}">Boca {{ boca }}</option>{% endfor %}</select>
+            {% endif %}
+            {% if puede_mandar %}<button type="button" class="b-traer" id="ledTraer"><i class="fas fa-download"></i> Traer esta bandeja</button>{% endif %}
+        </div>
+        {% for b, comps in bandejas.items() %}
+        <div class="table-responsive vcon-led" data-led-bandeja="{{ b }}" {% if not loop.first %}hidden{% endif %}>
+        <table class="vcon-tabla">
+            <thead><tr><th scope="col">Compartimento</th><th scope="col">Ubicación</th><th scope="col">{{ 'Pulsos' if equipo.indicador == 'laser' else 'LED' }}</th><th scope="col"></th></tr></thead>
+            <tbody>
+            {% for c in comps %}
+            <tr data-ubicacion="{{ c.id }}">
+                <td><strong>{{ c.posicion or '—' }}</strong></td>
+                <td>{{ c.codigo }}</td>
+                <td><input type="number" min="1" max="{{ equipo.indicador_max }}" value="{{ c.indicador if c.indicador is not none else '' }}"
+                           aria-label="LED del compartimento {{ c.codigo }}" {% if not puede_led %}disabled{% endif %}></td>
+                <td style="white-space:nowrap;">
+                    {% if puede_mandar %}<button type="button" class="b-led" data-probar>Probar</button>{% endif %}
+                    {% if puede_led %}<button type="button" class="b-fijar" data-fijar>Guardar</button><span class="ok"></span>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p style="margin:0; color:#666;">El equipo todavía no tiene compartimentos.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+
+<script>
+const URL_ESTADO = {{ url_for('vlm_equipos.consola_estado', id_equipo=equipo.id)|tojson }};
+const URL_COMANDO = {{ url_for('vlm_equipos.comando', id_equipo=equipo.id)|tojson }};
+const URL_LED = {{ url_for('vlm_equipos.indicador', id_equipo=equipo.id)|tojson }};
+const TIPOS_ORDEN = {traer: 'Traer bandeja', guardar: 'Guardar bandeja', led_origen: 'LED origen', led_destino: 'LED destino'};
+let ultimo = {{ inicial|tojson }};
+
+function pill(el, clase, texto) {
+    el.className = 'vcon-pill ' + (clase || '');
+    el.querySelector('span') ? el.querySelector('span').textContent = texto : el.textContent = texto;
+}
+function pintar(d) {
+    ultimo = d;
+    const con = d.conexion, est = d.estado;
+    pill(document.getElementById('pillConexion'), con.conectado ? 'ok' : (con.vivo ? 'mal' : ''), con.texto);
+    const alm = document.getElementById('pillAlmacen');
+    if (est) {
+        pill(alm, {0: 'ok', 1: 'mov', 2: 'mal', 3: 'aviso'}[est.almacen] || '', est.almacen_texto);
+    } else { pill(alm, '', 'Sin datos'); }
+    document.getElementById('lectura').textContent = d.lectura ? 'Última lectura: ' + d.lectura : '';
+    const alerta = document.getElementById('alerta');
+    let msg = '';
+    if (!con.vivo) msg = 'El controlador (servicio TaurusVLM) no está corriendo: las órdenes quedan en espera hasta que arranque.';
+    else if (!con.conectado) msg = 'El controlador no logra conectarse con el PLC' + (d.error ? ': ' + d.error : '.');
+    else if (est && est.almacen === 2) msg = 'El equipo está en alarma: revisalo en su consola antes de seguir.';
+    alerta.textContent = msg; alerta.style.display = msg ? 'block' : 'none';
+
+    document.querySelectorAll('[data-boca].vcon-card').forEach(card => {
+        const boca = card.dataset.boca, b = est && est.bocas[boca];
+        const modo = card.querySelector('[data-modo]');
+        if (b) pill(modo, b.modo_pc ? 'ok' : 'aviso', b.modo_pc ? 'Modo PC' : 'Modo PLC');
+        else pill(modo, '', '—');
+        card.querySelectorAll('[data-estacion]').forEach(el => {
+            const e = el.dataset.estacion, ocupada = b && b.estaciones[e];
+            el.classList.toggle('ocupada', !!ocupada);
+            const bandeja = d.bandejas[e];
+            el.querySelector('strong').textContent = ocupada ? (bandeja ? String(bandeja).padStart(2, '0') : '?') : '—';
+            el.querySelector('.detalle').textContent = ocupada ? (bandeja ? 'Bandeja ' + bandeja : 'Ocupada') : 'Libre';
+        });
+        const motivo = card.querySelector('[data-motivo]');
+        const traer = card.querySelector('[data-accion="traer"]'), guardar = card.querySelector('[data-accion="guardar"]');
+        if (traer) traer.title = (b && b.puede_traer) || '';
+        if (guardar) guardar.title = (b && b.puede_guardar) || '';
+        if (motivo) motivo.textContent = b ? (b.puede_traer && b.puede_guardar ? b.puede_traer : '') : '';
+        const val = card.querySelector('[data-validacion]'), cuando = d.validaciones[boca];
+        val.textContent = cuando ? 'Último Validar en el equipo: ' + cuando : '';
+    });
+    const tbody = document.getElementById('comandos');
+    tbody.innerHTML = d.comandos.length ? d.comandos.map(c => {
+        const valor = c.tipo === 'traer' ? ' ' + c.valor : (c.tipo.startsWith('led') ? ' ' + (c.valor ? c.valor : '(apagar)') : '');
+        return `<tr><td>${TaurusUI.escapeHtml(TIPOS_ORDEN[c.tipo] || c.tipo)}${TaurusUI.escapeHtml(valor)}</td><td>${c.boca}</td>` +
+               `<td class="est-${c.estado}${c.error ? ' error' : ''}">${TaurusUI.escapeHtml(c.estado)}${c.error ? ': ' + TaurusUI.escapeHtml(c.error) : ''}</td>` +
+               `<td class="ocultable">${TaurusUI.escapeHtml(c.usuario || '')}</td><td>${TaurusUI.escapeHtml(c.fecha_fin || c.fecha_creacion)}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" style="color:#888;">Todavía no hay órdenes.</td></tr>';
+}
+
+function actualizar() {
+    if (document.hidden) return;
+    fetch(URL_ESTADO, {headers: {'Accept': 'application/json'}})
+        .then(r => r.json()).then(d => { if (d.ok) pintar(d); }).catch(() => {});
+}
+
+function mandar(tipo, boca, valor, boton) {
+    if (boton) boton.disabled = true;
+    return fetch(URL_COMANDO, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                               body: JSON.stringify({tipo: tipo, boca: Number(boca), valor: valor})})
+        .then(r => r.json())
+        .then(resp => {
+            if (!resp.ok) TaurusUI.notificar(resp.msg || 'No se pudo mandar la orden.', 'error');
+            actualizar();
+        })
+        .catch(() => TaurusUI.notificar('Error de conexión.', 'error'))
+        .finally(() => { if (boton) boton.disabled = false; });
+}
+
+document.addEventListener('click', function (e) {
+    const boton = e.target.closest('button[data-accion]');
+    if (boton) {
+        const boca = boton.dataset.boca, accion = boton.dataset.accion;
+        if (accion === 'traer') mandar('traer', boca, Number(document.getElementById('bandeja_' + boca).value), boton);
+        else if (accion === 'guardar') mandar('guardar', boca, null, boton);
+        else if (accion === 'apagar') {
+            mandar('led_origen', boca, 0, boton).then(() => mandar('led_destino', boca, 0));
+        } else mandar(accion, boca, Number(document.getElementById('led_' + boca).value || 0), boton);
+        return;
+    }
+    const fila = e.target.closest('tr[data-ubicacion]');
+    if (!fila) return;
+    const input = fila.querySelector('input'), bocaLed = (document.getElementById('ledBoca') || {}).value || 1;
+    if (e.target.closest('[data-probar]')) {
+        if (!input.value) { TaurusUI.notificar('Cargá un número para probar.', 'error'); return; }
+        mandar('led_origen', bocaLed, Number(input.value), e.target.closest('button'));
+    } else if (e.target.closest('[data-fijar]')) {
+        const boton = e.target.closest('button'), ok = fila.querySelector('.ok');
+        boton.disabled = true;
+        fetch(URL_LED, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({id_ubicacion: Number(fila.dataset.ubicacion), valor: input.value})})
+            .then(r => r.json())
+            .then(resp => {
+                if (!resp.ok) { TaurusUI.notificar(resp.msg || 'No se pudo guardar.', 'error'); return; }
+                ok.textContent = '✓ guardado';
+                setTimeout(() => { ok.textContent = ''; }, 2500);
+            })
+            .catch(() => TaurusUI.notificar('Error de conexión.', 'error'))
+            .finally(() => { boton.disabled = false; });
+    }
+});
+
+const ledBandeja = document.getElementById('ledBandeja');
+if (ledBandeja) {
+    ledBandeja.addEventListener('change', () => {
+        document.querySelectorAll('[data-led-bandeja]').forEach(t => { t.hidden = t.dataset.ledBandeja !== ledBandeja.value; });
+    });
+    const traer = document.getElementById('ledTraer');
+    if (traer) traer.addEventListener('click', () => mandar('traer', (document.getElementById('ledBoca') || {}).value || 1, Number(ledBandeja.value), traer));
+}
+
+// ui.js (TaurusUI) se carga después de este bloque
+document.addEventListener('DOMContentLoaded', function () {
+    pintar(ultimo);
+    setInterval(actualizar, 1000);
+    document.addEventListener('visibilitychange', actualizar);
+});
+</script>
+{% endblock %}

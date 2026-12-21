@@ -57,6 +57,7 @@ rem --- Servicios --------------------------------------------------------------
 echo [Servicios]
 call :servicio TaurusWMS
 call :servicio TaurusAdmin
+call :servicio_opcional TaurusVLM
 echo.
 
 rem --- Puertos ----------------------------------------------------------------
@@ -142,6 +143,21 @@ set "SV=%~1"
 set "EST="
 for /f %%S in ('%NSSM% status %SV% 2^>nul') do set "EST=%%S"
 if "%EST%"=="SERVICE_RUNNING" (
+    echo OK: %SV% = %EST%
+) else (
+    echo FAIL: %SV% = %EST%
+    set /a FALLOS+=1
+)
+exit /b 0
+
+:servicio_opcional
+rem Un servicio que solo hace falta si se usa (TaurusVLM: solo con VLM conectados).
+set "SV=%~1"
+set "EST="
+for /f %%S in ('%NSSM% status %SV% 2^>nul') do set "EST=%%S"
+if "%EST%"=="" (
+    echo INFO: %SV% no esta instalado ^(solo hace falta con VLM conectados^)
+) else if "%EST%"=="SERVICE_RUNNING" (
     echo OK: %SV% = %EST%
 ) else (
     echo FAIL: %SV% = %EST%

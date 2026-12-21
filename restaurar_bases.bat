@@ -90,6 +90,7 @@ set "CON_SERVICIOS=0"
 if exist "%NSSM%" set "CON_SERVICIOS=1"
 if "%CON_SERVICIOS%"=="1" (
     echo === Deteniendo servicios ===
+    "%NSSM%" stop TaurusVLM   >nul 2>&1
     "%NSSM%" stop TaurusWMS   >nul 2>&1
     "%NSSM%" stop TaurusAdmin >nul 2>&1
 ) else (
@@ -133,6 +134,7 @@ if "%CON_SERVICIOS%"=="1" (
     echo === Iniciando servicios ===
     "%NSSM%" start TaurusWMS
     "%NSSM%" start TaurusAdmin
+    "%NSSM%" start TaurusVLM >nul 2>&1
 )
 echo.
 echo Listo. Verificar con verificar_servidor.bat.

@@ -127,6 +127,7 @@ CREATE TABLE "ubicaciones" (
     "disponible_entrada" BOOLEAN NOT NULL DEFAULT TRUE,
     "disponible_salida" BOOLEAN NOT NULL DEFAULT TRUE,
     "orden_picking" INTEGER NOT NULL DEFAULT 0,
+    "indicador" INTEGER,
     "activo" BOOLEAN NOT NULL DEFAULT TRUE,
     "tenant_id" INTEGER,
     "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -566,16 +567,17 @@ CREATE TABLE "vlm_equipos" (
     "tipo" VARCHAR(20) NOT NULL DEFAULT 'VLM',
     "marca" VARCHAR(60),
     "modelo" VARCHAR(60),
-    "aberturas" INTEGER NOT NULL DEFAULT 1,
+    "bocas" INTEGER NOT NULL DEFAULT 1,
+    "estaciones_boca1" VARCHAR(7),
+    "estaciones_boca2" VARCHAR(7),
+    "indicador" VARCHAR(10) NOT NULL DEFAULT 'led',
+    "indicador_max" INTEGER NOT NULL DEFAULT 32,
     "protocolo" VARCHAR(20) NOT NULL DEFAULT 'manual',
     "host" VARCHAR(100),
     "puerto" INTEGER,
     "unit_id" INTEGER,
-    "puerto_serie" VARCHAR(30),
-    "baudios" INTEGER,
-    "paridad" VARCHAR(1),
     "timeout_ms" INTEGER,
-    "mapa_registros" text,
+    "intervalo_ms" INTEGER,
     "observaciones" VARCHAR(500),
     "activo" BOOLEAN NOT NULL DEFAULT TRUE,
     "fecha_alta" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -583,6 +585,41 @@ CREATE TABLE "vlm_equipos" (
 );
 CREATE UNIQUE INDEX "uk_vlm_equipos_codigo_tenant" ON "vlm_equipos" ("codigo", "tenant_id");
 CREATE INDEX "idx_vlm_equipos_tenant" ON "vlm_equipos" ("tenant_id");
+
+-- --- vlm_estado ---;
+CREATE TABLE "vlm_estado" (
+    "id_equipo" INTEGER PRIMARY KEY,
+    "conectado" BOOLEAN NOT NULL DEFAULT FALSE,
+    "registros" VARCHAR(255),
+    "bandejas" VARCHAR(255),
+    "error" VARCHAR(500),
+    "validacion_b1" datetime,
+    "validacion_b2" datetime,
+    "controlador" VARCHAR(100),
+    "fecha_lectura" datetime,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_estado_id_equipo" FOREIGN KEY ("id_equipo") REFERENCES "vlm_equipos" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX "idx_vlm_estado_tenant" ON "vlm_estado" ("tenant_id");
+
+-- --- vlm_comandos ---;
+CREATE TABLE "vlm_comandos" (
+    "id" SERIAL,
+    "id_equipo" INTEGER NOT NULL,
+    "tipo" VARCHAR(20) NOT NULL,
+    "boca" INTEGER NOT NULL DEFAULT 1,
+    "valor" INTEGER,
+    "estado" VARCHAR(12) NOT NULL DEFAULT 'pendiente',
+    "error" VARCHAR(500),
+    "usuario" VARCHAR(100),
+    "fecha_creacion" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "fecha_envio" datetime,
+    "fecha_fin" datetime,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_comandos_id_equipo" FOREIGN KEY ("id_equipo") REFERENCES "vlm_equipos" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX "idx_vlm_comandos_equipo_estado" ON "vlm_comandos" ("id_equipo", "estado");
+CREATE INDEX "idx_vlm_comandos_tenant" ON "vlm_comandos" ("tenant_id");
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE "inventarios_cabecera" (

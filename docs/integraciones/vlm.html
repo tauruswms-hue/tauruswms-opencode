@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VLM y carruseles (PLC) — Taurus WMS</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="integraciones/vlm.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Integraciones</p>
+        <h1>VLM y carruseles (PLC)</h1>
+        <p class="bajada">Cómo habla Taurus con el PLC de un VLM: perfil del equipo, controlador, cola de órdenes,
+            consola y simulador. Reemplaza a VICS (no pueden convivir: el PLC admite un solo cliente).</p>
+
+        <h2>Piezas</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+                <tbody>
+                <tr><td><code>modules/modbus.py</code></td><td>Cliente Modbus TCP mínimo: función 3 (leer holding registers) y 6 (escribir uno). Sin dependencias.</td></tr>
+                <tr><td><code>modules/vlm_plc.py</code></td><td>Perfil DH Systems / PLC Fatek: mapa de registros, lectura del estado (<code>leer_estado</code>) y reglas para traer y guardar (<code>motivo_no_traer</code>, <code>motivo_no_guardar</code>).</td></tr>
+                <tr><td><code>modules/vlm_controlador.py</code></td><td>Clase <code>Controlador</code>: un <code>ciclo()</code> lee el PLC, registra el botón Validar, sigue la orden en curso, manda la próxima y guarda el estado.</td></tr>
+                <tr><td><code>vlm_controlador.py</code></td><td>Servicio <strong>TaurusVLM</strong> (NSSM, <code>instalar_servicios.bat</code>): un hilo por equipo activo con Modbus TCP, con <code>GET_LOCK('taurus_vlm_&lt;id&gt;')</code> para que nunca haya dos clientes por PLC. Relee la configuración cada 30 s.</td></tr>
+                <tr><td><code>modules/vlm_simulador.py</code>, <code>vlm_simulador.py</code></td><td>Simulador del PLC por Modbus TCP para desarrollo y tests (mueve bandejas, ocupa estaciones, simula Validar, alarma y modo PLC).</td></tr>
+                <tr><td><code>modules/vlm_equipos.py</code></td><td>Pantalla VLM / Carruseles (<code>/vlm</code>), consola (<code>/vlm/consola/&lt;id&gt;</code>), cola de órdenes (<code>POST /vlm/comando/&lt;id&gt;</code>) y LED de los compartimentos (<code>POST /vlm/indicador/&lt;id&gt;</code>).</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>El navegador nunca habla con el PLC: las pantallas leen <code>vlm_estado</code> y encolan en
+            <code>vlm_comandos</code>; el controlador es el único cliente Modbus. <em>Probar conexión</em> lee los registros
+            una vez solo si el controlador no está corriendo.</p>
+
+        <h2>Modelo del equipo</h2>
+        <ul>
+            <li><strong>Equipo</strong> (<code>vlm_equipos</code>): código (= <code>ubicaciones.pasillo</code> de sus
+                compartimentos), bocas (1 o 2) y las estaciones de cada una (<code>estaciones_boca1/2</code>, "1" o "1,2"),
+                indicador (<code>led</code> | <code>laser</code> | <code>ninguno</code>) con su máximo, y conexión
+                (<code>modbus_tcp</code>: IP, puerto, unit id, espera, intervalo de lectura; o <code>manual</code>).
+                Un depósito puede no tener VLM o tener varios.</li>
+            <li><strong>Bandeja y compartimento</strong>: ubicaciones <code>&lt;EQUIPO&gt;-B&lt;nn&gt;-C&lt;nn&gt;</code>
+                (<code>vlm.generar</code>); el número de bandeja para el PLC sale de <code>estante</code>
+                (<code>vlm.numero_bandeja</code>). <code>ubicaciones.indicador</code> = N.° de LED (o pulsos del láser) que
+                señala el compartimento; se asigna desde la consola (probar y guardar).</li>
+        </ul>
+
+        <h2>Registros del PLC</h2>
+        <p>Holding registers, base 0 (400001 = 0). Fuente: <code>docs/vlm/Registros Modbus.pdf</code>.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Dirección</th><th>Dato</th><th>Quién escribe</th></tr></thead>
+                <tbody>
+                <tr><td>0 / 2</td><td>N.° de bandeja a traer a la boca 1 / 2</td><td>Taurus</td></tr>
+                <tr><td>1 / 3</td><td>Orden de la boca 1 / 2 (1 = ir a buscarla)</td><td>Taurus pone 1, el PLC vuelve a 0</td></tr>
+                <tr><td>4..7</td><td>LED de origen de las estaciones 1..4 (0 apaga)</td><td>Taurus</td></tr>
+                <tr><td>8..11</td><td>LED de destino de las estaciones 1..4</td><td>Taurus</td></tr>
+                <tr><td>12</td><td>Estado del almacén: 0 reposo, 1 en movimiento, 2 alarma, 3 elevador ocupado</td><td>PLC</td></tr>
+                <tr><td>13..16</td><td>Estación 1..4: 0 libre, 1 ocupada</td><td>PLC</td></tr>
+                <tr><td>17 / 18</td><td>Validación de la boca 1 / 2 (botón Validar)</td><td>PLC pone 1, Taurus vuelve a 0</td></tr>
+                <tr><td>19 / 20</td><td>Guardar la bandeja de la boca 1 / 2</td><td>Taurus pone 1, el PLC vuelve a 0</td></tr>
+                <tr><td>21 / 22</td><td>Modo de la boca 1 / 2: 1 PC, 0 PLC (en modo PLC ignora las órdenes)</td><td>PLC</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Los LED de una boca son los de su primera estación. Erratas del documento original: la constante
+            <code>cBandejaBoca2</code> es la dirección 2 (400003, no 400002) y el registro de la boca 2 dice "boca 1".</p>
+
+        <h2>Órdenes y reglas</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Orden</th><th>Se manda cuando</th><th>Termina cuando</th></tr></thead>
+                <tbody>
+                <tr><td><code>traer</code> (valor = bandeja)</td><td>boca en modo PC, almacén en reposo, una estación de la boca libre, sin orden en curso. Escribe la bandeja, espera 0,5 s y pone orden = 1.</td>
+                    <td>orden vuelve a 0, el equipo no se mueve y se ocupó una estación nueva (a la que se le anota la bandeja).</td></tr>
+                <tr><td><code>guardar</code></td><td>boca en modo PC, almacén en reposo o con el elevador ocupado, una estación ocupada.</td>
+                    <td>guardar vuelve a 0, el equipo no se mueve y se liberó una estación.</td></tr>
+                <tr><td><code>led_origen</code> / <code>led_destino</code> (valor = LED, 0 apaga)</td><td>en el momento</td><td>al escribirse</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <ul>
+            <li>Una orden por vez por equipo, en el orden en que se encolaron (estados <code>pendiente</code> →
+                <code>enviado</code> → <code>hecho</code> | <code>error</code>).</li>
+            <li>Una orden que no se puede mandar espera; a los 120 s queda en error con el motivo. Una orden enviada que no
+                termina en 180 s, o con el equipo en alarma, queda en error.</li>
+            <li>Hasta 10 órdenes en espera por equipo (si se acumulan, el controlador no está corriendo).</li>
+            <li>El botón Validar del equipo se registra en <code>vlm_estado.validacion_b1/b2</code> y el registro vuelve a 0.
+                Las fases siguientes (guardado y picking con el PLC) lo usan para confirmar la línea en curso.</li>
+            <li><code>vlm_estado</code> se escribe cuando cambia algo y como latido cada 5 s: la consola considera que el
+                controlador no corre si la última lectura tiene más de 15 s.</li>
+        </ul>
+
+        <h2>Desarrollo con el simulador</h2>
+        <pre><code>python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3
+python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
+        <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>. En la consola del
+            simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
+            <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code>.</p>
+
+        <h2>Próximas fases</h2>
+        <ol>
+            <li>Guardado con el PLC: el cierre de recepción en VLM pide las bandejas, enciende el LED y confirma con Validar.</li>
+            <li>Picking de pedidos desde el VLM (varios pedidos con cajones y LED de destino).</li>
+            <li>Inventario por ítem y por bandeja, mover dentro del VLM, consultas de ocupación y movimientos por bandeja.</li>
+            <li>Migración desde VICS y puesta en marcha.</li>
+        </ol>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

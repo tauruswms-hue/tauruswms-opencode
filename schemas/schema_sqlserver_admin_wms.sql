@@ -190,6 +190,9 @@ IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/guardar');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/eliminar/*');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/probar/*');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/consola/*');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/comando/*');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/vlm/indicador/*');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido/guardar');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'OPERADOR') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('OPERADOR', '/clases-pedido/eliminar/*');
@@ -302,6 +305,7 @@ IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/zonas');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/tipos-almacenamiento');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/vlm');
+IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/vlm/consola/*');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/clases-pedido');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/pedidos');
 IF NOT EXISTS (SELECT 1 FROM [roles_rutas] WHERE [rol] = 'CONSULTA') INSERT INTO [roles_rutas] ([rol], [ruta]) VALUES ('CONSULTA', '/pedidos/ver/*');
@@ -460,6 +464,7 @@ CREATE TABLE [ubicaciones] (
     [disponible_entrada] BIT NOT NULL DEFAULT 1,
     [disponible_salida] BIT NOT NULL DEFAULT 1,
     [orden_picking] INT NOT NULL DEFAULT 0,
+    [indicador] INT,
     [activo] BIT NOT NULL DEFAULT 1,
     [tenant_id] INT,
     [created_at] DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -899,16 +904,17 @@ CREATE TABLE [vlm_equipos] (
     [tipo] NVARCHAR(20) NOT NULL DEFAULT 'VLM',
     [marca] NVARCHAR(60),
     [modelo] NVARCHAR(60),
-    [aberturas] INT NOT NULL DEFAULT 1,
+    [bocas] INT NOT NULL DEFAULT 1,
+    [estaciones_boca1] NVARCHAR(7),
+    [estaciones_boca2] NVARCHAR(7),
+    [indicador] NVARCHAR(10) NOT NULL DEFAULT 'led',
+    [indicador_max] INT NOT NULL DEFAULT 32,
     [protocolo] NVARCHAR(20) NOT NULL DEFAULT 'manual',
     [host] NVARCHAR(100),
     [puerto] INT,
     [unit_id] INT,
-    [puerto_serie] NVARCHAR(30),
-    [baudios] INT,
-    [paridad] NVARCHAR(1),
     [timeout_ms] INT,
-    [mapa_registros] NVARCHAR(MAX),
+    [intervalo_ms] INT,
     [observaciones] NVARCHAR(500),
     [activo] BIT NOT NULL DEFAULT 1,
     [fecha_alta] DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -916,6 +922,41 @@ CREATE TABLE [vlm_equipos] (
 );
 CREATE UNIQUE INDEX [uk_vlm_equipos_codigo_tenant] ON [vlm_equipos] ([codigo], [tenant_id]);
 CREATE INDEX [idx_vlm_equipos_tenant] ON [vlm_equipos] ([tenant_id]);
+
+-- --- vlm_estado ---;
+CREATE TABLE [vlm_estado] (
+    [id_equipo] INT PRIMARY KEY,
+    [conectado] BIT NOT NULL DEFAULT 0,
+    [registros] NVARCHAR(255),
+    [bandejas] NVARCHAR(255),
+    [error] NVARCHAR(500),
+    [validacion_b1] DATETIME2,
+    [validacion_b2] DATETIME2,
+    [controlador] NVARCHAR(100),
+    [fecha_lectura] DATETIME2,
+    [tenant_id] INT,
+    CONSTRAINT [fk_vlm_estado_id_equipo] FOREIGN KEY ([id_equipo]) REFERENCES [vlm_equipos] ([id]) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX [idx_vlm_estado_tenant] ON [vlm_estado] ([tenant_id]);
+
+-- --- vlm_comandos ---;
+CREATE TABLE [vlm_comandos] (
+    [id] INT IDENTITY(1,1) PRIMARY KEY,
+    [id_equipo] INT NOT NULL,
+    [tipo] NVARCHAR(20) NOT NULL,
+    [boca] INT NOT NULL DEFAULT 1,
+    [valor] INT,
+    [estado] NVARCHAR(12) NOT NULL DEFAULT 'pendiente',
+    [error] NVARCHAR(500),
+    [usuario] NVARCHAR(100),
+    [fecha_creacion] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [fecha_envio] DATETIME2,
+    [fecha_fin] DATETIME2,
+    [tenant_id] INT,
+    CONSTRAINT [fk_vlm_comandos_id_equipo] FOREIGN KEY ([id_equipo]) REFERENCES [vlm_equipos] ([id]) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX [idx_vlm_comandos_equipo_estado] ON [vlm_comandos] ([id_equipo], [estado]);
+CREATE INDEX [idx_vlm_comandos_tenant] ON [vlm_comandos] ([tenant_id]);
 
 -- --- inventarios_cabecera ---;
 CREATE TABLE [inventarios_cabecera] (

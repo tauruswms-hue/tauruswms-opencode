@@ -3,12 +3,12 @@
 import io
 import json
 import re
-import socket
 import uuid
 from pathlib import Path
 
 import pytest
 
+from modules.vlm_simulador import ServidorSimulado, SimuladorPLC
 from tests.conftest import requires_db
 
 PREFIJO = 'ZZQ'   # los códigos de prueba empiezan así, para poder limpiarlos
@@ -950,7 +950,7 @@ def _equipo_config(wms, codigo):
 
 @requires_db
 def test_configurar_un_vlm_desde_el_menu(logged_client, wms, datos):
-    """VLM / Carruseles: lista el equipo sin configurar, guarda la conexión Modbus y los registros, valida y lo inactiva."""
+    """VLM / Carruseles: lista el equipo sin configurar, guarda bocas, estaciones y la conexión Modbus, valida y lo inactiva."""
     equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2)
     try:
         assert '/vlm' in logged_client.get('/').get_data(as_text=True)          # está en el menú
@@ -958,24 +958,24 @@ def test_configurar_un_vlm_desde_el_menu(logged_client, wms, datos):
         assert equipo in html and 'Sin configurar' in html and '2 bandeja(s) · 4 compartimento(s), 4 libre(s)' in html
 
         form = {'codigo': equipo.lower(), 'nombre': 'VLM de la planta', 'tipo': 'VLM', 'marca': 'Marca X',
-                'aberturas': 2, 'activo': '1', 'protocolo': 'modbus_tcp', 'host': '192.168.1.50', 'puerto': '',
-                'unit_id': 3, 'reg_bandeja_solicitada': '100', 'reg_estado': '200', 'reg_estado_tipo': 'input',
-                'reg_error': ''}
+                'bocas': 2, 'estacion_b1_1': '1', 'estacion_b1_2': '2', 'estacion_b2_1': '3', 'estacion_b2_2': '',
+                'indicador': 'led', 'indicador_max': '32', 'activo': '1', 'protocolo': 'modbus_tcp',
+                'host': '192.168.1.50', 'puerto': '', 'unit_id': 3}
         logged_client.post('/vlm/guardar', data=form)
         assert _flashes(logged_client) == [f'Equipo {equipo} guardado.']
         fila = _equipo_config(wms, equipo)
-        assert (fila['nombre'], fila['aberturas'], fila['host'], fila['puerto'], fila['unit_id'], fila['timeout_ms']) == (
-            'VLM de la planta', 2, '192.168.1.50', 502, 3, 3000)
-        assert json.loads(fila['mapa_registros']) == {'bandeja_solicitada': {'tipo': 'holding', 'direccion': 100},
-                                                      'estado': {'tipo': 'input', 'direccion': 200}}
+        assert (fila['nombre'], fila['bocas'], fila['estaciones_boca1'], fila['estaciones_boca2'], fila['host'],
+                fila['puerto'], fila['unit_id'], fila['timeout_ms'], fila['intervalo_ms']) == (
+            'VLM de la planta', 2, '1,2', '3', '192.168.1.50', 502, 3, 3000, 500)
         assert 'VLM de la planta' in logged_client.get('/vlm').get_data(as_text=True)
 
         # Validaciones
         for cambio, error in (({'host': ''}, 'IP o nombre del PLC: es obligatorio'),
                               ({'host': 'plc; rm'}, 'solo letras, números'),
-                              ({'reg_estado': '70000'}, 'entre 0 y 65535'),
-                              ({'protocolo': 'modbus_rtu', 'puerto_serie': 'COM3', 'baudios': '1000'}, 'Velocidad'),
-                              ({'protocolo': 'otro'}, 'Conexión')):
+                              ({'estacion_b2_1': '2'}, 'está repetida'),
+                              ({'bocas': '3'}, 'entre 1 y 2'),
+                              ({'indicador_max': '0'}, 'entre 1 y 9999'),
+                              ({'protocolo': 'modbus_rtu'}, 'Conexión')):
             logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], **cambio})
             assert any(error in m for m in _flashes(logged_client)), cambio
         # Con compartimentos no se cambia el código ni se elimina
@@ -1011,18 +1011,17 @@ def test_equipo_nuevo_probar_conexion_generar_y_eliminar(logged_client, wms, dat
     r = logged_client.post(f'/vlm/probar/{fila["id"]}').get_json()
     assert not r['ok'] and 'manual' in r['msg']
 
-    # Probar conexión abre un socket TCP con el PLC
-    servidor = socket.socket()
-    servidor.bind(('127.0.0.1', 0))
-    servidor.listen(1)
-    puerto = servidor.getsockname()[1]
+    # Sin el controlador corriendo, Probar conexión lee los registros del PLC (acá, el simulador)
+    servidor = ServidorSimulado(SimuladorPLC({1: [1]}))
+    puerto = servidor.iniciar()
     try:
         logged_client.post('/vlm/guardar', data={'id': fila['id'], 'codigo': codigo, 'nombre': 'Carrusel 1',
-                                                 'protocolo': 'modbus_tcp', 'host': '127.0.0.1', 'puerto': puerto})
+                                                 'protocolo': 'modbus_tcp', 'host': '127.0.0.1', 'puerto': puerto,
+                                                 'estacion_b1_1': '1', 'timeout_ms': '500'})
         r = logged_client.post(f'/vlm/probar/{fila["id"]}').get_json()
-        assert r['ok'] and f'127.0.0.1:{puerto} respondió' in r['msg']
+        assert r['ok'] and f'127.0.0.1:{puerto} respondió: equipo en reposo (boca 1: modo PC)' in r['msg'], r
     finally:
-        servidor.close()
+        servidor.detener()
     r = logged_client.post(f'/vlm/probar/{fila["id"]}').get_json()
     assert not r['ok']
 

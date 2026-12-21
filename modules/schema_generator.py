@@ -347,6 +347,8 @@ WMS_TABLES = [
             {"name": "disponible_entrada", "type": "boolean", "not_null": True, "default": True},
             {"name": "disponible_salida",  "type": "boolean", "not_null": True, "default": True},
             {"name": "orden_picking",      "type": "int", "not_null": True, "default": 0},
+            # N° de LED (o pulsos del láser) que señala el compartimento en la boca de un VLM
+            {"name": "indicador",          "type": "int"},
             {"name": "activo",             "type": "boolean", "not_null": True, "default": True},
             {"name": "tenant_id",          "type": "int"},
             {"name": "created_at",         "type": "datetime", "not_null": True, "default": "CURRENT_TIMESTAMP"},
@@ -933,35 +935,90 @@ WMS_TABLES = [
     },
     {
         # Configuración de cada VLM / carrusel (pantalla VLM / Carruseles, modules/vlm_equipos.py).
-        # `codigo` es el equipo de sus compartimentos (ubicaciones.pasillo). La conexión con el PLC
-        # (Modbus TCP o RTU) y el mapa de registros (JSON {clave: {tipo, direccion}}) quedan cargados
-        # para la comunicación con el equipo; `manual` = sin conexión.
+        # `codigo` es el equipo de sus compartimentos (ubicaciones.pasillo). Bocas (1 o 2) y las
+        # estaciones de cada una ('1' o '1,2'); indicador de posición (led | laser | ninguno) con su
+        # máximo; conexión con el PLC (`modbus_tcp`, perfil DH Systems / Fatek de modules/vlm_plc.py,
+        # o `manual` = sin conexión) que usa el controlador (vlm_controlador.py).
         "name": "vlm_equipos",
         "columns": [
-            {"name": "id",             "type": "int",          "pk": True, "autoincrement": True},
-            {"name": "codigo",         "type": "varchar(12)",  "not_null": True},
-            {"name": "nombre",         "type": "varchar(100)", "not_null": True},
-            {"name": "tipo",           "type": "varchar(20)",  "not_null": True, "default": "'VLM'"},
-            {"name": "marca",          "type": "varchar(60)"},
-            {"name": "modelo",         "type": "varchar(60)"},
-            {"name": "aberturas",      "type": "int",          "not_null": True, "default": 1},
-            {"name": "protocolo",      "type": "varchar(20)",  "not_null": True, "default": "'manual'"},
-            {"name": "host",           "type": "varchar(100)"},
-            {"name": "puerto",         "type": "int"},
-            {"name": "unit_id",        "type": "int"},
-            {"name": "puerto_serie",   "type": "varchar(30)"},
-            {"name": "baudios",        "type": "int"},
-            {"name": "paridad",        "type": "varchar(1)"},
-            {"name": "timeout_ms",     "type": "int"},
-            {"name": "mapa_registros", "type": "text"},
-            {"name": "observaciones",  "type": "varchar(500)"},
-            {"name": "activo",         "type": "boolean",      "not_null": True, "default": True},
-            {"name": "fecha_alta",     "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
-            {"name": "tenant_id",      "type": "int"},
+            {"name": "id",               "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "codigo",           "type": "varchar(12)",  "not_null": True},
+            {"name": "nombre",           "type": "varchar(100)", "not_null": True},
+            {"name": "tipo",             "type": "varchar(20)",  "not_null": True, "default": "'VLM'"},
+            {"name": "marca",            "type": "varchar(60)"},
+            {"name": "modelo",           "type": "varchar(60)"},
+            {"name": "bocas",            "type": "int",          "not_null": True, "default": 1},
+            {"name": "estaciones_boca1", "type": "varchar(7)"},
+            {"name": "estaciones_boca2", "type": "varchar(7)"},
+            {"name": "indicador",        "type": "varchar(10)",  "not_null": True, "default": "'led'"},
+            {"name": "indicador_max",    "type": "int",          "not_null": True, "default": 32},
+            {"name": "protocolo",        "type": "varchar(20)",  "not_null": True, "default": "'manual'"},
+            {"name": "host",             "type": "varchar(100)"},
+            {"name": "puerto",           "type": "int"},
+            {"name": "unit_id",          "type": "int"},
+            {"name": "timeout_ms",       "type": "int"},
+            {"name": "intervalo_ms",     "type": "int"},
+            {"name": "observaciones",    "type": "varchar(500)"},
+            {"name": "activo",           "type": "boolean",      "not_null": True, "default": True},
+            {"name": "fecha_alta",       "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "tenant_id",        "type": "int"},
         ],
         "indexes": [
             {"columns": ["codigo", "tenant_id"], "name": "uk_vlm_equipos_codigo_tenant", "unique": True},
             {"columns": ["tenant_id"],           "name": "idx_vlm_equipos_tenant"},
+        ],
+    },
+    {
+        # Último estado leído del PLC por el controlador (una fila por equipo). `registros` = los 23
+        # holding registers en JSON; `bandejas` = {estación: bandeja} según las órdenes cumplidas;
+        # `validacion_b1/b2` = última vez que el operario apretó Validar en esa boca.
+        "name": "vlm_estado",
+        "columns": [
+            {"name": "id_equipo",     "type": "int",          "pk": True},
+            {"name": "conectado",     "type": "boolean",      "not_null": True, "default": False},
+            {"name": "registros",     "type": "varchar(255)"},
+            {"name": "bandejas",      "type": "varchar(255)"},
+            {"name": "error",         "type": "varchar(500)"},
+            {"name": "validacion_b1", "type": "datetime"},
+            {"name": "validacion_b2", "type": "datetime"},
+            {"name": "controlador",   "type": "varchar(100)"},
+            {"name": "fecha_lectura", "type": "datetime"},
+            {"name": "tenant_id",     "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["tenant_id"], "name": "idx_vlm_estado_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_equipo"], "ref_table": "vlm_equipos", "ref_columns": ["id"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
+        ],
+    },
+    {
+        # Órdenes para el PLC, en cola: las pantallas las crean y el controlador las ejecuta en orden.
+        # tipo: traer (valor = bandeja) | guardar | led_origen / led_destino (valor = LED, 0 apaga).
+        # estado: pendiente -> enviado -> hecho | error.
+        "name": "vlm_comandos",
+        "columns": [
+            {"name": "id",             "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "id_equipo",      "type": "int",          "not_null": True},
+            {"name": "tipo",           "type": "varchar(20)",  "not_null": True},
+            {"name": "boca",           "type": "int",          "not_null": True, "default": 1},
+            {"name": "valor",          "type": "int"},
+            {"name": "estado",         "type": "varchar(12)",  "not_null": True, "default": "'pendiente'"},
+            {"name": "error",          "type": "varchar(500)"},
+            {"name": "usuario",        "type": "varchar(100)"},
+            {"name": "fecha_creacion", "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "fecha_envio",    "type": "datetime"},
+            {"name": "fecha_fin",      "type": "datetime"},
+            {"name": "tenant_id",      "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["id_equipo", "estado"], "name": "idx_vlm_comandos_equipo_estado"},
+            {"columns": ["tenant_id"],           "name": "idx_vlm_comandos_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_equipo"], "ref_table": "vlm_equipos", "ref_columns": ["id"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
         ],
     },
     {
@@ -1435,6 +1492,7 @@ ROUTE_CATALOG = [
     ]},
     {"grupo": "VLM / Carruseles", "rutas": [
         "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
+        "/vlm/consola/*", "/vlm/comando/*", "/vlm/indicador/*",
     ]},
     {"grupo": "Clases de pedido", "rutas": [
         "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
@@ -1505,6 +1563,7 @@ ROUTES_OPERADOR = [
     "/tipos-almacenamiento/sugeridos", "/tipos-almacenamiento/importar",
     "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
     "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
+    "/vlm/consola/*", "/vlm/comando/*", "/vlm/indicador/*",
     "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
     "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
     "/clases-pedido/plantilla-datos/*",
@@ -1546,7 +1605,7 @@ ROUTES_CONSULTA = [
     "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     "/ubicaciones", "/tipoubicacion", "/proveedores",
     "/clientes", "/categorias", "/unidades", "/transportes", "/rutas",
-    "/zonas", "/tipos-almacenamiento", "/vlm", "/clases-pedido",
+    "/zonas", "/tipos-almacenamiento", "/vlm", "/vlm/consola/*", "/clases-pedido",
     "/pedidos", "/pedidos/ver/*", "/pedidos/filtros/*",
     "/pedidos/buscar_contenedores", "/pedidos/contenedor_stock",
     "/recepciones", "/recepciones/ver/*", "/recepciones/buscar_*",

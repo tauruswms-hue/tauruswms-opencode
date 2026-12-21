@@ -96,7 +96,9 @@
                 { href: 'integraciones/intercambio.html', titulo: 'Intercambio', estado: 'completa',
                   desc: 'Interfase por tablas con sistemas externos.' },
                 { href: 'integraciones/api.html', titulo: 'API REST', estado: 'completa',
-                  desc: 'API JSON /api/v1 con token por tenant.' }
+                  desc: 'API JSON /api/v1 con token por tenant.' },
+                { href: 'integraciones/vlm.html', titulo: 'VLM y carruseles (PLC)', estado: 'completa',
+                  desc: 'Modbus TCP con el PLC, controlador, cola de órdenes, consola y simulador.' }
             ]
         },
         {

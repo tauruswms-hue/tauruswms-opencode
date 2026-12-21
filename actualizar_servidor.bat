@@ -93,6 +93,7 @@ echo Continuando bajo responsabilidad del operador...
 
 :seguir_actualizacion
 echo === Deteniendo servicios ===
+"%NSSM%" stop TaurusVLM   >nul 2>&1
 "%NSSM%" stop TaurusWMS   >nul 2>&1
 "%NSSM%" stop TaurusAdmin >nul 2>&1
 
@@ -151,6 +152,8 @@ if errorlevel 1 goto :fallo_migracion
 echo === Iniciando servicios ===
 "%NSSM%" start TaurusWMS
 "%NSSM%" start TaurusAdmin
+rem TaurusVLM es opcional: si no esta instalado (instalar_servicios.bat) no hay nada que iniciar.
+"%NSSM%" status TaurusVLM >nul 2>&1 && "%NSSM%" start TaurusVLM
 
 echo === Commit desplegado ===
 git rev-parse --short HEAD
@@ -174,7 +177,7 @@ set "AVISO=%LOG_DIR%\FALLO_MIGRACION_%STAMP%.txt"
     echo Base: %BASE_FALLIDA%
     echo Commit anterior: %COMMIT_ANTERIOR%
     echo Respaldo previo: %BACKUP%
-    echo Servicios TaurusWMS y TaurusAdmin DETENIDOS.
+    echo Servicios TaurusWMS, TaurusAdmin y TaurusVLM DETENIDOS.
 ) > "%AVISO%"
 color 4F
 echo.
@@ -201,6 +204,7 @@ echo       (y las bases que siguen: admin, wms, intercambio)
 echo       y despues iniciar los servicios:
 echo         "%NSSM%" start TaurusWMS
 echo         "%NSSM%" start TaurusAdmin
+echo         "%NSSM%" start TaurusVLM
 echo    b) Volver atras: restaurar el respaldo y el commit anterior
 echo         %APP_DIR%\restaurar_bases.bat %BACKUP%
 echo       (responder N a aplicar migraciones) y despues
@@ -218,6 +222,7 @@ exit /b 2
 echo === Restaurando servicios tras abortar ===
 "%NSSM%" start TaurusWMS   >nul 2>&1
 "%NSSM%" start TaurusAdmin >nul 2>&1
+"%NSSM%" start TaurusVLM   >nul 2>&1
 echo ABORTADO.
 pause
 endlocal
