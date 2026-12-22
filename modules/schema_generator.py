@@ -936,7 +936,7 @@ WMS_TABLES = [
     {
         # Configuración de cada VLM / carrusel (pantalla VLM / Carruseles, modules/vlm_equipos.py).
         # `codigo` es el equipo de sus compartimentos (ubicaciones.pasillo). Bocas (1 o 2) y las
-        # estaciones de cada una ('1' o '1,2'); indicador de posición (led | laser | ninguno) con su
+        # estaciones de cada una ('1', '1,2' ... '1,2,3,4'); indicador de posición (led | laser | ninguno) con su
         # máximo; conexión con el PLC (`modbus_tcp`, perfil DH Systems / Fatek de modules/vlm_plc.py,
         # o `manual` = sin conexión) que usa el controlador (vlm_controlador.py).
         "name": "vlm_equipos",

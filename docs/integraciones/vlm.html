@@ -36,7 +36,8 @@
         <h2>Modelo del equipo</h2>
         <ul>
             <li><strong>Equipo</strong> (<code>vlm_equipos</code>): código (= <code>ubicaciones.pasillo</code> de sus
-                compartimentos), bocas (1 o 2) y las estaciones de cada una (<code>estaciones_boca1/2</code>, "1" o "1,2"),
+                compartimentos), bocas (1 o 2) y las estaciones de cada una (<code>estaciones_boca1/2</code>, de "1" a "1,2,3,4": hasta 4 estaciones
+                en total, todas en una boca o repartidas),
                 indicador (<code>led</code> | <code>laser</code> | <code>ninguno</code>) con su máximo, y conexión
                 (<code>modbus_tcp</code>: IP, puerto, unit id, espera, intervalo de lectura; o <code>manual</code>).
                 Un depósito puede no tener VLM o tener varios. <strong>Eliminar</strong> (<code>vlm.eliminar_equipo</code>,

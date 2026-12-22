@@ -48,6 +48,10 @@
 .vlmeq-form label { display: block; font-size: .8rem; font-weight: bold; margin-bottom: 3px; }
 .vlmeq-form input, .vlmeq-form select, .vlmeq-form textarea { width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font: inherit; font-size: .9rem; }
 .vlmeq-ayuda { color: #666; font-size: .8rem; margin: 6px 0 0; }
+.vlmeq-form fieldset.vlmeq-estaciones { margin: 0; padding: 4px 10px 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.vlmeq-form .vlmeq-estaciones legend { font-size: .8rem; color: #333; padding: 0 4px; }
+.vlmeq-form .vlmeq-estaciones label { display: inline-flex; align-items: center; gap: 5px; font-weight: normal; font-size: .9rem; margin: 0; cursor: pointer; min-height: 32px; }
+.vlmeq-form .vlmeq-estaciones input { width: 18px; height: 18px; margin: 0; padding: 0; }
 @media (max-width: 768px) {
     .vlmeq { padding: 10px; }
     .vlmeq-acciones { width: 100%; }
@@ -99,7 +103,7 @@
                     <div class="vlmeq-barra" title="Ocupados"><span style="width:{{ ((info.compartimentos - info.libres) * 100 / info.compartimentos) | round | int if info.compartimentos else 0 }}%"></span></div>
                     {% else %}<span style="color:#c0392b;">Todavía no tiene: usá <em>Generar compartimentos</em>.</span>{% endif %}</dd>
                 {% if e.configurado %}
-                <dt>Bocas</dt><dd>{% for b in range(1, (e.bocas or 1) + 1) %}{{ 'Boca ' ~ b }}: estación {{ (e['estaciones_boca' ~ b] or b|string)|replace(',', ' y ') }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+                <dt>Bocas</dt><dd>{% for b in range(1, (e.bocas or 1) + 1) %}{% set ests = (e['estaciones_boca' ~ b] or b|string).split(',') %}{{ 'Boca ' ~ b }}: {{ 'estación' if ests|length == 1 else 'estaciones' }} {{ (ests[:-1]|join(', ') ~ ' y ' ~ ests[-1]) if ests|length > 1 else ests[0] }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
                 <dt>Indicador</dt><dd>{{ indicadores.get(e.indicador, e.indicador) }}{% if e.indicador != 'ninguno' %} (hasta {{ e.indicador_max }}){% endif %}</dd>
                 <dt>Conexión</dt>
                 <dd>{% if e.protocolo == 'modbus_tcp' %}{{ e.host }}:{{ e.puerto }} · unit {{ e.unit_id }}<br>
@@ -173,18 +177,24 @@
                 <div class="vlmeq-campos">
                     <div><label for="eq_bocas" title="Aberturas por donde el equipo entrega las bandejas">Bocas</label>
                         <select id="eq_bocas" name="bocas" onchange="actualizarBocas()"><option value="1">1</option><option value="2">2</option></select></div>
-                    {% for b in (1, 2) %}
-                    <div class="boca-{{ b }}"><label for="eq_est_b{{ b }}_1">Boca {{ b }}: estación</label>
-                        <select id="eq_est_b{{ b }}_1" name="estacion_b{{ b }}_1">{% for n in range(1, 5) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
-                    <div class="boca-{{ b }}"><label for="eq_est_b{{ b }}_2" title="Con dos estaciones el equipo trae la próxima bandeja mientras se trabaja la anterior">Boca {{ b }}: 2.ª estación</label>
-                        <select id="eq_est_b{{ b }}_2" name="estacion_b{{ b }}_2"><option value="">No tiene</option>{% for n in range(1, 5) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
-                    {% endfor %}
                     <div class="doble"><label for="eq_indicador">Indicador de posición</label>
                         <select id="eq_indicador" name="indicador" onchange="actualizarIndicador()">
                             {% for clave, rotulo in indicadores.items() %}<option value="{{ clave }}">{{ rotulo }}</option>{% endfor %}
                         </select></div>
-                    <div class="doble con-indicador"><label for="eq_ind_max" id="lbl_ind_max">Cantidad de LED</label>
+                    <div class="con-indicador"><label for="eq_ind_max" id="lbl_ind_max">Cantidad de LED</label>
                         <input type="number" id="eq_ind_max" name="indicador_max" min="1" max="9999" value="32"></div>
+                    {% for b in (1, 2) %}
+                    <fieldset class="doble boca-{{ b }} vlmeq-estaciones">
+                        <legend>Boca {{ b }}: estaciones</legend>
+                        <input type="hidden" name="estaciones_b{{ b }}_enviado" value="1">
+                        {% for n in range(1, 5) %}
+                        <label><input type="checkbox" name="estaciones_b{{ b }}" value="{{ n }}" id="eq_est_b{{ b }}_{{ n }}"
+                                      data-estacion="{{ n }}" onchange="marcarEstacion(this)"> {{ n }}</label>
+                        {% endfor %}
+                    </fieldset>
+                    {% endfor %}
+                    <p class="vlmeq-ayuda" style="grid-column:1 / -1; margin:0;">Hasta 4 estaciones en total, en una boca o repartidas.
+                        Con más de una, el equipo trae la próxima bandeja mientras se trabaja la anterior. Los LED de la boca son los de su primera estación.</p>
                 </div>
             </fieldset>
             <fieldset>
@@ -238,13 +248,20 @@ function actualizarBocas() {
     const dos = document.getElementById('eq_bocas').value === '2';
     document.querySelectorAll('#formEquipo .boca-2').forEach(el => {
         el.style.display = dos ? '' : 'none';
-        el.querySelectorAll('select').forEach(i => { i.disabled = !dos; });
+        el.querySelectorAll('select, input').forEach(i => { i.disabled = !dos; });
     });
 }
 function actualizarIndicador() {
     const ind = document.getElementById('eq_indicador').value;
     document.querySelectorAll('#formEquipo .con-indicador').forEach(el => { el.style.display = ind === 'ninguno' ? 'none' : ''; });
     document.getElementById('lbl_ind_max').textContent = ind === 'laser' ? 'Pulsos máximos del láser' : 'Cantidad de LED';
+}
+function marcarEstacion(casilla) {
+    // Cada estación es de una sola boca: al marcarla en una, se desmarca en la otra
+    if (!casilla.checked) return;
+    document.querySelectorAll(`#formEquipo [name^="estaciones_b"][data-estacion="${casilla.dataset.estacion}"]`).forEach(c => {
+        if (c !== casilla) c.checked = false;
+    });
 }
 function abrirEquipo(e) {
     e = e || {};
@@ -259,10 +276,11 @@ function abrirEquipo(e) {
     valor('eq_modelo', e.modelo, '');
     valor('eq_activo', e.activo === undefined || e.activo === null ? 1 : (e.activo ? 1 : 0), 1);
     valor('eq_bocas', e.bocas, 1);
-    const est = (texto, defecto) => String(texto || defecto).split(',');
-    const b1 = est(e.estaciones_boca1, '1'), b2 = est(e.estaciones_boca2, '2');
-    valor('eq_est_b1_1', b1[0], 1); valor('eq_est_b1_2', b1[1], '');
-    valor('eq_est_b2_1', b2[0], 2); valor('eq_est_b2_2', b2[1], '');
+    const est = (texto, defecto) => String(texto || defecto).split(',').map(x => x.trim());
+    const marcadas = {1: est(e.estaciones_boca1, '1'), 2: est(e.estaciones_boca2, '2')};
+    [1, 2].forEach(b => document.querySelectorAll(`#formEquipo [name="estaciones_b${b}"]`).forEach(c => {
+        c.checked = marcadas[b].includes(c.value);
+    }));
     valor('eq_indicador', e.indicador, 'led');
     valor('eq_ind_max', e.indicador_max, 32);
     valor('eq_protocolo', e.protocolo, 'manual');

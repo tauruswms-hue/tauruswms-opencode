@@ -125,6 +125,30 @@ def _mandar(client, equipo_vlm, tipo, valor=None, boca=1):
 
 
 @requires_db
+def test_una_boca_con_cuatro_estaciones(logged_client, equipo_vlm):
+    """Las 4 estaciones en la misma boca: trae cuatro bandejas antes de pedir que se guarde una."""
+    conn = equipo_vlm['conn']
+    with conn.cursor() as c:
+        c.execute("UPDATE vlm_equipos SET estaciones_boca1 = '1,2,3,4' WHERE id = %s", (equipo_vlm['id'],))
+    conn.commit()
+    equipo_vlm['simulador'].estaciones = {1: [1, 2, 3, 4]}
+    controlador, _ = _controlador(equipo_vlm)
+    try:
+        for bandeja in (1, 2, 3, 1):
+            assert _mandar(logged_client, equipo_vlm, 'traer', bandeja).get_json()['ok']
+            _girar(controlador, 3)
+        assert [o['estado'] for o in _ordenes(equipo_vlm)] == ['hecho'] * 4
+        estado = logged_client.get(f'/vlm/consola/{equipo_vlm["id"]}/estado').get_json()
+        assert estado['bandejas'] == {'1': 1, '2': 2, '3': 3, '4': 1}
+        assert estado['estado']['bocas']['1']['estaciones'] == {'1': True, '2': True, '3': True, '4': True}
+        assert 'No hay estación libre' in plc.motivo_no_traer(controlador.ciclo(), 1)
+        html = logged_client.get(f'/vlm/consola/{equipo_vlm["id"]}').get_data(as_text=True)
+        assert all(f'data-estacion="{e}"' in html for e in (1, 2, 3, 4))
+    finally:
+        controlador.cerrar()
+
+
+@requires_db
 def test_traer_guardar_led_y_validar_por_el_controlador(logged_client, equipo_vlm):
     sim = equipo_vlm['simulador']
     estado = logged_client.get(f'/vlm/consola/{equipo_vlm["id"]}/estado').get_json()

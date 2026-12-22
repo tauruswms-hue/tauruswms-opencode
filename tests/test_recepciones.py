@@ -1009,7 +1009,7 @@ def test_configurar_un_vlm_desde_el_menu(logged_client, wms, datos):
         assert equipo in html and 'Sin configurar' in html and '2 bandeja(s) · 4 compartimento(s), 4 libre(s)' in html
 
         form = {'codigo': equipo.lower(), 'nombre': 'VLM de la planta', 'tipo': 'VLM', 'marca': 'Marca X',
-                'bocas': 2, 'estacion_b1_1': '1', 'estacion_b1_2': '2', 'estacion_b2_1': '3', 'estacion_b2_2': '',
+                'bocas': 2, 'estaciones_b1': ['2', '1'], 'estaciones_b2': ['3'],
                 'indicador': 'led', 'indicador_max': '32', 'activo': '1', 'protocolo': 'modbus_tcp',
                 'host': '192.168.1.50', 'puerto': '', 'unit_id': 3}
         logged_client.post('/vlm/guardar', data=form)
@@ -1023,12 +1023,21 @@ def test_configurar_un_vlm_desde_el_menu(logged_client, wms, datos):
         # Validaciones
         for cambio, error in (({'host': ''}, 'IP o nombre del PLC: es obligatorio'),
                               ({'host': 'plc; rm'}, 'solo letras, números'),
-                              ({'estacion_b2_1': '2'}, 'está repetida'),
+                              ({'estaciones_b2': ['2']}, 'está repetida'),
+                              ({'estaciones_b2': [], 'estaciones_b2_enviado': '1'}, 'Boca 2: indicá al menos una estación'),
+                              ({'estaciones_b1': ['5']}, 'entre 1 y 4'),
                               ({'bocas': '3'}, 'entre 1 y 2'),
                               ({'indicador_max': '0'}, 'entre 1 y 9999'),
                               ({'protocolo': 'modbus_rtu'}, 'Conexión')):
             logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], **cambio})
             assert any(error in m for m in _flashes(logged_client)), cambio
+        # Las cuatro estaciones en una sola boca
+        logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], 'bocas': 1, 'estaciones_b1': ['4', '3', '2', '1']})
+        assert _flashes(logged_client) == [f'Equipo {equipo} guardado.']
+        assert _equipo_config(wms, equipo)['estaciones_boca1'] == '1,2,3,4'
+        assert 'Boca 1: estaciones 1, 2, 3 y 4' in logged_client.get('/vlm').get_data(as_text=True)
+        logged_client.post('/vlm/guardar', data={**form, 'id': fila['id']})
+        _flashes(logged_client)
         # Con compartimentos no se cambia el código
         logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], 'codigo': equipo + 'X'})
         assert any('No se puede cambiar el código' in m for m in _flashes(logged_client))
@@ -1066,7 +1075,7 @@ def test_equipo_nuevo_probar_conexion_generar_y_eliminar(logged_client, wms, dat
     try:
         logged_client.post('/vlm/guardar', data={'id': fila['id'], 'codigo': codigo, 'nombre': 'Carrusel 1',
                                                  'protocolo': 'modbus_tcp', 'host': '127.0.0.1', 'puerto': puerto,
-                                                 'estacion_b1_1': '1', 'timeout_ms': '500'})
+                                                 'estaciones_b1': '1', 'timeout_ms': '500'})
         r = logged_client.post(f'/vlm/probar/{fila["id"]}').get_json()
         assert r['ok'] and f'127.0.0.1:{puerto} respondió: equipo en reposo (boca 1: modo PC)' in r['msg'], r
     finally:

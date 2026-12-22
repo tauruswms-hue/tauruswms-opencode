@@ -13,9 +13,10 @@ Todos los registros son holding registers (base 0; 400001 = dirección 0):
     19 / 20  Guardar la bandeja de la boca 1 / 2: Taurus pone 1, el PLC vuelve a 0
     21 / 22  Modo de la boca 1 / 2: 1 = modo PC (acepta órdenes de Taurus), 0 = modo PLC
 
-Una boca tiene una o dos estaciones (dónde se apoya la bandeja). Con dos, el equipo puede traer la
-siguiente bandeja mientras el operario trabaja la anterior. Los LED de una boca son los de su
-primera estación (así lo maneja el PLC).
+Una boca tiene una o más estaciones (dónde se apoya la bandeja): el equipo tiene hasta 4, todas en
+una boca o repartidas entre las dos (Manual VICS, "Configuración de las estaciones de trabajo"). Con
+más de una, el equipo puede traer la siguiente bandeja mientras el operario trabaja la anterior; la
+trae a la primera estación libre. Los LED de una boca son los de su primera estación.
 
 Reglas (docs/vlm/Diagrama secuencia de bandejas, Documento Conceptual Control Ciclo VLM):
   - traer: boca en modo PC, almacén en reposo, una estación de la boca libre y sin orden pendiente;
@@ -45,7 +46,7 @@ PAUSA_ESCRITURA = 0.5      # segundos entre escribir el N° de bandeja y la orde
 
 
 def estaciones_de(equipo):
-    """{boca: [estaciones]} según la configuración del equipo ('1' o '1,2' por boca)."""
+    """{boca: [estaciones]} según la configuración del equipo ('1', '1,2' ... '1,2,3,4' por boca)."""
     resultado = {}
     for boca in range(1, int(equipo.get('bocas') or 1) + 1):
         texto = str(equipo.get(f'estaciones_boca{boca}') or '').strip()

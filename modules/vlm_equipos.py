@@ -71,17 +71,24 @@ def _entero(datos, campo, rotulo, minimo, maximo, por_defecto=None):
 
 
 def _estaciones(datos, boca, usadas):
-    """'1' o '1,2': las estaciones (1 a 4) de la boca, sin repetir entre bocas."""
+    """'1', '1,2' ... '1,2,3,4': las estaciones (1 a 4) de la boca, sin repetir entre bocas.
+
+    El equipo tiene hasta 4 estaciones, todas en una boca o repartidas entre las dos. El formulario
+    las manda como casillas (`estaciones_b<boca>`, una por estación) más `estaciones_b<boca>_enviado`,
+    para distinguir "ninguna marcada" de "sin el dato".
+    """
     lista = []
-    for campo in (f'estacion_b{boca}_1', f'estacion_b{boca}_2'):
-        valor = str(datos.get(campo) or '').strip()
+    presente = f'estaciones_b{boca}' in datos or f'estaciones_b{boca}_enviado' in datos
+    for valor in datos.getlist(f'estaciones_b{boca}'):
+        valor = str(valor or '').strip()
         if not valor:
             continue
         n = _entero({'n': valor}, 'n', f'Estación de la boca {boca}', 1, 4)
         if n in usadas or n in lista:
             raise DatoInvalido(f'Estación {n}: está repetida (cada estación es de una sola boca).')
         lista.append(n)
-    if not lista and not any(f'estacion_b{boca}_{n}' in datos for n in (1, 2)) and boca not in usadas:
+    lista.sort()                               # la primera es la de los LED de la boca
+    if not lista and not presente and boca not in usadas:
         lista = [boca]                         # sin el dato: la estación con el número de la boca
     if not lista:
         raise DatoInvalido(f'Boca {boca}: indicá al menos una estación.')
