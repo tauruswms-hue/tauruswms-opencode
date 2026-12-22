@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Inventario {{ inv.numero }}{% endblock %}
+
+{% block content %}
+{% set todas = bandejas.values() | sum(start=[]) %}
+{% set contadas = todas | rejectattr('stock_contado', 'none') | list | length %}
+{% set abierto = inv.estado_inventario == 'Abierto' %}
+{% set num = '{:.3f}' %}
+<style>
+.vlm { padding: 12px 20px; max-width: 1100px; margin: auto; }
+.vlm-header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vlm-header h2 { margin: 0; font-size: 1.25rem; }
+.vlm-sub { color: #666; font-size: .9rem; margin-left: 6px; font-weight: normal; }
+.vlm-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vlm-acciones a { padding: 7px 14px; border-radius: 4px; text-decoration: none; color: white; font-size: .9rem; }
+.vlm-progreso { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; }
+.vlm-barra { height: 8px; background: #eceff1; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.vlm-barra span { display: block; height: 100%; background: #27ae60; }
+.vlm-bandeja { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; border-left: 4px solid #6c3483; }
+.vlm-bandeja.lista { border-left-color: #27ae60; }
+.vlm-bandeja-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+.vlm-bandeja-cab h3 { margin: 0; font-size: 1.05rem; color: #4a235a; }
+.vlm-renglon { display: grid; grid-template-columns: 110px minmax(0, 1fr) 100px auto; gap: 6px 14px; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid #f4f4f4; }
+.vlm-renglon:last-child { border-bottom: none; }
+.vlm-comp { font-size: 1.15rem; font-weight: bold; color: #4a235a; }
+.vlm-comp small { display: block; font-size: .72rem; font-weight: normal; color: #888; }
+.vlm-mat { min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.vlm-mat small { display: block; color: #777; font-size: .8rem; }
+.vlm-cant { font-size: 1.1rem; font-weight: bold; text-align: right; color: #1a365d; }
+.vlm-cant small { display: block; font-size: .75rem; font-weight: normal; color: #777; }
+.vlm-botones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.vlm-botones input { width: 90px; padding: 7px 8px; border: 1px solid #ccc; border-radius: 4px; text-align: right; }
+.vlm-botones button { border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer; color: white; white-space: nowrap; font-size: .88rem; }
+.vlm-hecho { font-size: .85rem; text-align: right; }
+{% include 'partials/_vlm_plc_estilos.html' %}
+@media (max-width: 768px) {
+    .vlm { padding: 8px 10px; }
+    .vlm-renglon { grid-template-columns: 80px minmax(0, 1fr) auto; }
+    .vlm-botones, .vlm-hecho { grid-column: 1 / -1; justify-content: stretch; text-align: left; }
+    .vlm-botones input { flex: 1 1 90px; }
+    .vlm-botones button { flex: 1 1 calc(50% - 6px); }
+}
+</style>
+<div class="vlm">
+    <div class="vlm-header">
+        <h2><i class="fas fa-clipboard-check"></i> Inventario {{ inv.numero }}
+            <span style="background:{{ '#f39c12' if abierto else '#2e86c1' }}; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">{{ inv.estado_inventario }}</span>
+            <span class="vlm-sub">{{ inv.descripcion or inv.equipo }}</span>
+        </h2>
+        <div class="vlm-acciones">
+            <a href="{{ url_for('vlm_consultas.inventarios') }}" style="background:#7f8c8d;"><i class="fas fa-arrow-left"></i> Inventarios del VLM</a>
+            <a href="{{ url_for('inventario.detalle', id_inventario=inv.id_inventario) }}" style="background:#2e86c1;"
+               title="Cerrar y ajustar el inventario"><i class="fas fa-balance-scale"></i> Cerrar y ajustar</a>
+        </div>
+    </div>
+
+    <div class="vlm-progreso" aria-live="polite">
+        <strong>{{ contadas }} de {{ todas|length }}</strong> posición(es) contada(s)
+        <div class="vlm-barra"><span style="width:{{ (contadas * 100 / (todas|length)) | round | int if todas else 0 }}%"></span></div>
+    </div>
+
+    {% if equipo and abierto and inv.estado == 'Pendiente' %}
+    {% set plc_texto_activo = 'El equipo trae las bandejas y enciende la luz del compartimento: contá y, si coincide con el sistema, apretá Validar en el equipo. Si no coincide, cargá lo contado en la pantalla.' %}
+    {% set plc_texto_inactivo = 'Usá el equipo para que traiga las bandejas solo y encienda la luz de cada compartimento; Validar registra que lo contado coincide con el sistema.' %}
+    {% include 'partials/_vlm_plc_panel.html' %}
+    {% endif %}
+
+    {% for bandeja, lineas in bandejas.items() %}
+    {% set faltan = lineas | selectattr('stock_contado', 'none') | list | length %}
+    <section class="vlm-bandeja{% if not faltan %} lista{% endif %}" aria-label="Bandeja {{ bandeja }}">
+        <div class="vlm-bandeja-cab">
+            <h3>{% if not faltan %}<i class="fas fa-check-circle"></i> {% endif %}Bandeja {{ bandeja }}</h3>
+            {% if con_plc %}<span class="vlm-plc-bandeja" data-bandeja="{{ bandeja }}">{{ con_plc.bandejas.get(bandeja, '') }}</span>{% endif %}
+            {% if faltan %}<span style="color:#555; font-size:.88rem;">{{ faltan }} por contar</span>{% endif %}
+        </div>
+        {% for l in lineas %}
+        <div class="vlm-renglon{% if con_plc and con_plc.en_curso == l.id %} en-curso{% endif %}" id="linea-{{ l.id }}" data-id="{{ l.id }}">
+            {% if con_plc %}<div class="vlm-en-curso" aria-live="polite"><i class="fas fa-lightbulb"></i> En curso: contá el compartimento
+                {{ l.compartimento or l.ubicacion_codigo }}; si hay {{ num.format(l.stock_sistema|float).rstrip('0').rstrip('.') }}, apretá Validar.</div>{% endif %}
+            <div class="vlm-comp">{{ l.compartimento or l.ubicacion_codigo }}<small>{{ l.ubicacion_codigo }}</small></div>
+            <div class="vlm-mat"><strong>{{ l.material_codigo }}</strong> — {{ l.material_nombre }}
+                <small>{% if l.lote and l.lote|upper != 'UNICO' %}Lote/Serie {{ l.lote }} · {% endif %}{{ l.tipo_stock }} · contenedor {{ l.id_contenedor }}</small></div>
+            <div class="vlm-cant">{{ num.format(l.stock_sistema|float).rstrip('0').rstrip('.') }}<small>en el sistema</small></div>
+            {% if l.stock_contado is none and abierto %}
+            <div class="vlm-botones">
+                <input type="text" inputmode="decimal" aria-label="Cantidad contada de {{ l.material_codigo }}" placeholder="Contado">
+                <button type="button" class="btn-contar" data-id="{{ l.id }}" style="background:#6c3483;"><i class="fas fa-check"></i> Contado</button>
+            </div>
+            {% else %}
+            {% set dif = (l.stock_contado|float - l.stock_sistema|float) if l.stock_contado is not none else 0 %}
+            <div class="vlm-hecho" style="color:{{ '#1e7a46' if not dif else '#b9770e' }};">
+                {% if l.stock_contado is not none %}<i class="fas {{ 'fa-check' if not dif else 'fa-exclamation-triangle' }}"></i>
+                Contado {{ num.format(l.stock_contado|float).rstrip('0').rstrip('.') }}{% if dif %} (diferencia {{ '%+g'|format(dif) }}){% endif %}<br>
+                <span style="color:#888;">{{ l.usuario_conteo or '' }} {{ l.fecha_conteo.strftime('%d/%m %H:%M') if l.fecha_conteo else '' }}</span>
+                {% else %}Sin contar{% endif %}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% else %}
+    <p style="text-align:center; color:#666;">El inventario no tiene posiciones.</p>
+    {% endfor %}
+</div>
+<script>
+document.addEventListener('click', function (e) {
+    const boton = e.target.closest('.btn-contar');
+    if (!boton) return;
+    const fila = boton.closest('.vlm-renglon');
+    const cantidad = fila.querySelector('input').value.trim().replace(',', '.');
+    if (cantidad === '') { alert('Cargá la cantidad contada.'); return; }
+    fila.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
+    fetch({{ url_for('inventario.guardar_conteo', id_linea=0)|tojson }}.replace('/0/', '/' + boton.dataset.id + '/'), {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({cantidad: cantidad})})
+        .then(r => r.json())
+        .then(function (resp) {
+            if (!resp.ok) { alert(resp.error || 'No se pudo guardar el conteo.'); fila.querySelectorAll('button, input').forEach(b => { b.disabled = false; }); return; }
+            location.reload();
+        })
+        .catch(function () { alert('Error de conexión.'); fila.querySelectorAll('button, input').forEach(b => { b.disabled = false; }); });
+});
+</script>
+{% if con_plc and abierto and inv.estado == 'Pendiente' %}
+{% set plc_url_equipo = url_for('vlm_consultas.inventario_equipo', id_vlm_inventario=inv.id_vlm_inventario) %}
+{% set plc_url_estado = url_for('vlm_consultas.inventario_estado', id_vlm_inventario=inv.id_vlm_inventario) %}
+{% include 'partials/_vlm_plc_script.html' %}
+{% endif %}
+{% endblock %}

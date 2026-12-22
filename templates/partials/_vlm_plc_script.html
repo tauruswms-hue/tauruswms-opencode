@@ -1,0 +1,40 @@
+{# Script del panel "usar el equipo": espera con_plc, plc_url_equipo (POST {accion, boca}) y plc_url_estado (GET, cada 1,5 s). #}
+<script>
+(function () {
+    const URL_EQUIPO = {{ plc_url_equipo|tojson }};
+    const URL_ESTADO = {{ plc_url_estado|tojson }};
+    const hechos = {{ con_plc.hechos|tojson }}.join(',');
+    function enviar(datos, boton) {
+        boton.disabled = true;
+        fetch(URL_EQUIPO, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)})
+            .then(r => r.json())
+            .then(function (resp) {
+                if (!resp.ok) { alert(resp.msg || 'No se pudo cambiar el uso del equipo.'); boton.disabled = false; return; }
+                location.reload();
+            })
+            .catch(function () { alert('Error de conexión.'); boton.disabled = false; });
+    }
+    const iniciar = document.getElementById('plc-iniciar');
+    if (iniciar) iniciar.addEventListener('click', function () {
+        const boca = document.getElementById('plc-boca');
+        enviar({accion: 'iniciar', boca: boca ? Number(boca.value) : 1}, iniciar);
+    });
+    const dejar = document.getElementById('plc-dejar');
+    if (dejar) dejar.addEventListener('click', function () { enviar({accion: 'dejar'}, dejar); });
+    function actualizar() {
+        fetch(URL_ESTADO).then(r => r.json()).then(function (e) {
+            if (!e.ok) return;
+            if (e.estado !== 'Pendiente' || e.hechos.join(',') !== hechos) { location.reload(); return; }
+            const conexion = document.getElementById('plc-conexion');
+            if (conexion && e.conexion) { conexion.textContent = e.conexion.texto; conexion.classList.toggle('ok', e.conexion.conectado); }
+            document.querySelectorAll('.vlm-renglon').forEach(function (fila) {
+                fila.classList.toggle('en-curso', Number(fila.dataset.id) === e.en_curso);
+            });
+            document.querySelectorAll('.vlm-plc-bandeja').forEach(function (b) { b.textContent = e.bandejas[b.dataset.bandeja] || ''; });
+            const aviso = document.getElementById('plc-aviso');
+            if (aviso) { aviso.textContent = e.aviso || ''; aviso.hidden = !e.aviso; }
+        }).catch(function () {});
+    }
+    setInterval(actualizar, 1500);
+})();
+</script>

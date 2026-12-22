@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Inventario en VLM{% endblock %}
+
+{% block content %}
+<style>
+.vin { padding: 20px; }
+.vin-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.vin-header h1 { margin: 0; }
+.vin-intro { color: #555; font-size: .9rem; margin: 0 0 16px; max-width: 900px; }
+.vin-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+.vin-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 0; }
+.vin-card h2 { margin: 0; padding: 12px 14px; font-size: 1.05rem; color: #4a235a; border-bottom: 1px solid #f0f0f0; }
+.vin-form { padding: 12px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vin-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #555; min-width: 0; }
+.vin-form .ancho { grid-column: 1 / -1; }
+.vin-form select, .vin-form input { padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; box-sizing: border-box; }
+.vin-form button { grid-column: 1 / -1; border: none; color: white; background: #6c3483; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+.vin-ayuda { grid-column: 1 / -1; margin: 0; font-size: .8rem; color: #777; }
+.vin-tabla { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.vin-tabla th, .vin-tabla td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.vin-tabla th { background: #faf7fb; color: #4a235a; font-size: .8rem; }
+.vin-estado { padding: 2px 10px; border-radius: 10px; font-size: .75rem; color: white; }
+.vin-vacio { padding: 24px 14px; text-align: center; color: #666; font-size: .9rem; }
+@media (max-width: 900px) { .vin { padding: 10px; } .vin-cols, .vin-form { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="vin">
+    <div class="vin-header header-actions">
+        <h1><i class="fas fa-clipboard-check"></i> Inventario en VLM</h1>
+    </div>
+    <p class="vin-intro">Contá el stock de un VLM o carrusel por bandeja o por material. Es un inventario común: se cierra y se
+        ajusta desde <strong>Inventario</strong>. Con el equipo conectado, el equipo trae las bandejas, enciende la luz de cada
+        compartimento y <strong>Validar</strong> registra que lo que hay coincide con el sistema.</p>
+    <div class="vin-cols">
+        {% if tiene_permiso_ruta('/vlm/inventario/crear') %}
+        <section class="vin-card" aria-label="Nuevo inventario">
+            <h2><i class="fas fa-plus-circle"></i> Nuevo inventario</h2>
+            {% if equipos %}
+            <form class="vin-form" method="post" action="{{ url_for('vlm_consultas.crear_inventario_ruta') }}">
+                <label class="ancho">Equipo
+                    <select name="equipo" required>
+                        {% for e in equipos %}
+                        <option value="{{ e.equipo }}" {% if e.equipo == equipo_elegido %}selected{% endif %}>{{ e.equipo }}{% if e.nombre %} — {{ e.nombre }}{% endif %}</option>
+                        {% endfor %}
+                    </select></label>
+                <label>Desde la bandeja <input type="number" name="bandeja_desde" min="1" placeholder="Todas"></label>
+                <label>Hasta la bandeja <input type="number" name="bandeja_hasta" min="1" placeholder="Todas"></label>
+                <label class="ancho">Material
+                    <select name="id_material">
+                        <option value="">Todos</option>
+                        {% for m in materiales %}<option value="{{ m.id }}">{{ m.codigo }} — {{ m.nombre }}</option>{% endfor %}
+                    </select></label>
+                <p class="vin-ayuda">Sin bandejas ni material, se cuenta todo el equipo. Entran las posiciones con stock.</p>
+                <button type="submit"><i class="fas fa-play"></i> Crear inventario</button>
+            </form>
+            {% else %}<p class="vin-vacio">No hay ningún VLM o carrusel activo con compartimentos.</p>{% endif %}
+        </section>
+        {% endif %}
+        <section class="vin-card" aria-label="Inventarios">
+            <h2><i class="fas fa-list"></i> Inventarios</h2>
+            {% if inventarios %}
+            <div class="table-responsive">
+                <table class="vin-tabla">
+                    <thead><tr><th scope="col">Número</th><th scope="col">Equipo</th><th scope="col">Estado</th><th scope="col">Contadas</th>
+                        <th scope="col">Alcance</th><th scope="col">Creado</th></tr></thead>
+                    <tbody>
+                    {% for i in inventarios %}
+                    <tr>
+                        <td><a href="{{ url_for('vlm_consultas.inventario_ver', id_vlm_inventario=i.id_vlm_inventario) }}">{{ i.numero }}</a></td>
+                        <td>{{ i.equipo }}{% if i.boca %} · boca {{ i.boca }}{% endif %}</td>
+                        <td><span class="vin-estado" style="background:{{ {'Abierto': '#f39c12', 'Cerrado': '#2e86c1', 'Ajustado': '#27ae60'}.get(i.estado_inventario, '#95a5a6') }};">{{ i.estado_inventario }}</span></td>
+                        <td>{{ i.contadas }} de {{ i.lineas }}</td>
+                        <td>{{ i.descripcion or '' }}</td>
+                        <td>{{ i.fecha_creacion.strftime('%d/%m %H:%M') if i.fecha_creacion else '' }} · {{ i.usuario_creacion or '' }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}<p class="vin-vacio">Todavía no hay inventarios de VLM.</p>{% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

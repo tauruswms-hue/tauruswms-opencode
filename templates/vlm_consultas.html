@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Consultas {{ equipo.codigo }}{% endblock %}
+
+{% block content %}
+{% macro cant(v) %}{{ '{:,.4f}'.format((v or 0)|float).rstrip('0').rstrip('.').replace(',', '.') }}{% endmacro %}
+<style>
+.vcq { padding: 20px; }
+.vcq-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vcq-header h1 { margin: 0; font-size: 1.5rem; }
+.vcq-header h1 small { font-size: .9rem; color: #666; font-weight: normal; }
+.vcq-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vcq-acciones a { padding: 7px 12px; border-radius: 4px; text-decoration: none; color: white; font-size: .88rem; }
+.vcq-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid #e5d8ea; margin-bottom: 12px; }
+.vcq-tabs a { padding: 8px 14px; text-decoration: none; color: #4a235a; border-radius: 6px 6px 0 0; font-size: .9rem; }
+.vcq-tabs a.activa { background: #6c3483; color: white; }
+.vcq-filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin-bottom: 12px; }
+.vcq-filtros label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: #555; }
+.vcq-filtros select, .vcq-filtros input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; }
+.vcq-filtros button { border: none; background: #6c3483; color: white; padding: 8px 14px; border-radius: 4px; cursor: pointer; }
+.vcq-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.vcq-tabla { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.vcq-tabla th, .vcq-tabla td { padding: 7px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.vcq-tabla th { background: #faf7fb; color: #4a235a; font-size: .8rem; }
+.vcq-tabla td.num, .vcq-tabla th.num { text-align: right; }
+.vcq-barra { height: 8px; min-width: 90px; background: #eceff1; border-radius: 4px; overflow: hidden; }
+.vcq-barra span { display: block; height: 100%; background: #6c3483; }
+.vcq-vacio { padding: 24px; text-align: center; color: #666; }
+.vcq-nota { color: #666; font-size: .84rem; margin: 8px 2px; }
+.vcq-clase { padding: 1px 8px; border-radius: 10px; color: white; font-size: .75rem; font-weight: bold; }
+.vcq-mover { border: 1px solid #ccc; background: #fafafa; border-radius: 4px; padding: 4px 9px; cursor: pointer; font-size: .8rem; }
+.vcq-form { background: white; width: min(520px, 96vw); border-radius: 8px; margin: auto; box-sizing: border-box; }
+.vcq-form .cuerpo { padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; }
+.vcq-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #555; }
+.vcq-form select, .vcq-form input { padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; }
+.vcq-form .pie { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 18px 16px; flex-wrap: wrap; }
+.vcq-form .pie button { border: none; border-radius: 4px; padding: 8px 14px; cursor: pointer; color: white; }
+@media (max-width: 768px) { .vcq { padding: 10px; } .vcq-filtros label, .vcq-filtros button { flex: 1 1 100%; } }
+</style>
+<div class="vcq">
+    <div class="vcq-header header-actions">
+        <h1><i class="fas fa-chart-bar"></i> {{ equipo.codigo }} <small>{{ equipo.nombre }}</small></h1>
+        <div class="vcq-acciones">
+            <a href="{{ url_for('vlm_equipos.listar') }}" style="background:#7f8c8d;"><i class="fas fa-arrow-left"></i> VLM / Carruseles</a>
+            {% if tiene_permiso_ruta('/vlm/inventario') %}
+            <a href="{{ url_for('vlm_consultas.inventarios', equipo=equipo.codigo) }}" style="background:#2e86c1;"><i class="fas fa-clipboard-check"></i> Inventario</a>
+            {% endif %}
+            {% if tiene_permiso_ruta('/vlm/migracion/' ~ equipo.codigo) %}
+            <a href="{{ url_for('vlm_consultas.migracion', codigo=equipo.codigo) }}" style="background:#6c3483;"><i class="fas fa-rocket"></i> Puesta en marcha</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <nav class="vcq-tabs" aria-label="Consultas">
+        {% for clave, texto in (('ocupacion', 'Ocupación'), ('contenido', 'Contenido'), ('movimientos', 'Movimientos'), ('rotacion', 'Rotación')) %}
+        <a href="{{ url_for('vlm_consultas.consultas', codigo=equipo.codigo, tab=clave, bandeja=bandeja) }}"
+           class="{{ 'activa' if pestana == clave }}" {% if pestana == clave %}aria-current="page"{% endif %}>{{ texto }}</a>
+        {% endfor %}
+    </nav>
+
+    <form method="get" class="vcq-filtros">
+        <input type="hidden" name="tab" value="{{ pestana }}">
+        <label>Bandeja
+            <select name="bandeja">
+                <option value="">Todas</option>
+                {% for b in bandejas %}<option value="{{ b }}" {% if bandeja == b %}selected{% endif %}>Bandeja {{ b }}</option>{% endfor %}
+            </select></label>
+        {% if pestana == 'movimientos' %}
+        <label>Desde <input type="date" name="desde" value="{{ rango.desde_iso }}"></label>
+        <label>Hasta <input type="date" name="hasta" value="{{ rango.hasta_iso }}"></label>
+        {% elif pestana == 'rotacion' %}
+        <label>Últimos días <input type="number" name="dias" min="1" max="730" value="{{ dias }}"></label>
+        {% endif %}
+        <button type="submit"><i class="fas fa-filter"></i> Ver</button>
+    </form>
+
+    <section class="vcq-card">
+    {% if pestana == 'ocupacion' %}
+        {% if ocupacion %}
+        <div class="table-responsive">
+        <table class="vcq-tabla">
+            <thead><tr><th scope="col">Bandeja</th><th scope="col" class="num">Compartimentos</th><th scope="col" class="num">Ocupados</th>
+                <th scope="col" class="num">Libres</th><th scope="col" class="num">Unidades</th><th scope="col">Ocupación</th></tr></thead>
+            <tbody>
+            {% for o in ocupacion %}
+            <tr>
+                <td><a href="{{ url_for('vlm_consultas.consultas', codigo=equipo.codigo, tab='contenido', bandeja=o.bandeja) }}">Bandeja {{ o.bandeja }}</a></td>
+                <td class="num">{{ o.compartimentos }}</td><td class="num">{{ o.ocupados }}</td><td class="num">{{ o.libres }}</td>
+                <td class="num">{{ cant(o.unidades) }}</td>
+                <td><div class="vcq-barra" title="{{ o.porcentaje }} %"><span style="width:{{ [o.porcentaje, 100]|min }}%"></span></div></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="vcq-nota">La ocupación usa la capacidad en unidades de los compartimentos; sin capacidad cargada, la proporción de compartimentos ocupados.</p>
+        {% else %}<p class="vcq-vacio">El equipo no tiene compartimentos.</p>{% endif %}
+
+    {% elif pestana == 'contenido' %}
+        {% if contenido %}
+        <div class="table-responsive">
+        <table class="vcq-tabla">
+            <thead><tr><th scope="col">Compartimento</th><th scope="col">Material</th><th scope="col">Lote</th><th scope="col">Contenedor</th>
+                <th scope="col" class="num">Total</th><th scope="col" class="num">Disponible</th><th scope="col" class="num">Reservado</th>
+                <th scope="col">Vence</th><th scope="col">Acciones</th></tr></thead>
+            <tbody>
+            {% for c in contenido %}
+            <tr>
+                <td><strong>{{ c.ubicacion_codigo }}</strong></td>
+                <td>{{ c.material_codigo }} — {{ c.material_nombre }}</td>
+                <td>{{ c.lote if c.lote|upper != 'UNICO' else '' }}{% if c.tipo_stock != 'Libre Venta' %} · {{ c.tipo_stock }}{% endif %}</td>
+                <td>{{ c.id_contenedor }}</td>
+                <td class="num">{{ cant(c.total) }}</td><td class="num">{{ cant(c.disponible) }}</td>
+                <td class="num">{{ cant((c.saliendo or 0)|float + (c.entrando or 0)|float) if (c.saliendo or c.entrando) else '' }}</td>
+                <td>{{ c.vencimiento.strftime('%d/%m/%Y') if c.vencimiento else '' }}</td>
+                <td>{% if tiene_permiso_ruta('/vlm/mover/' ~ equipo.codigo) and c.disponible|float > 0 %}
+                    <button type="button" class="vcq-mover"
+                            onclick='abrirMover({{ {"id_ubicacion": c.id_ubicacion, "codigo": c.ubicacion_codigo, "id_material": c.id_material, "material": c.material_codigo, "id_contenedor": c.id_contenedor, "disponible": c.disponible|float} | tojson }})'>
+                        <i class="fas fa-exchange-alt"></i> Mover</button>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}<p class="vcq-vacio">No hay stock en {{ 'la bandeja ' ~ bandeja if bandeja else 'el equipo' }}.</p>{% endif %}
+
+    {% elif pestana == 'movimientos' %}
+        {% if movimientos %}
+        <div class="table-responsive">
+        <table class="vcq-tabla">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Compartimento</th><th scope="col">Acción</th><th scope="col">Material</th>
+                <th scope="col">Contenedor</th><th scope="col" class="num">Cantidad</th><th scope="col">Documento</th><th scope="col">Usuario</th>
+                <th scope="col">Detalle</th></tr></thead>
+            <tbody>
+            {% for m in movimientos %}
+            <tr>
+                <td>{{ m.fecha.strftime('%d/%m/%Y %H:%M') if m.fecha else '' }}</td><td>{{ m.ubicacion_codigo }}</td><td>{{ m.accion }}</td>
+                <td>{{ m.material_codigo or '' }}</td><td>{{ m.id_contenedor or '' }}</td>
+                <td class="num" style="color:{{ '#c0392b' if (m.cantidad or 0) < 0 else '#1e7a46' }};">{{ cant(m.cantidad) if m.cantidad is not none else '' }}</td>
+                <td>{{ m.documento or '' }}</td><td>{{ m.usuario or '' }}</td><td>{{ m.detalle or '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% if movimientos|length >= limite %}<p class="vcq-nota">Se muestran los últimos {{ limite }}: acotá las fechas o la bandeja.</p>{% endif %}
+        {% else %}<p class="vcq-vacio">No hubo movimientos entre {{ rango.desde_texto }} y {{ rango.hasta_texto }}.</p>{% endif %}
+
+    {% else %}
+        {% if materiales %}
+        <div class="table-responsive">
+        <table class="vcq-tabla">
+            <thead><tr><th scope="col">Clase</th><th scope="col">Material</th><th scope="col" class="num">Salidas</th><th scope="col" class="num">Unidades</th>
+                <th scope="col" class="num">Stock</th><th scope="col" class="num">Compartimentos</th><th scope="col" class="num">Cobertura (días)</th>
+                <th scope="col">Último movimiento</th></tr></thead>
+            <tbody>
+            {% for m in materiales %}
+            <tr>
+                <td><span class="vcq-clase" style="background:{{ {'A': '#27ae60', 'B': '#f39c12', 'C': '#e67e22'}.get(m.clase, '#95a5a6') }};">{{ m.clase }}</span></td>
+                <td>{{ m.codigo }} — {{ m.nombre }}</td><td class="num">{{ m.salidas }}</td><td class="num">{{ cant(m.unidades) }}</td>
+                <td class="num">{{ cant(m.stock) }}</td><td class="num">{{ m.compartimentos }}</td>
+                <td class="num">{{ m.cobertura if m.cobertura is not none else '—' }}</td>
+                <td>{{ m.ultimo.strftime('%d/%m/%Y') if m.ultimo else '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="vcq-nota">Salidas por picking en los últimos {{ dias }} días. Clase A: los que juntan el 80 % de las unidades; B, el 15 % siguiente; C, el resto.
+            Cobertura: días que alcanza el stock al ritmo de salida. {{ quietos }} compartimento(s) con stock no se movieron en el período.</p>
+        {% else %}<p class="vcq-vacio">No hay stock ni salidas en el período.</p>{% endif %}
+    {% endif %}
+    </section>
+</div>
+
+<div id="modalMover" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloMover"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); justify-content:center; align-items:flex-start; overflow-y:auto; padding:20px 0;">
+    <form method="post" action="{{ url_for('vlm_consultas.mover_ruta', codigo=equipo.codigo) }}" class="vcq-form">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 18px 10px; border-bottom:1px solid #eee;">
+            <h3 id="tituloMover" style="margin:0; font-size:1.1rem;">Mover</h3>
+            <button type="button" onclick="cerrarMover()" aria-label="Cerrar" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="cuerpo">
+            <input type="hidden" name="id_ubicacion" id="mv_origen">
+            <input type="hidden" name="id_material" id="mv_material">
+            <input type="hidden" name="id_contenedor" id="mv_contenedor">
+            <input type="hidden" name="volver_bandeja" value="{{ bandeja or '' }}">
+            <p id="mv_texto" style="margin:0; font-size:.9rem;"></p>
+            <label>Qué se mueve
+                <select name="modo" id="mv_modo" onchange="actualizarMover()">
+                    <option value="unidades">Unidades del material (van al contenedor del compartimento destino)</option>
+                    <option value="caja">La caja entera (conserva su número de contenedor)</option>
+                </select></label>
+            <label id="mv_cant_label">Cantidad <input type="text" inputmode="decimal" name="cantidad" id="mv_cantidad"></label>
+            <label>Compartimento destino
+                <select name="id_destino" id="mv_destino" required>
+                    {% for d in destinos %}<option value="{{ d.id }}">{{ d.codigo }}</option>{% endfor %}
+                </select></label>
+        </div>
+        <div class="pie">
+            <button type="button" onclick="cerrarMover()" style="background:#7f8c8d;">Cancelar</button>
+            <button type="submit" style="background:#6c3483;"><i class="fas fa-exchange-alt"></i> Mover</button>
+        </div>
+    </form>
+</div>
+<script>
+function abrirMover(d) {
+    document.getElementById('mv_origen').value = d.id_ubicacion;
+    document.getElementById('mv_material').value = d.id_material;
+    document.getElementById('mv_contenedor').value = d.id_contenedor;
+    document.getElementById('mv_cantidad').value = d.disponible;
+    document.getElementById('mv_texto').textContent = d.material + ' del contenedor ' + d.id_contenedor + ' en ' + d.codigo
+        + ' (disponible: ' + d.disponible + ').';
+    document.getElementById('mv_modo').value = 'unidades';
+    const destino = document.getElementById('mv_destino');
+    Array.from(destino.options).forEach(function (o) { o.disabled = Number(o.value) === d.id_ubicacion; });
+    destino.value = (Array.from(destino.options).find(o => !o.disabled) || {}).value;
+    actualizarMover();
+    document.getElementById('modalMover').style.display = 'flex';
+}
+function actualizarMover() {
+    document.getElementById('mv_cant_label').style.display = document.getElementById('mv_modo').value === 'caja' ? 'none' : '';
+}
+function cerrarMover() { document.getElementById('modalMover').style.display = 'none'; }
+</script>
+{% endblock %}

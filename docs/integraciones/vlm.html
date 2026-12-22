@@ -25,7 +25,8 @@
                 <tr><td><code>modules/vlm_controlador.py</code></td><td>Clase <code>Controlador</code>: un <code>ciclo()</code> lee el PLC, registra el botón Validar, sigue la orden en curso, manda la próxima y guarda el estado.</td></tr>
                 <tr><td><code>vlm_controlador.py</code></td><td>Servicio <strong>TaurusVLM</strong> (NSSM, <code>instalar_servicios.bat</code>): un hilo por equipo activo con Modbus TCP, con <code>GET_LOCK('taurus_vlm_&lt;id&gt;')</code> para que nunca haya dos clientes por PLC. Relee la configuración cada 30 s.</td></tr>
                 <tr><td><code>modules/vlm_simulador.py</code>, <code>vlm_simulador.py</code></td><td>Simulador del PLC por Modbus TCP para desarrollo y tests (mueve bandejas, ocupa estaciones, simula Validar, alarma y modo PLC).</td></tr>
-                <tr><td><code>modules/vlm_operaciones.py</code></td><td>Guardados (fase 2) y pickings (fase 3) con el PLC: <code>iniciar</code> / <code>dejar</code> desde la pantalla del documento y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
+                <tr><td><code>modules/vlm_operaciones.py</code></td><td>Guardados (fase 2), pickings (fase 3) e inventarios (fase 4) con el PLC: <code>iniciar</code> / <code>dejar</code> desde la pantalla del documento y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
+                <tr><td><code>modules/vlm_consultas.py</code></td><td>Fases 4 y 5: consultas del equipo, mover entre compartimentos, inventario del VLM, migración desde VICS y puesta en marcha.</td></tr>
                 <tr><td><code>modules/vlm_picking.py</code></td><td>Picking de pedidos desde el equipo (fase 3): pantallas <code>/vlm/picking</code>, crear con reserva, tomar y anular.</td></tr>
                 <tr><td><code>modules/vlm_equipos.py</code></td><td>Pantalla VLM / Carruseles (<code>/vlm</code>), consola (<code>/vlm/consola/&lt;id&gt;</code>), cola de órdenes (<code>POST /vlm/comando/&lt;id&gt;</code>) y LED de los compartimentos (<code>POST /vlm/indicador/&lt;id&gt;</code>).</td></tr>
                 </tbody>
@@ -171,13 +172,44 @@ python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
         <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>. En la consola del
             simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
             <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code> y, del guardado con el PLC, <code>test_guardar_con_el_plc_del_vlm</code>
-            en <code>tests/test_recepciones.py</code>; del picking, <code>tests/test_vlm_picking.py</code>.</p>
+            en <code>tests/test_recepciones.py</code>; del picking, <code>tests/test_vlm_picking.py</code>; de las fases 4 y 5, <code>tests/test_vlm_consultas.py</code>.</p>
 
-        <h2>Próximas fases</h2>
-        <ol>
-            <li>Inventario por ítem y por bandeja, mover dentro del VLM, consultas de ocupación y movimientos por bandeja.</li>
-            <li>Migración desde VICS y puesta en marcha.</li>
-        </ol>
+        <h2 id="consultas-e-inventario">Consultas, mover e inventario (fase 4)</h2>
+        <p><code>modules/vlm_consultas.py</code>, por código de equipo (sirve también sin configurar). Migraciones
+            <code>add_vlm_inventario.sql</code> (wms) y <code>add_vlm_consultas_permiso.sql</code> (admin).</p>
+        <ul>
+            <li><strong>Consultas</strong> (<code>/vlm/consultas/&lt;codigo&gt;</code>, filtro por bandeja): ocupación por
+                bandeja (<code>capacidad.ocupacion</code>: unidades contra <code>capacidad_maxima</code>; sin capacidad, compartimentos
+                ocupados), contenido de cada compartimento, movimientos (<code>stock_movimientos</code> de sus compartimentos, Desde/Hasta
+                con <code>rango_listado</code>, hasta 500) y rotación (salidas <code>PICKING</code> en los últimos N días por material,
+                clase ABC 80/15/5 por unidades, cobertura = stock / salida diaria, y compartimentos con stock sin movimiento).</li>
+            <li><strong>Mover</strong> (<code>mover</code>, <code>POST /vlm/mover/&lt;codigo&gt;</code>): entre compartimentos del mismo
+                equipo, la <em>caja</em> entera (todas las filas del contenedor, sin reservas; conserva el número) o <em>unidades</em> de un
+                material al contenedor del compartimento destino (<code>VC</code> + id; no mezcla lotes). Controla la capacidad del destino
+                (<code>capacidad.verificar</code>) y registra <code>MOVIMIENTO_VLM</code> en los dos lados (no se publica a Intercambio).</li>
+            <li><strong>Inventario</strong> (<code>/vlm/inventario</code>, <code>crear_inventario_vlm</code>): un inventario común
+                (<code>crear_inventario</code>, ahora con ubicaciones y material a la vez) de los compartimentos del equipo por rango de
+                bandejas y/o material, vinculado en <code>vlm_inventarios</code>. Se cuenta en <code>/vlm/inventario/ver/&lt;id&gt;</code>
+                con <code>/inventario/linea/&lt;id&gt;/contar</code>; con el PLC es el tipo <code>inventario</code> de
+                <code>vlm_operaciones</code>: Validar registra que el conteo coincide (<code>stock_contado = stock_sistema</code>) y el
+                documento queda <code>Terminado</code> cuando no quedan líneas sin contar ni bandejas suyas en la boca. Cerrar y ajustar
+                son los del inventario común.</li>
+        </ul>
+
+        <h2 id="migracion-y-puesta-en-marcha">Migración desde VICS y puesta en marcha (fase 5)</h2>
+        <p><code>/vlm/migracion/&lt;codigo&gt;</code> (permiso de quien configura los equipos):</p>
+        <ul>
+            <li><strong>Puesta en marcha</strong> (<code>puesta_en_marcha</code>): equipo configurado y activo, compartimentos, conexión
+                con el PLC (controlador corriendo; recordatorio de detener VICS, el PLC admite un solo cliente), órdenes en error de las
+                últimas 24 h, LED asignados, stock inicial y operaciones abiertas.</li>
+            <li><strong>Migración</strong> (<code>migrar</code>): archivo CSV / XLSX / JSON exportado de VICS con
+                <code>bandeja, compartimento, material, lote, vencimiento, tipo_stock, cantidad, indicador</code> (números de bandeja y
+                compartimento; material por código de Taurus). <em>Revisar</em> valida sin tocar nada; <em>Importar</em> hace todo o nada,
+                solo en compartimentos vacíos: stock en el contenedor del compartimento con historial <code>MIGRACION_VLM</code> (no se
+                publica a Intercambio) y <code>ubicaciones.indicador</code>. Un mismo material en un compartimento con dos lotes es error
+                (un contenedor por compartimento). No se lee la base de VICS (<code>SFI_*</code>) directamente: no hay acceso todavía; el
+                archivo se arma con una consulta sobre esas tablas.</li>
+        </ul>
 
         <div id="pager"></div>
     </main>

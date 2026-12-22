@@ -123,6 +123,12 @@
                     <i class="fas fa-th"></i> {{ 'Agregar bandejas' if info else 'Generar' }}</button>
                 {% if info %}
                 <a href="{{ url_for('ubicaciones.listar', q=e.codigo) }}"><i class="fas fa-warehouse"></i> Ubicaciones</a>
+                {% if tiene_permiso_ruta('/vlm/consultas/' ~ e.codigo) %}
+                <a href="{{ url_for('vlm_consultas.consultas', codigo=e.codigo) }}"><i class="fas fa-chart-bar"></i> Consultas</a>
+                {% endif %}
+                {% endif %}
+                {% if tiene_permiso_ruta('/vlm/migracion/' ~ e.codigo) %}
+                <a href="{{ url_for('vlm_consultas.migracion', codigo=e.codigo) }}"><i class="fas fa-rocket"></i> Puesta en marcha</a>
                 {% endif %}
                 {% if e.configurado and e.protocolo == 'modbus_tcp' %}
                 <a href="{{ url_for('vlm_equipos.consola', id_equipo=e.id) }}" class="principal"><i class="fas fa-gamepad"></i> Consola</a>

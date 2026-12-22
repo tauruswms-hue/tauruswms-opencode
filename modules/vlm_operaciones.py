@@ -1,6 +1,8 @@
-"""Operaciones de un VLM con su PLC: guardado de recepciones (fase 2) y picking de pedidos (fase 3).
+"""Operaciones de un VLM con su PLC: guardado de recepciones (fase 2), picking de pedidos (fase 3) e
+inventario (fase 4).
 
-Un documento (guardado `vlm_guardados` o picking `vlm_pickings`) tiene renglones, cada uno en un
+Un documento (guardado `vlm_guardados`, picking `vlm_pickings` o inventario `vlm_inventarios`) tiene
+renglones, cada uno en un
 compartimento de una bandeja. Desde su pantalla el operario elige la boca y "usa el equipo"
 (`iniciar`); desde ahí lo maneja el controlador (vlm_controlador.py), que en cada ciclo llama a
 `coordinar` para cada documento Pendiente con boca:
@@ -10,8 +12,10 @@ compartimento de una bandeja. Desde su pantalla el operario elige la boca y "usa
     enciende en esa estación el LED de origen con el indicador del compartimento
     (`ubicaciones.indicador`) y, en el picking, el LED de destino con el cajón del pedido;
   - con Validar en esa boca confirma el renglón en curso (`vlm.guardar_renglon` con el modo elegido,
-    o `vlm_picking.tomar` con la cantidad reservada) y pasa al siguiente; si no se puede, lo deja en
-    curso y anota el motivo en `aviso`.
+    `vlm_picking.tomar` con la cantidad reservada, o en el inventario "el conteo coincide con el
+    sistema") y pasa al siguiente; si no se puede, lo deja en curso y anota el motivo en `aviso`.
+  - el inventario queda Terminado cuando no le quedan renglones por contar ni bandejas en la boca (el
+    guardado y el picking cambian de estado solos con su último renglón).
 Los botones de cada renglón siguen sirviendo para confirmarlo a mano. `dejar` vuelve al modo manual
 (el controlador apaga los LED). Una boca la usa un documento por vez.
 """
@@ -53,10 +57,42 @@ def _validar_picking(cursor, conn, cabecera, renglon, ahora):
                       cabecera['usuario_plc'] or f"VLM {cabecera['equipo']}", ahora)
 
 
-# tipo -> (tabla, clave, nombre, renglones, validar)
+def _renglones_inventario(cursor, id_documento):
+    """Líneas del inventario; quedan "Contado" si ya se contaron o si el inventario ya no está Abierto."""
+    cursor.execute("""SELECT d.id, u.estante AS bandeja, u.indicador, NULL AS cajon,
+                             CASE WHEN d.stock_contado IS NULL AND ic.estado = 'Abierto' THEN 'Pendiente'
+                                  ELSE 'Contado' END AS estado
+                      FROM vlm_inventarios v
+                      JOIN inventarios_cabecera ic ON ic.id = v.id_inventario
+                      JOIN inventarios_detalle d ON d.id_inventario = v.id_inventario
+                      JOIN ubicaciones u ON u.id = d.id_ubicacion
+                      WHERE v.id_vlm_inventario = %s
+                      ORDER BY u.orden_picking, u.codigo, d.id""", (id_documento,))
+    return cursor.fetchall()
+
+
+def _validar_inventario(cursor, conn, cabecera, renglon, ahora):
+    """Validar = lo que hay coincide con el sistema."""
+    cursor.execute("""UPDATE inventarios_detalle d
+                      JOIN inventarios_cabecera ic ON ic.id = d.id_inventario
+                      SET d.stock_contado = d.stock_sistema, d.fecha_conteo = %s, d.usuario_conteo = %s
+                      WHERE d.id = %s AND d.stock_contado IS NULL AND ic.estado = 'Abierto'""",
+                   (ahora, cabecera['usuario_plc'] or f"VLM {cabecera['equipo']}", renglon['id']))
+    if not cursor.rowcount:
+        raise DatoInvalido('La línea ya se contó o el inventario ya no está Abierto.')
+
+
+def _terminar_inventario(cursor, id_documento):
+    cursor.execute("""UPDATE vlm_inventarios SET estado = 'Terminado', boca = NULL, id_detalle_en_curso = NULL,
+                          estacion_en_curso = NULL WHERE id_vlm_inventario = %s""", (id_documento,))
+
+
+# tipo -> (tabla, clave, nombre, renglones, validar, terminar: al no quedar renglones ni bandejas en la boca)
 DOCUMENTOS = {
-    'guardado': ('vlm_guardados', 'id_guardado', 'guardado', _renglones_guardado, _validar_guardado),
-    'picking': ('vlm_pickings', 'id_picking', 'picking', _renglones_picking, _validar_picking),
+    'guardado': ('vlm_guardados', 'id_guardado', 'guardado', _renglones_guardado, _validar_guardado, None),
+    'picking': ('vlm_pickings', 'id_picking', 'picking', _renglones_picking, _validar_picking, None),
+    'inventario': ('vlm_inventarios', 'id_vlm_inventario', 'inventario', _renglones_inventario, _validar_inventario,
+                   _terminar_inventario),
 }
 
 
@@ -68,7 +104,7 @@ def equipo_conectable(cursor, tenant_id, codigo):
 
 
 def _documento_bloqueado(cursor, tipo, id_documento, tenant_id):
-    tabla, clave, nombre, _, _ = DOCUMENTOS[tipo]
+    tabla, clave, nombre = DOCUMENTOS[tipo][:3]
     cursor.execute(f"""SELECT * FROM {tabla} WHERE {clave} = %s AND (%s IS NULL OR tenant_id = %s)
                        FOR UPDATE""", (id_documento, tenant_id, tenant_id))
     documento = cursor.fetchone()
@@ -81,7 +117,7 @@ def _documento_bloqueado(cursor, tipo, id_documento, tenant_id):
 
 def iniciar(cursor, tipo, id_documento, tenant_id, boca, modo, usuario):
     """El controlador pasa a manejar el documento por la boca elegida. También cambia la boca o el modo."""
-    tabla, clave, _, _, _ = DOCUMENTOS[tipo]
+    tabla, clave = DOCUMENTOS[tipo][:2]
     documento = _documento_bloqueado(cursor, tipo, id_documento, tenant_id)
     equipo = equipo_conectable(cursor, tenant_id, documento['equipo'])
     if not equipo:
@@ -95,7 +131,7 @@ def iniciar(cursor, tipo, id_documento, tenant_id, boca, modo, usuario):
         raise DatoInvalido(f"El equipo {equipo['codigo']} no tiene la boca {boca}.")
     if tipo == 'guardado' and modo not in vlm.MODOS_GUARDADO:
         raise DatoInvalido('Elegí qué hace Validar: vaciar en el compartimento o guardar la caja entera.')
-    for otro_tipo, (otra_tabla, otra_clave, otro_nombre, _, _) in DOCUMENTOS.items():
+    for otro_tipo, (otra_tabla, otra_clave, otro_nombre, *_) in DOCUMENTOS.items():
         cursor.execute(f"""SELECT numero FROM {otra_tabla}
                            WHERE equipo = %s AND boca = %s AND estado = 'Pendiente' AND {otra_clave} <> %s
                              AND (%s IS NULL OR tenant_id = %s)""",
@@ -117,7 +153,7 @@ def iniciar(cursor, tipo, id_documento, tenant_id, boca, modo, usuario):
 
 def dejar(cursor, tipo, id_documento, tenant_id):
     """Vuelve al modo manual: el controlador deja de pedir bandejas y apaga los LED."""
-    tabla, clave, _, _, _ = DOCUMENTOS[tipo]
+    tabla, clave = DOCUMENTOS[tipo][:2]
     _documento_bloqueado(cursor, tipo, id_documento, tenant_id)
     cursor.execute(f"""UPDATE {tabla} SET boca = NULL, id_detalle_en_curso = NULL, estacion_en_curso = NULL,
                            aviso = NULL WHERE {clave} = %s""", (id_documento,))
@@ -154,7 +190,7 @@ def coordinar(cursor, conn, equipo, estado, bandejas, validaciones, ahora):
     guardar bandejas. Devuelve {registro del PLC: valor} de los LED que tienen que quedar encendidos.
     """
     documentos = []
-    for tipo, (tabla, clave, _, _, _) in DOCUMENTOS.items():
+    for tipo, (tabla, clave, *_) in DOCUMENTOS.items():
         cursor.execute(f"""SELECT *, {clave} AS id_documento FROM {tabla}
                            WHERE equipo = %s AND boca IS NOT NULL AND estado = 'Pendiente'
                              AND (%s IS NULL OR tenant_id = %s) ORDER BY {clave} FOR UPDATE""",
@@ -168,7 +204,7 @@ def coordinar(cursor, conn, equipo, estado, bandejas, validaciones, ahora):
     en_cola = list(cursor.fetchall())
     con_indicador = equipo.get('indicador') != 'ninguno'
     for tipo, d in documentos:
-        tabla, clave, _, renglones_de, _ = DOCUMENTOS[tipo]
+        tabla, clave, _, renglones_de, _, terminar = DOCUMENTOS[tipo]
         boca = d['boca']
         datos = estado['bocas'].get(boca)
         if datos is None:
@@ -226,6 +262,9 @@ def coordinar(cursor, conn, equipo, estado, bandejas, validaciones, ahora):
             en_cola.append({'tipo': 'traer', 'boca': boca, 'valor': numero})
             lugar -= 1
 
+        if terminar and not pendientes and not any(b in del_documento for b in en_boca.values()):
+            terminar(cursor, d['id_documento'])
+            continue
         nuevo = (actual['id'] if actual else None, estacion if actual else None, aviso)
         if nuevo != (d['id_detalle_en_curso'], d['estacion_en_curso'], d['aviso']):
             cursor.execute(f"""UPDATE {tabla} SET id_detalle_en_curso = %s, estacion_en_curso = %s, aviso = %s

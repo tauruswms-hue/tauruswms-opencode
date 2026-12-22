@@ -86,7 +86,8 @@ def listar():
 def crear_inventario(cursor, tenant_id, usuario, descripcion=None, ubicaciones=None, material=None, origen='manual'):
     """Crea un inventario Abierto con las posiciones de stock del alcance. Devuelve (numero, id, posiciones).
 
-    Alcance: todas las posiciones con stock, las de `ubicaciones` (ids) o las de `material` (id).
+    Alcance: todas las posiciones con stock, las de `ubicaciones` (ids), las de `material` (id), o las
+    de ese material en esas ubicaciones.
     `origen`: 'manual' o 'ciclico' (conteo cíclico, modules/conteo_ciclico.py). Devuelve None si
     no hay posiciones. No hace commit.
     """
@@ -95,7 +96,7 @@ def crear_inventario(cursor, tenant_id, usuario, descripcion=None, ubicaciones=N
     if material:
         where_extra += " AND sc.Material = %s"
         params.append(int(material))
-    elif ubicaciones:
+    if ubicaciones:
         where_extra += f" AND sc.Ubicacion IN ({in_clause_sql(ubicaciones)})"
         params.extend(int(x) for x in ubicaciones)
     cursor.execute(f"""

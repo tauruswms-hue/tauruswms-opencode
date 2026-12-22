@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Puesta en marcha {{ equipo.codigo }}{% endblock %}
+
+{% block content %}
+<style>
+.vmg { padding: 20px; max-width: 1100px; }
+.vmg-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vmg-header h1 { margin: 0; font-size: 1.5rem; }
+.vmg-header h1 small { font-size: .9rem; color: #666; font-weight: normal; }
+.vmg-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vmg-acciones a { padding: 7px 12px; border-radius: 4px; text-decoration: none; color: white; font-size: .88rem; }
+.vmg-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.vmg-card h2 { margin: 0; padding: 12px 16px; font-size: 1.05rem; color: #4a235a; border-bottom: 1px solid #f0f0f0; }
+.vmg-pasos { list-style: none; margin: 0; padding: 4px 16px 10px; }
+.vmg-pasos li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid #f5f5f5; }
+.vmg-pasos li:last-child { border-bottom: none; }
+.vmg-pasos i { font-size: 1.1rem; margin-top: 2px; }
+.vmg-pasos .ok i { color: #27ae60; } .vmg-pasos .aviso i { color: #f39c12; } .vmg-pasos .falta i { color: #c0392b; }
+.vmg-pasos span { color: #555; font-size: .86rem; grid-column: 2; overflow-wrap: anywhere; }
+.vmg-cuerpo { padding: 12px 16px; font-size: .9rem; color: #444; }
+.vmg-cuerpo code { background: #f6f2f8; padding: 1px 5px; border-radius: 3px; }
+.vmg-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.vmg-form input[type=file] { max-width: 100%; }
+.vmg-form button { border: none; color: white; padding: 9px 14px; border-radius: 4px; cursor: pointer; }
+.vmg-resultado { margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: .88rem; }
+.vmg-resultado.ok { background: #e8f6ef; color: #1e5e3a; }
+.vmg-resultado.mal { background: #fdecea; color: #922b21; }
+.vmg-resultado ul { margin: 6px 0 0; padding-left: 18px; max-height: 260px; overflow: auto; }
+@media (max-width: 768px) { .vmg { padding: 10px; } .vmg-form button { flex: 1 1 100%; } }
+</style>
+<div class="vmg">
+    <div class="vmg-header header-actions">
+        <h1><i class="fas fa-rocket"></i> Puesta en marcha {{ equipo.codigo }} <small>{{ equipo.nombre }}</small></h1>
+        <div class="vmg-acciones">
+            <a href="{{ url_for('vlm_equipos.listar') }}" style="background:#7f8c8d;"><i class="fas fa-arrow-left"></i> VLM / Carruseles</a>
+            <a href="{{ url_for('vlm_consultas.consultas', codigo=equipo.codigo) }}" style="background:#6c3483;"><i class="fas fa-chart-bar"></i> Consultas</a>
+        </div>
+    </div>
+
+    <section class="vmg-card" aria-label="Lista de puesta en marcha">
+        <h2><i class="fas fa-tasks"></i> Qué falta para operar el equipo</h2>
+        <ul class="vmg-pasos">
+            {% for estado, titulo, detalle in pasos %}
+            <li class="{{ estado }}"><i class="fas {{ {'ok': 'fa-check-circle', 'aviso': 'fa-exclamation-circle', 'falta': 'fa-times-circle'}[estado] }}"
+                   aria-label="{{ {'ok': 'Listo', 'aviso': 'Revisar', 'falta': 'Falta'}[estado] }}"></i>
+                <strong>{{ titulo }}</strong><span>{{ detalle }}</span></li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="vmg-card" aria-label="Migración desde VICS">
+        <h2><i class="fas fa-file-import"></i> Migración desde VICS</h2>
+        <div class="vmg-cuerpo">
+            <p style="margin-top:0;">Cargá el stock inicial y el LED de cada compartimento desde un archivo (CSV, XLSX o JSON) exportado de VICS, con
+                una fila por compartimento y material. Columnas: {% for c in columnas %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+                <code>bandeja</code> y <code>compartimento</code> son los números (B03-C02 = 3 y 2); <code>material</code> es el código en Taurus;
+                <code>lote</code>, <code>vencimiento</code>, <code>tipo_stock</code> e <code>indicador</code> (LED) son opcionales. Una fila sin cantidad
+                solo carga el LED.</p>
+            <p>Primero tocá <strong>Revisar</strong>: no cambia nada y lista los errores. <strong>Importar</strong> carga todo o nada, solo en
+                compartimentos vacíos; el stock queda en el contenedor de cada compartimento.</p>
+            {% if tiene_permiso_ruta('/vlm/migracion/' ~ equipo.codigo) %}
+            <form class="vmg-form" method="post" enctype="multipart/form-data" action="{{ url_for('vlm_consultas.migracion', codigo=equipo.codigo) }}">
+                <label for="vmg-archivo" style="font-size:.85rem;">Archivo</label>
+                <input type="file" id="vmg-archivo" name="archivo" accept=".csv,.xlsx,.json" required>
+                <button type="submit" name="accion" value="revisar" style="background:#2e86c1;"><i class="fas fa-search"></i> Revisar</button>
+                <button type="submit" name="accion" value="importar" style="background:#6c3483;"
+                        onclick="return confirm('¿Importar el stock y los LED del archivo? Se hace todo o nada.');"><i class="fas fa-upload"></i> Importar</button>
+            </form>
+            {% endif %}
+            {% if resultado %}
+            <div class="vmg-resultado {{ 'mal' if resultado.errores else 'ok' }}" role="{{ 'alert' if resultado.errores else 'status' }}">
+                <strong>{{ resultado.filas }} fila(s):</strong> {{ resultado.stock }} posición(es) de stock
+                ({{ '{:,.4f}'.format(resultado.unidades|float).rstrip('0').rstrip('.').replace(',', '.') }} u.) y {{ resultado.leds }} LED.
+                {% if resultado.errores %}
+                No se importó nada: corregí {{ resultado.errores|length }} error(es).
+                <ul>
+                    {% for fila, motivo in resultado.errores[:200] %}<li>{% if fila %}Fila {{ fila }}: {% endif %}{{ motivo }}</li>{% endfor %}
+                </ul>
+                {% elif not resultado.aplicar %}Está todo bien: tocá <strong>Importar</strong> con el mismo archivo.{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

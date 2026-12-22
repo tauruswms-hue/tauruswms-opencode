@@ -1,0 +1,19 @@
+{# Estilos del panel "usar el equipo" de las pantallas del VLM (modules/vlm_operaciones.py). Se incluye dentro de <style>. #}
+.vlm-plc { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px;
+    border-left: 4px solid #2e86c1; }
+.vlm-plc-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.vlm-plc-cab h3 { margin: 0; font-size: 1rem; color: #1b4f72; }
+.vlm-plc-conexion { font-size: .85rem; padding: 2px 10px; border-radius: 10px; background: #fdecea; color: #922b21; }
+.vlm-plc-conexion.ok { background: #e8f6ef; color: #1e7a46; }
+.vlm-plc-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin-top: 8px; }
+.vlm-plc-form label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: #555; min-width: 0; }
+.vlm-plc-form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; }
+.vlm-plc-form button { border: none; border-radius: 4px; padding: 8px 14px; cursor: pointer; color: white; font-size: .88rem; }
+.vlm-plc-texto { margin: 8px 0 0; font-size: .88rem; color: #444; }
+.vlm-plc-aviso { margin-top: 8px; padding: 8px 10px; border-radius: 4px; background: #fdecea; color: #922b21; font-size: .88rem; }
+.vlm-plc-bandeja { font-size: .82rem; font-weight: bold; color: #1b4f72; background: #eaf2f8; padding: 2px 10px; border-radius: 10px; }
+.vlm-plc-bandeja:empty { display: none; }
+.vlm-renglon.en-curso { background: #fef9e7; box-shadow: inset 4px 0 0 #f1c40f; }
+.vlm-en-curso { display: none; grid-column: 1 / -1; font-size: .85rem; font-weight: bold; color: #7d6608; }
+.vlm-renglon.en-curso .vlm-en-curso { display: block; }
+@media (max-width: 768px) { .vlm-plc-form label, .vlm-plc-form button { flex: 1 1 100%; } }

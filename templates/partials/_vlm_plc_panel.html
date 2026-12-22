@@ -1,0 +1,27 @@
+{# Panel "usar el equipo" de una pantalla del VLM. Espera: equipo (vlm_equipos), con_plc (vlm_operaciones.estado_pantalla),
+   plc_texto_activo / plc_texto_inactivo. Los botones los maneja partials/_vlm_plc_script.html. #}
+<section class="vlm-plc" id="vlm-plc" aria-label="Usar el equipo">
+    <div class="vlm-plc-cab">
+        <h3><i class="fas fa-plug"></i> {{ equipo.nombre }} ({{ equipo.codigo }})</h3>
+        <span id="plc-conexion" class="vlm-plc-conexion{% if con_plc.conexion.conectado %} ok{% endif %}">{{ con_plc.conexion.texto }}</span>
+    </div>
+    <p class="vlm-plc-texto">{% if con_plc.boca %}Boca {{ con_plc.boca }}. {{ plc_texto_activo }}{% else %}{{ plc_texto_inactivo }}{% endif %}</p>
+    <div class="vlm-plc-form">
+        {% if (equipo.bocas or 1) > 1 %}
+        <label>Boca
+            <select id="plc-boca">
+                {% for b in range(1, (equipo.bocas or 1) + 1) %}
+                <option value="{{ b }}" {% if con_plc.boca == b %}selected{% endif %}>Boca {{ b }}</option>
+                {% endfor %}
+            </select></label>
+        {% endif %}
+        {% if not con_plc.boca or (equipo.bocas or 1) > 1 %}
+        <button type="button" id="plc-iniciar" style="background:#2e86c1;">
+            <i class="fas fa-play"></i> {{ 'Cambiar de boca' if con_plc.boca else 'Usar el equipo' }}</button>
+        {% endif %}
+        {% if con_plc.boca %}
+        <button type="button" id="plc-dejar" style="background:#7f8c8d;"><i class="fas fa-hand-paper"></i> Seguir a mano</button>
+        {% endif %}
+    </div>
+    <div id="plc-aviso" class="vlm-plc-aviso" role="alert" {% if not con_plc.aviso %}hidden{% endif %}>{{ con_plc.aviso or '' }}</div>
+</section>

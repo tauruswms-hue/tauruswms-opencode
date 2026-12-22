@@ -86,7 +86,7 @@ def empresa():
     wms.rollback()
     cw.execute("DELETE FROM vlm_pickings WHERE tenant_id = %s", (tid,))
     cw.execute("DELETE FROM vlm_equipos WHERE tenant_id = %s", (tid,))
-    for tabla in ('stock_movimientos', 'pedidos_picking', 'pedidos_detalle', 'pedidos_cabecera', 'stockcontable',
+    for tabla in ('inventarios_cabecera', 'stock_movimientos', 'pedidos_picking', 'pedidos_detalle', 'pedidos_cabecera', 'stockcontable',
                   'clientes', 'transportes', 'materiales', 'ubicaciones', 'tipos_almacenamiento', 'tipoubicacion'):
         cw.execute(f"DELETE FROM {tabla} WHERE tenant_id = %s", (tid,))
     wms.commit()

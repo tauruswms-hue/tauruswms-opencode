@@ -117,7 +117,7 @@ BASES = [
             {'id': 'inventarios', 'titulo': 'Inventarios',
              'desc': 'Los conteos físicos: una cabecera por inventario y un renglón por cada material contado en '
                      'cada ubicación.',
-             'tablas': ['inventarios_cabecera', 'inventarios_detalle']},
+             'tablas': ['inventarios_cabecera', 'inventarios_detalle', 'vlm_inventarios']},
         ],
         'notas': """
         <h2>Para tener en cuenta</h2>

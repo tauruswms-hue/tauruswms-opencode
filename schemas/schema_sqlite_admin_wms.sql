@@ -190,6 +190,12 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/pr
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/consola/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/comando/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/indicador/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/consultas/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/mover/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/inventario');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/inventario/ver/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/inventario/crear');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/inventario/equipo/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/ver/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/crear');
@@ -309,6 +315,9 @@ INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas'
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/consola/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/consultas/*');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/inventario');
+INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/inventario/ver/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/picking');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/picking/ver/*');
 INSERT OR IGNORE INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido');
@@ -968,6 +977,27 @@ CREATE TABLE IF NOT EXISTS "vlm_pickings_detalle" (
 CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_picking" ON "vlm_pickings_detalle" ("id_picking");
 CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_pedido" ON "vlm_pickings_detalle" ("id_pedido");
 CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_tenant" ON "vlm_pickings_detalle" ("tenant_id");
+
+-- --- vlm_inventarios ---;
+CREATE TABLE IF NOT EXISTS "vlm_inventarios" (
+    "id_vlm_inventario" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_inventario" INTEGER NOT NULL,
+    "numero" TEXT NOT NULL,
+    "equipo" TEXT NOT NULL,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario_creacion" TEXT,
+    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
+    "boca" INTEGER,
+    "usuario_plc" TEXT,
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" TEXT,
+    "tenant_id" INTEGER,
+    UNIQUE ("id_inventario"),
+    FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_equipo_estado" ON "vlm_inventarios" ("equipo", "estado");
+CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_tenant" ON "vlm_inventarios" ("tenant_id");
 
 -- --- vlm_equipos ---;
 CREATE TABLE IF NOT EXISTS "vlm_equipos" (
