@@ -17,7 +17,7 @@ Modelo:
     queda Confirmado y la recepción Confirmada.
 
 Con un equipo conectado a su PLC, el guardado lo puede manejar el controlador: trae las bandejas,
-enciende el LED del compartimento y confirma cada renglón con Validar (modules/vlm_guardado_plc.py).
+enciende el LED del compartimento y confirma cada renglón con Validar (modules/vlm_operaciones.py).
 """
 
 import re

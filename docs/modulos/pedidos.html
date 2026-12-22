@@ -126,11 +126,18 @@
         (grupo Pedidos; la migración <code>add_pedidos_preparacion_permiso.sql</code> lo da a los roles que tienen
         <code>/pedidos/preparar_masivo</code>).</p>
 
+        <h3 id="picking-en-vlm">Picking en VLM</h3>
+        <p>Un pedido en Trabajo también se puede preparar desde un VLM o carrusel, junto con otros
+        (<code>/vlm/picking</code>, <code>modules/vlm_picking.py</code>; ver
+        <a href="../integraciones/vlm.html#picking-de-pedidos">VLM y carruseles</a>). Lo reservado ahí se descuenta de lo
+        pendiente en esta pantalla (<code>reservado_vlm</code>), y mientras haya renglones por tomar el pedido no pasa a
+        Preparado ni se puede terminar con faltantes.</p>
+
         <h3>Cambiar ruta o transporte</h3>
         <p>Cambia la ruta, el transporte o ambos en todos los pedidos seleccionados.</p>
 
         <h3>Anular</h3>
-        <p>El botón por fila anula pedidos Pendientes; el botón «Eliminar marcados» anula varios a la vez. También se puede anular un pedido en Trabajo mientras no tenga una OMC pendiente o confirmada ni picking registrado. El pedido no se borra: queda en estado Anulado. Los pedidos que no cumplen la regla se informan y no se modifican.</p>
+        <p>El botón por fila anula pedidos Pendientes; el botón «Eliminar marcados» anula varios a la vez. También se puede anular un pedido en Trabajo mientras no tenga una OMC pendiente o confirmada, picking registrado ni renglones por tomar en un picking del VLM. El pedido no se borra: queda en estado Anulado. Los pedidos que no cumplen la regla se informan y no se modifican.</p>
 
         <h2>Documento de picking</h2>
         <div class="tabla-scroll">

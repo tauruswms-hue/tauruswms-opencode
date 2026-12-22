@@ -106,8 +106,10 @@ BASES = [
              'tablas': ['recepciones_cabecera', 'recepciones_detalle', 'vlm_guardados', 'vlm_guardados_detalle', 'vlm_equipos', 'vlm_estado', 'vlm_comandos']},
             {'id': 'pedidos', 'titulo': 'Pedidos',
              'desc': 'Lo que piden los clientes: una cabecera por pedido (cliente, clase, ruta y transporte) y un '
-                     'renglón de detalle por material.',
-             'tablas': ['clases_pedido', 'pedidos_cabecera', 'pedidos_detalle', 'pedidos_picking']},
+                     'renglón de detalle por material. Si se preparan desde un VLM o carrusel, el picking del '
+                     'equipo junta varios pedidos (uno por cajón) y reserva lo que toma de cada compartimento.',
+             'tablas': ['clases_pedido', 'pedidos_cabecera', 'pedidos_detalle', 'pedidos_picking', 'vlm_pickings',
+                        'vlm_pickings_pedidos', 'vlm_pickings_detalle']},
             {'id': 'omc', 'titulo': 'Órdenes de movimiento (OMC)',
              'desc': 'Los traslados dentro del depósito: cada orden va de una ubicación a otra y puede originarse en '
                      'una recepción (guardado) o en un pedido (preparación).',

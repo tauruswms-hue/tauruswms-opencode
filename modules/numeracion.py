@@ -27,6 +27,7 @@ DOCUMENTOS = {
     'omc': ('omc', 'numero', 'OMC'),
     'inventario': ('inventarios_cabecera', 'numero', 'INV'),
     'guardado_vlm': ('vlm_guardados', 'numero', 'GVL'),
+    'picking_vlm': ('vlm_pickings', 'numero', 'PVL'),
 }
 
 INTENTOS = 10

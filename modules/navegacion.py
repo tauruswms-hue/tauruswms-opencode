@@ -76,6 +76,14 @@ NAVEGACION = (
                 'palabras_clave': 'recepciones ingreso entrada mercaderia',
             },
             {
+                'clave': 'vlm_picking',
+                'etiqueta': 'Picking en VLM',
+                'icono': 'fas fa-th',
+                'ruta': '/vlm/picking',
+                'endpoint': 'vlm_picking.listar',
+                'palabras_clave': 'picking vlm carrusel multipedido cajones preparar pedidos bandejas',
+            },
+            {
                 'clave': 'despacho',
                 'etiqueta': 'Despacho',
                 'icono': 'fas fa-truck-loading',

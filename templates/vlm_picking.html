@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Picking en VLM{% endblock %}
+
+{% block content %}
+<style>
+.vpk { padding: 20px; }
+.vpk-header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.vpk-header h1 { margin: 0; }
+.vpk-intro { color: #555; font-size: .9rem; margin: 0 0 16px; max-width: 900px; }
+.vpk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
+.vpk-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 0; }
+.vpk-card h2 { margin: 0; padding: 12px 14px; font-size: 1.05rem; color: #4a235a; border-bottom: 1px solid #f0f0f0; }
+.vpk-form { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.vpk-form label.campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #555; }
+.vpk-form select { padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; }
+.vpk-pedidos { max-height: 420px; overflow: auto; border: 1px solid #eee; border-radius: 6px; }
+.vpk-pedido { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+    padding: 8px 10px; border-bottom: 1px solid #f4f4f4; cursor: pointer; }
+.vpk-pedido:last-child { border-bottom: none; }
+.vpk-pedido input { width: 18px; height: 18px; }
+.vpk-pedido strong { overflow-wrap: anywhere; }
+.vpk-pedido small { display: block; color: #777; font-size: .8rem; overflow-wrap: anywhere; }
+.vpk-cajon { font-size: .78rem; font-weight: bold; color: white; background: #6c3483; border-radius: 10px; padding: 2px 9px; white-space: nowrap; }
+.vpk-cajon:empty { display: none; }
+.vpk-form button { border: none; color: white; background: #6c3483; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+.vpk-form button:disabled { opacity: .55; cursor: not-allowed; }
+.vpk-resumen { font-size: .85rem; color: #555; }
+.vpk-vacio { padding: 24px 14px; text-align: center; color: #666; font-size: .9rem; }
+.vpk-lista { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.vpk-lista th, .vpk-lista td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.vpk-lista th { background: #faf7fb; color: #4a235a; font-size: .8rem; }
+.vpk-estado { padding: 2px 10px; border-radius: 10px; font-size: .75rem; color: white; }
+@media (max-width: 900px) {
+    .vpk { padding: 10px; }
+    .vpk-cols { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<div class="vpk">
+    <div class="vpk-header header-actions">
+        <h1><i class="fas fa-th"></i> Picking en VLM</h1>
+    </div>
+    <p class="vpk-intro">Prepará uno o varios pedidos en Trabajo desde un VLM o carrusel. Cada pedido va a un
+        <strong>cajón</strong> (en el orden en que los elegís) y lo que le falta preparar queda reservado en los
+        compartimentos del equipo. Después se toma bandeja por bandeja: a mano o con el equipo, que trae las bandejas
+        y enciende la luz del compartimento y la del cajón.</p>
+
+    <div class="vpk-cols">
+        <section class="vpk-card" aria-label="Nuevo picking">
+            <h2><i class="fas fa-plus-circle"></i> Nuevo picking</h2>
+            {% if not equipos %}
+            <p class="vpk-vacio">No hay ningún VLM o carrusel activo con compartimentos.</p>
+            {% elif not pedidos %}
+            <p class="vpk-vacio">No hay pedidos en Trabajo con algo por preparar (o ya están en un picking).</p>
+            {% else %}
+            <form class="vpk-form" method="post" action="{{ url_for('vlm_picking.crear_ruta') }}" id="form-picking">
+                <label class="campo">Equipo
+                    <select name="equipo" required>
+                        {% for e in equipos %}
+                        <option value="{{ e.equipo }}">{{ e.equipo }}{% if e.nombre %} — {{ e.nombre }}{% endif %}</option>
+                        {% endfor %}
+                    </select></label>
+                <div>
+                    <div class="vpk-resumen" id="vpk-resumen" aria-live="polite">Elegí los pedidos (hasta {{ max_pedidos }}).</div>
+                    <div class="vpk-pedidos" role="group" aria-label="Pedidos en Trabajo">
+                        {% for p in pedidos %}
+                        <label class="vpk-pedido">
+                            <input type="checkbox" name="pedidos" value="{{ p.id_pedido }}">
+                            <span><strong>{{ p.nro_pedido }}</strong> — {{ p.cliente_nombre }}
+                                <small>{{ p.renglones_pendientes }} renglón(es) por preparar{% if p.transporte_nombre %} · {{ p.transporte_nombre }}{% endif %}{% if p.fecha_pedido %} · {{ p.fecha_pedido.strftime('%d/%m/%Y') }}{% endif %}</small></span>
+                            <span class="vpk-cajon" data-cajon></span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <button type="submit" id="vpk-crear" disabled><i class="fas fa-play"></i> Crear picking</button>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="vpk-card" aria-label="Pickings">
+            <h2><i class="fas fa-list"></i> Pickings</h2>
+            {% if pickings %}
+            <div class="table-responsive">
+                <table class="vpk-lista">
+                    <thead><tr><th scope="col">Número</th><th scope="col">Equipo</th><th scope="col">Estado</th>
+                        <th scope="col">Pedidos</th><th scope="col">Renglones</th><th scope="col">Creado</th></tr></thead>
+                    <tbody>
+                    {% for k in pickings %}
+                    <tr>
+                        <td><a href="{{ url_for('vlm_picking.ver', id_picking=k.id_picking) }}">{{ k.numero }}</a></td>
+                        <td>{{ k.equipo }}{% if k.boca %} · boca {{ k.boca }}{% endif %}</td>
+                        <td><span class="vpk-estado" style="background:{{ {'Pendiente': '#f39c12', 'Terminado': '#27ae60'}.get(k.estado, '#95a5a6') }};">{{ k.estado }}</span></td>
+                        <td>{{ k.pedidos }}</td>
+                        <td>{{ k.tomados }} de {{ k.renglones }}</td>
+                        <td>{{ k.fecha_creacion.strftime('%d/%m %H:%M') if k.fecha_creacion else '' }} · {{ k.usuario_creacion or '' }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="vpk-vacio">Todavía no hay pickings en los últimos 30 días.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+<script>
+(function () {
+    const form = document.getElementById('form-picking');
+    if (!form) return;
+    const MAX = {{ max_pedidos }};
+    const orden = [];
+    function actualizar() {
+        form.querySelectorAll('.vpk-pedido').forEach(function (fila) {
+            const valor = fila.querySelector('input').value;
+            const i = orden.indexOf(valor);
+            fila.querySelector('[data-cajon]').textContent = i >= 0 ? 'Cajón ' + (i + 1) : '';
+        });
+        document.getElementById('vpk-resumen').textContent = orden.length
+            ? orden.length + ' pedido(s) elegido(s): cada uno va al cajón que indica.'
+            : 'Elegí los pedidos (hasta ' + MAX + ').';
+        document.getElementById('vpk-crear').disabled = !orden.length;
+    }
+    form.addEventListener('change', function (e) {
+        if (!e.target.matches('input[name="pedidos"]')) return;
+        const i = orden.indexOf(e.target.value);
+        if (e.target.checked && i < 0) {
+            if (orden.length >= MAX) { e.target.checked = false; alert('Un picking lleva hasta ' + MAX + ' pedidos.'); return; }
+            orden.push(e.target.value);
+        } else if (!e.target.checked && i >= 0) {
+            orden.splice(i, 1);
+        }
+        actualizar();
+    });
+    form.addEventListener('submit', function () {
+        // Los pedidos se mandan en el orden en que se eligieron (= cajones)
+        form.querySelectorAll('input[name="pedidos"]').forEach(function (c) { c.disabled = true; });
+        orden.forEach(function (valor) {
+            const oculto = document.createElement('input');
+            oculto.type = 'hidden'; oculto.name = 'pedidos'; oculto.value = valor;
+            form.appendChild(oculto);
+        });
+        document.getElementById('vpk-crear').disabled = true;
+    });
+})();
+</script>
+{% endblock %}

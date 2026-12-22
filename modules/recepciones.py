@@ -13,7 +13,7 @@ from flask import (
     url_for,
 )
 
-from modules import vlm, vlm_equipos, vlm_guardado_plc
+from modules import vlm, vlm_operaciones
 from modules.auditoria import registrar_movimiento
 from modules.batch_utils import (
     DatoInvalido,
@@ -1157,17 +1157,17 @@ def guardado_vlm(id_recepcion, id_guardado):
             if not cabecera or cabecera['id_recepcion'] != id_recepcion:
                 flash("El guardado no existe.", "danger")
                 return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
-            equipo = vlm_guardado_plc.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
-            con_plc = _estado_guardado_plc(cursor, cabecera, tenant_id, equipo) if equipo else None
+            equipo = vlm_operaciones.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
+            con_plc = _estado_guardado_plc(cursor, cabecera, equipo) if equipo else None
         return render_template('recepciones_vlm.html', guardado=cabecera, bandejas=bandejas, equipo=equipo,
-                               con_plc=con_plc, modos=vlm_guardado_plc.MODOS_VALIDAR)
+                               con_plc=con_plc, modos=vlm_operaciones.MODOS_VALIDAR)
     finally:
         conn.close()
 
 
-def _estado_guardado_plc(cursor, cabecera, tenant_id, equipo):
-    conexion = vlm_equipos.resumen_conexion(equipo, vlm_equipos.fila_estado(cursor, equipo['id']))
-    return vlm_guardado_plc.estado_pantalla(cursor, cabecera, tenant_id, equipo, conexion)
+def _estado_guardado_plc(cursor, cabecera, equipo):
+    return vlm_operaciones.estado_pantalla(cursor, 'guardado', cabecera, equipo,
+                                           vlm_operaciones.conexion(cursor, equipo))
 
 
 def _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id):
@@ -1187,10 +1187,10 @@ def guardado_vlm_estado(id_recepcion, id_guardado):
     try:
         with conn.cursor() as cursor:
             cabecera = _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id)
-            equipo = vlm_guardado_plc.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
+            equipo = vlm_operaciones.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
             if not equipo:
                 return jsonify({'ok': False, 'msg': 'El equipo no está conectado a su PLC.'}), 400
-            return jsonify({'ok': True, **_estado_guardado_plc(cursor, cabecera, tenant_id, equipo)})
+            return jsonify({'ok': True, **_estado_guardado_plc(cursor, cabecera, equipo)})
     except DatoInvalido as e:
         return jsonify({'ok': False, 'msg': str(e)}), 404
     finally:
@@ -1207,10 +1207,10 @@ def guardado_vlm_equipo(id_recepcion, id_guardado):
         with conn.cursor() as cursor:
             _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id)
             if d.get('accion') == 'dejar':
-                vlm_guardado_plc.dejar(cursor, id_guardado, tenant_id)
+                vlm_operaciones.dejar(cursor, 'guardado', id_guardado, tenant_id)
             else:
-                vlm_guardado_plc.iniciar(cursor, id_guardado, tenant_id, d.get('boca'), str(d.get('modo') or ''),
-                                         session.get('nombre', 'sistema'))
+                vlm_operaciones.iniciar(cursor, 'guardado', id_guardado, tenant_id, d.get('boca'),
+                                        str(d.get('modo') or ''), session.get('nombre', 'sistema'))
         conn.commit()
         return jsonify({'ok': True})
     except DatoInvalido as e:

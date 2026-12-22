@@ -93,6 +93,7 @@ from modules.transportes import transportes_bp
 from modules.ubicaciones import ubicaciones_bp
 from modules.unidades import unidades_bp
 from modules.vlm_equipos import vlm_equipos_bp
+from modules.vlm_picking import vlm_picking_bp
 from modules.zonas import zonas_bp
 
 app = Flask(__name__)
@@ -114,6 +115,7 @@ app.register_blueprint(recepciones_bp)
 app.register_blueprint(zonas_bp)
 app.register_blueprint(tipos_almacenamiento_bp)
 app.register_blueprint(vlm_equipos_bp)
+app.register_blueprint(vlm_picking_bp)
 app.register_blueprint(omc_bp)
 app.register_blueprint(inventario_bp)
 app.register_blueprint(despacho_bp)

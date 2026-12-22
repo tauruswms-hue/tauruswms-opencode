@@ -156,7 +156,7 @@
 <script>
 (function () {
     const BASE = {{ url_for('recepciones.guardado_vlm', id_recepcion=guardado.id_recepcion or 0, id_guardado=guardado.id_guardado)|tojson }};
-    const guardados = {{ con_plc.guardados|tojson }}.join(',');
+    const hechos = {{ con_plc.hechos|tojson }}.join(',');
     function enviar(datos, boton) {
         boton.disabled = true;
         fetch(BASE + '/equipo', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)})
@@ -178,7 +178,7 @@
     function actualizar() {
         fetch(BASE + '/estado').then(r => r.json()).then(function (e) {
             if (!e.ok) return;
-            if (e.estado !== 'Pendiente' || e.guardados.join(',') !== guardados) { location.reload(); return; }
+            if (e.estado !== 'Pendiente' || e.hechos.join(',') !== hechos) { location.reload(); return; }
             const conexion = document.getElementById('plc-conexion');
             if (conexion) { conexion.textContent = e.conexion.texto; conexion.classList.toggle('ok', e.conexion.conectado); }
             document.querySelectorAll('.vlm-renglon').forEach(function (fila) {

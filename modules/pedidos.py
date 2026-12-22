@@ -601,7 +601,8 @@ def guardar():
 
 
 def _pedido_anulable(cursor, pedido):
-    """Pendiente, o Trabajo sin una OMC pendiente/confirmada ni picking registrado (que dejó stock en el muelle)."""
+    """Pendiente, o Trabajo sin una OMC pendiente/confirmada, picking registrado (que dejó stock en el muelle) ni
+    renglones por tomar en un picking del VLM (con stock reservado)."""
     if pedido['estado'] == 'Pendiente':
         return True
     if pedido['estado'] == 'Trabajo':
@@ -610,6 +611,10 @@ def _pedido_anulable(cursor, pedido):
         if cursor.fetchone()['n']:
             return False
         cursor.execute("SELECT COUNT(*) AS n FROM pedidos_picking WHERE id_pedido = %s", (pedido['id_pedido'],))
+        if cursor.fetchone()['n']:
+            return False
+        cursor.execute("""SELECT COUNT(*) AS n FROM vlm_pickings_detalle WHERE id_pedido = %s AND estado = 'Pendiente'""",
+                       (pedido['id_pedido'],))
         return cursor.fetchone()['n'] == 0
     return False
 

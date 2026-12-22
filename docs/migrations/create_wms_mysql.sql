@@ -565,6 +565,71 @@ CREATE TABLE `vlm_guardados_detalle` (
 CREATE INDEX `idx_vlm_det_guardado` ON `vlm_guardados_detalle` (`id_guardado`);
 CREATE INDEX `idx_vlm_det_tenant` ON `vlm_guardados_detalle` (`tenant_id`);
 
+-- --- vlm_pickings ---;
+CREATE TABLE `vlm_pickings` (
+    `id_picking` int AUTO_INCREMENT PRIMARY KEY,
+    `numero` varchar(20) NOT NULL,
+    `equipo` varchar(20) NOT NULL,
+    `estado` ENUM('Pendiente','Terminado','Anulado') NOT NULL DEFAULT 'Pendiente',
+    `usuario_creacion` varchar(100),
+    `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `usuario_fin` varchar(100),
+    `fecha_fin` datetime,
+    `boca` int,
+    `usuario_plc` varchar(100),
+    `id_detalle_en_curso` int,
+    `estacion_en_curso` int,
+    `aviso` varchar(500),
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_pickings_numero_tenant` (`numero`, `tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_pickings_equipo_estado` ON `vlm_pickings` (`equipo`, `estado`);
+CREATE INDEX `idx_vlm_pickings_tenant` ON `vlm_pickings` (`tenant_id`);
+
+-- --- vlm_pickings_pedidos ---;
+CREATE TABLE `vlm_pickings_pedidos` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `id_picking` int NOT NULL,
+    `id_pedido` int NOT NULL,
+    `cajon` int NOT NULL,
+    `contenedor` varchar(10) NOT NULL,
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_pkp_cajon` (`id_picking`, `cajon`),
+    UNIQUE KEY `uk_vlm_pkp_pedido` (`id_picking`, `id_pedido`),
+    CONSTRAINT `fk_vlm_pickings_pedidos_id_picking` FOREIGN KEY (`id_picking`) REFERENCES `vlm_pickings` (`id_picking`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_pickings_pedidos_id_pedido` FOREIGN KEY (`id_pedido`) REFERENCES `pedidos_cabecera` (`id_pedido`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_pkp_pedido` ON `vlm_pickings_pedidos` (`id_pedido`);
+
+-- --- vlm_pickings_detalle ---;
+CREATE TABLE `vlm_pickings_detalle` (
+    `id` int AUTO_INCREMENT PRIMARY KEY,
+    `id_picking` int NOT NULL,
+    `id_pedido` int NOT NULL,
+    `id_detalle_pedido` int NOT NULL,
+    `cajon` int NOT NULL,
+    `bandeja` varchar(20),
+    `id_ubicacion` int NOT NULL,
+    `id_material` int NOT NULL,
+    `lote` varchar(100) NOT NULL,
+    `tipo_stock` varchar(20) NOT NULL,
+    `id_contenedor` varchar(10) NOT NULL,
+    `contenedor_destino` varchar(10) NOT NULL,
+    `cantidad` decimal(15,4) NOT NULL,
+    `cantidad_tomada` decimal(15,4),
+    `estado` ENUM('Pendiente','Tomado','Anulado') NOT NULL DEFAULT 'Pendiente',
+    `usuario` varchar(100),
+    `fecha` datetime,
+    `tenant_id` int,
+    CONSTRAINT `fk_vlm_pickings_detalle_id_picking` FOREIGN KEY (`id_picking`) REFERENCES `vlm_pickings` (`id_picking`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_pickings_detalle_id_pedido` FOREIGN KEY (`id_pedido`) REFERENCES `pedidos_cabecera` (`id_pedido`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_pickings_detalle_id_ubicacion` FOREIGN KEY (`id_ubicacion`) REFERENCES `ubicaciones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_vlm_pickings_detalle_id_material` FOREIGN KEY (`id_material`) REFERENCES `materiales` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_pkd_picking` ON `vlm_pickings_detalle` (`id_picking`);
+CREATE INDEX `idx_vlm_pkd_pedido` ON `vlm_pickings_detalle` (`id_pedido`);
+CREATE INDEX `idx_vlm_pkd_tenant` ON `vlm_pickings_detalle` (`tenant_id`);
+
 -- --- vlm_equipos ---;
 CREATE TABLE `vlm_equipos` (
     `id` int AUTO_INCREMENT PRIMARY KEY,

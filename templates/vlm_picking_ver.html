@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Picking {{ picking.numero }}{% endblock %}
+
+{% block content %}
+{% set todos = bandejas.values() | sum(start=[]) | rejectattr('estado', 'equalto', 'Anulado') | list %}
+{% set hechos = todos | selectattr('estado', 'equalto', 'Tomado') | list | length %}
+{% set pendiente = picking.estado == 'Pendiente' %}
+<style>
+.vlm { padding: 12px 20px; max-width: 1100px; margin: auto; }
+.vlm-header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vlm-header h2 { margin: 0; font-size: 1.25rem; }
+.vlm-sub { color: #666; font-size: .9rem; margin-left: 6px; font-weight: normal; }
+.vlm-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vlm-acciones a, .vlm-acciones button { padding: 7px 14px; border-radius: 4px; text-decoration: none; color: white; font-size: .9rem;
+    border: none; cursor: pointer; }
+.vlm-progreso { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; }
+.vlm-barra { height: 8px; background: #eceff1; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.vlm-barra span { display: block; height: 100%; background: #27ae60; }
+.vlm-cajones { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.vlm-cajon { background: white; border-radius: 8px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    border-left: 4px solid #6c3483; min-width: 0; font-size: .86rem; }
+.vlm-cajon.listo { border-left-color: #27ae60; }
+.vlm-cajon strong { color: #4a235a; }
+.vlm-cajon small { display: block; color: #777; overflow-wrap: anywhere; }
+.vlm-num { display: inline-block; min-width: 28px; text-align: center; font-weight: bold; color: white; background: #6c3483;
+    border-radius: 12px; padding: 1px 8px; margin-right: 4px; }
+.vlm-cajon.listo .vlm-num { background: #27ae60; }
+.vlm-bandeja { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px; border-left: 4px solid #6c3483; }
+.vlm-bandeja.lista { border-left-color: #27ae60; }
+.vlm-bandeja-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+.vlm-bandeja-cab h3 { margin: 0; font-size: 1.05rem; color: #4a235a; }
+.vlm-bandeja.lista .vlm-bandeja-cab h3 { color: #1e7a46; }
+.vlm-indicacion { color: #555; font-size: .88rem; }
+.vlm-renglon { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px 100px auto; gap: 6px 14px; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid #f4f4f4; }
+.vlm-renglon:last-child { border-bottom: none; }
+.vlm-renglon.anulado { opacity: .5; }
+.vlm-comp { font-size: 1.15rem; font-weight: bold; color: #4a235a; }
+.vlm-comp small { display: block; font-size: .72rem; font-weight: normal; color: #888; }
+.vlm-mat { min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.vlm-mat small { display: block; color: #777; font-size: .8rem; }
+.vlm-al-cajon { text-align: center; font-size: .78rem; color: #666; }
+.vlm-al-cajon .vlm-num { font-size: 1.05rem; margin: 0 0 2px; }
+.vlm-cant { font-size: 1.1rem; font-weight: bold; text-align: right; color: #1a365d; }
+.vlm-cant small { display: block; font-size: .75rem; font-weight: normal; color: #777; }
+.vlm-botones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.vlm-botones input { width: 90px; padding: 7px 8px; border: 1px solid #ccc; border-radius: 4px; text-align: right; }
+.vlm-botones button { border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer; color: white; white-space: nowrap; font-size: .88rem; }
+.vlm-hecho { color: #1e7a46; font-size: .85rem; text-align: right; }
+.vlm-plc { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px;
+    border-left: 4px solid #2e86c1; }
+.vlm-plc-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.vlm-plc-cab h3 { margin: 0; font-size: 1rem; color: #1b4f72; }
+.vlm-plc-conexion { font-size: .85rem; padding: 2px 10px; border-radius: 10px; background: #fdecea; color: #922b21; }
+.vlm-plc-conexion.ok { background: #e8f6ef; color: #1e7a46; }
+.vlm-plc-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin-top: 8px; }
+.vlm-plc-form label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: #555; min-width: 0; }
+.vlm-plc-form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; }
+.vlm-plc-form button { border: none; border-radius: 4px; padding: 8px 14px; cursor: pointer; color: white; font-size: .88rem; }
+.vlm-plc-texto { margin: 8px 0 0; font-size: .88rem; color: #444; }
+.vlm-plc-aviso { margin-top: 8px; padding: 8px 10px; border-radius: 4px; background: #fdecea; color: #922b21; font-size: .88rem; }
+.vlm-plc-bandeja { font-size: .82rem; font-weight: bold; color: #1b4f72; background: #eaf2f8; padding: 2px 10px; border-radius: 10px; }
+.vlm-plc-bandeja:empty { display: none; }
+.vlm-renglon.en-curso { background: #fef9e7; box-shadow: inset 4px 0 0 #f1c40f; }
+.vlm-en-curso { display: none; grid-column: 1 / -1; font-size: .85rem; font-weight: bold; color: #7d6608; }
+.vlm-renglon.en-curso .vlm-en-curso { display: block; }
+@media (max-width: 768px) {
+    .vlm { padding: 8px 10px; }
+    .vlm-renglon { grid-template-columns: 80px minmax(0, 1fr) auto; }
+    .vlm-al-cajon { grid-column: 1; text-align: left; }
+    .vlm-cant { grid-column: 2 / -1; }
+    .vlm-botones, .vlm-hecho { grid-column: 1 / -1; justify-content: stretch; text-align: left; }
+    .vlm-botones input { flex: 1 1 90px; }
+    .vlm-botones button { flex: 1 1 calc(50% - 6px); }
+    .vlm-plc-form label, .vlm-plc-form button { flex: 1 1 100%; }
+}
+</style>
+<div class="vlm">
+    <div class="vlm-header">
+        <h2><i class="fas fa-th"></i> Picking {{ picking.numero }}
+            <span style="background:{{ {'Pendiente': '#f39c12', 'Terminado': '#27ae60'}.get(picking.estado, '#95a5a6') }}; color:white; padding:3px 12px; border-radius:12px; font-size:0.75rem; vertical-align:middle;">{{ picking.estado }}</span>
+            <span class="vlm-sub">{{ picking.equipo }} · {{ pedidos|length }} pedido(s)</span>
+        </h2>
+        <div class="vlm-acciones">
+            <a href="{{ url_for('vlm_picking.listar') }}" style="background:#7f8c8d;"><i class="fas fa-arrow-left"></i> Pickings</a>
+            {% if pendiente and tiene_permiso_ruta('/vlm/picking/anular/' ~ picking.id_picking) %}
+            <form method="post" action="{{ url_for('vlm_picking.anular_ruta', id_picking=picking.id_picking) }}"
+                  onsubmit="return confirm('¿Anular el picking? Lo que no se tomó vuelve a estar disponible.');">
+                <button type="submit" style="background:#c0392b;"><i class="fas fa-ban"></i> Anular</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="vlm-progreso" aria-live="polite">
+        <strong>{{ hechos }} de {{ todos|length }}</strong> renglón(es) tomado(s)
+        {% if picking.estado != 'Pendiente' %} · {{ picking.estado }} por {{ picking.usuario_fin or '' }}
+        {{ picking.fecha_fin.strftime('%d/%m/%Y %H:%M') if picking.fecha_fin else '' }}{% endif %}
+        <div class="vlm-barra"><span style="width:{{ (hechos * 100 / (todos|length)) | round | int if todos else 0 }}%"></span></div>
+    </div>
+
+    <section class="vlm-cajones" aria-label="Cajones">
+        {% for p in pedidos %}
+        <div class="vlm-cajon{% if p.renglones and p.tomados == p.renglones %} listo{% endif %}">
+            <span class="vlm-num">{{ p.cajon }}</span><strong>{{ p.nro_pedido }}</strong> · {{ p.estado }}
+            <small>{{ p.cliente_nombre }}</small>
+            <small>Contenedor {{ p.contenedor }} · {{ p.tomados }} de {{ p.renglones }} renglón(es)</small>
+        </div>
+        {% endfor %}
+    </section>
+
+    {% if equipo and pendiente %}
+    <section class="vlm-plc" id="vlm-plc" aria-label="Tomar con el equipo">
+        <div class="vlm-plc-cab">
+            <h3><i class="fas fa-plug"></i> {{ equipo.nombre }} ({{ equipo.codigo }})</h3>
+            <span id="plc-conexion" class="vlm-plc-conexion{% if con_plc.conexion.conectado %} ok{% endif %}">{{ con_plc.conexion.texto }}</span>
+        </div>
+        <p class="vlm-plc-texto">
+            {% if con_plc.boca %}El equipo trae las bandejas a la boca {{ con_plc.boca }} y enciende la luz del compartimento
+            y la del cajón: sacá la cantidad, dejala en el cajón y apretá <strong>Validar</strong> en el equipo.{% else %}Usá el
+            equipo para que traiga las bandejas solo, encienda la luz del compartimento y la del cajón, y registre cada
+            renglón con su botón Validar.{% endif %}</p>
+        <div class="vlm-plc-form">
+            {% if (equipo.bocas or 1) > 1 %}
+            <label>Boca
+                <select id="plc-boca">
+                    {% for b in range(1, (equipo.bocas or 1) + 1) %}
+                    <option value="{{ b }}" {% if con_plc.boca == b %}selected{% endif %}>Boca {{ b }}</option>
+                    {% endfor %}
+                </select></label>
+            {% endif %}
+            {% if not con_plc.boca or (equipo.bocas or 1) > 1 %}
+            <button type="button" id="plc-iniciar" style="background:#2e86c1;">
+                <i class="fas fa-play"></i> {{ 'Cambiar de boca' if con_plc.boca else 'Usar el equipo' }}</button>
+            {% endif %}
+            {% if con_plc.boca %}
+            <button type="button" id="plc-dejar" style="background:#7f8c8d;"><i class="fas fa-hand-paper"></i> Tomar a mano</button>
+            {% endif %}
+        </div>
+        <div id="plc-aviso" class="vlm-plc-aviso" role="alert" {% if not con_plc.aviso %}hidden{% endif %}>{{ con_plc.aviso or '' }}</div>
+    </section>
+    {% endif %}
+
+    {% for bandeja, renglones in bandejas.items() %}
+    {% set pendientes = renglones | selectattr('estado', 'equalto', 'Pendiente') | list | length %}
+    <section class="vlm-bandeja{% if not pendientes %} lista{% endif %}" aria-label="Bandeja {{ bandeja }}">
+        <div class="vlm-bandeja-cab">
+            <h3>{% if not pendientes %}<i class="fas fa-check-circle"></i> {% endif %}Bandeja {{ bandeja }}</h3>
+            {% if con_plc %}<span class="vlm-plc-bandeja" data-bandeja="{{ bandeja }}">{{ con_plc.bandejas.get(bandeja, '') }}</span>{% endif %}
+            <span class="vlm-indicacion">
+                {% if pendientes and pendiente and not (con_plc and con_plc.boca) %}Llamá la bandeja {{ bandeja }} desde la consola del
+                {{ picking.equipo }} y tomá {{ pendientes }} renglón(es).{% elif pendientes and pendiente %}{{ pendientes }} renglón(es) por tomar.
+                {% elif pendiente %}Lista: ya podés devolver la bandeja.{% endif %}</span>
+        </div>
+        {% for r in renglones %}
+        <div class="vlm-renglon{% if con_plc and con_plc.en_curso == r.id %} en-curso{% endif %}{% if r.estado == 'Anulado' %} anulado{% endif %}"
+             id="renglon-{{ r.id }}" data-id="{{ r.id }}">
+            {% if con_plc %}<div class="vlm-en-curso" aria-live="polite"><i class="fas fa-lightbulb"></i> En curso: sacá la cantidad del
+                compartimento {{ r.compartimento or r.ubicacion_codigo }}, dejala en el cajón {{ r.cajon }} y apretá Validar.</div>{% endif %}
+            <div class="vlm-comp">{{ r.compartimento or r.ubicacion_codigo }}<small>{{ r.ubicacion_codigo }}</small></div>
+            <div class="vlm-mat"><strong>{{ r.material_codigo }}</strong> — {{ r.material_nombre }}
+                <small>{% if r.lote and r.lote|upper != 'UNICO' %}Lote/Serie {{ r.lote }} · {% endif %}{{ r.tipo_stock }} · contenedor {{ r.id_contenedor }}</small>
+                <small>Pedido {{ r.nro_pedido }} → contenedor {{ r.contenedor_destino }}</small></div>
+            <div class="vlm-al-cajon"><span class="vlm-num">{{ r.cajon }}</span><br>cajón</div>
+            <div class="vlm-cant">{{ '{:,.4f}'.format(r.cantidad|float).rstrip('0').rstrip('.').replace(',', '.') }}<small>{{ r.unidad_nombre or 'u.' }}</small></div>
+            {% if r.estado == 'Pendiente' and pendiente %}
+            <div class="vlm-botones">
+                <input type="text" inputmode="decimal" aria-label="Cantidad tomada de {{ r.material_codigo }}" placeholder="Cantidad"
+                       value="{{ '{:.4f}'.format(r.cantidad|float).rstrip('0').rstrip('.') }}">
+                <button type="button" class="btn-tomar" data-id="{{ r.id }}" style="background:#6c3483;"
+                        title="Registra la cantidad indicada en el contenedor de salida del pedido"><i class="fas fa-check"></i> Tomado</button>
+            </div>
+            {% elif r.estado == 'Tomado' %}
+            <div class="vlm-hecho"><i class="fas fa-check"></i>
+                Tomado {{ '{:.4f}'.format(r.cantidad_tomada|float).rstrip('0').rstrip('.') }}{% if r.cantidad_tomada|float < r.cantidad|float %} (faltante){% endif %}<br>
+                <span style="color:#888;">{{ r.usuario or '' }} {{ r.fecha.strftime('%d/%m %H:%M') if r.fecha else '' }}</span></div>
+            {% else %}
+            <div class="vlm-hecho" style="color:#888;">{{ r.estado }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% endfor %}
+</div>
+
+<script>
+(function () {
+    const BASE_TOMAR = {{ url_for('vlm_picking.tomar_ruta', id_picking=picking.id_picking)|tojson }};
+    document.addEventListener('click', function (e) {
+        const boton = e.target.closest('.btn-tomar');
+        if (!boton) return;
+        const fila = boton.closest('.vlm-renglon');
+        const cantidad = fila.querySelector('input').value.trim();
+        fila.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
+        fetch(BASE_TOMAR, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                           body: JSON.stringify({id_detalle: Number(boton.dataset.id), cantidad: cantidad})})
+            .then(r => r.json())
+            .then(function (resp) {
+                if (!resp.ok) {
+                    alert(resp.msg || 'No se pudo registrar lo tomado.');
+                    fila.querySelectorAll('button, input').forEach(b => { b.disabled = false; });
+                    return;
+                }
+                location.reload();
+            })
+            .catch(function () { alert('Error de conexión.'); fila.querySelectorAll('button, input').forEach(b => { b.disabled = false; }); });
+    });
+})();
+</script>
+{% if con_plc and pendiente %}
+<script>
+(function () {
+    const URL_EQUIPO = {{ url_for('vlm_picking.equipo_ruta', id_picking=picking.id_picking)|tojson }};
+    const URL_ESTADO = {{ url_for('vlm_picking.estado', id_picking=picking.id_picking)|tojson }};
+    const hechos = {{ con_plc.hechos|tojson }}.join(',');
+    function enviar(datos, boton) {
+        boton.disabled = true;
+        fetch(URL_EQUIPO, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)})
+            .then(r => r.json())
+            .then(function (resp) {
+                if (!resp.ok) { alert(resp.msg || 'No se pudo cambiar el uso del equipo.'); boton.disabled = false; return; }
+                location.reload();
+            })
+            .catch(function () { alert('Error de conexión.'); boton.disabled = false; });
+    }
+    const iniciar = document.getElementById('plc-iniciar');
+    if (iniciar) iniciar.addEventListener('click', function () {
+        const boca = document.getElementById('plc-boca');
+        enviar({accion: 'iniciar', boca: boca ? Number(boca.value) : 1}, iniciar);
+    });
+    const dejar = document.getElementById('plc-dejar');
+    if (dejar) dejar.addEventListener('click', function () { enviar({accion: 'dejar'}, dejar); });
+
+    function actualizar() {
+        fetch(URL_ESTADO).then(r => r.json()).then(function (e) {
+            if (!e.ok) return;
+            if (e.estado !== 'Pendiente' || e.hechos.join(',') !== hechos) { location.reload(); return; }
+            const conexion = document.getElementById('plc-conexion');
+            if (conexion && e.conexion) { conexion.textContent = e.conexion.texto; conexion.classList.toggle('ok', e.conexion.conectado); }
+            document.querySelectorAll('.vlm-renglon').forEach(function (fila) {
+                fila.classList.toggle('en-curso', Number(fila.dataset.id) === e.en_curso);
+            });
+            document.querySelectorAll('.vlm-plc-bandeja').forEach(function (b) { b.textContent = e.bandejas[b.dataset.bandeja] || ''; });
+            const aviso = document.getElementById('plc-aviso');
+            if (aviso) { aviso.textContent = e.aviso || ''; aviso.hidden = !e.aviso; }
+        }).catch(function () {});
+    }
+    setInterval(actualizar, 1500);
+})();
+</script>
+{% endif %}
+{% endblock %}

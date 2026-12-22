@@ -25,7 +25,8 @@
                 <tr><td><code>modules/vlm_controlador.py</code></td><td>Clase <code>Controlador</code>: un <code>ciclo()</code> lee el PLC, registra el botón Validar, sigue la orden en curso, manda la próxima y guarda el estado.</td></tr>
                 <tr><td><code>vlm_controlador.py</code></td><td>Servicio <strong>TaurusVLM</strong> (NSSM, <code>instalar_servicios.bat</code>): un hilo por equipo activo con Modbus TCP, con <code>GET_LOCK('taurus_vlm_&lt;id&gt;')</code> para que nunca haya dos clientes por PLC. Relee la configuración cada 30 s.</td></tr>
                 <tr><td><code>modules/vlm_simulador.py</code>, <code>vlm_simulador.py</code></td><td>Simulador del PLC por Modbus TCP para desarrollo y tests (mueve bandejas, ocupa estaciones, simula Validar, alarma y modo PLC).</td></tr>
-                <tr><td><code>modules/vlm_guardado_plc.py</code></td><td>Guardado de una recepción con el PLC (fase 2): <code>iniciar</code> / <code>dejar</code> desde la pantalla del guardado y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
+                <tr><td><code>modules/vlm_operaciones.py</code></td><td>Guardados (fase 2) y pickings (fase 3) con el PLC: <code>iniciar</code> / <code>dejar</code> desde la pantalla del documento y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
+                <tr><td><code>modules/vlm_picking.py</code></td><td>Picking de pedidos desde el equipo (fase 3): pantallas <code>/vlm/picking</code>, crear con reserva, tomar y anular.</td></tr>
                 <tr><td><code>modules/vlm_equipos.py</code></td><td>Pantalla VLM / Carruseles (<code>/vlm</code>), consola (<code>/vlm/consola/&lt;id&gt;</code>), cola de órdenes (<code>POST /vlm/comando/&lt;id&gt;</code>) y LED de los compartimentos (<code>POST /vlm/indicador/&lt;id&gt;</code>).</td></tr>
                 </tbody>
             </table>
@@ -103,11 +104,12 @@
         <h2 id="guardado-con-el-plc">Guardado con el PLC (fase 2)</h2>
         <p>En la pantalla del guardado de una recepción (<code>/recepciones/cerrar/&lt;id&gt;/vlm/&lt;id_guardado&gt;</code>),
             si el equipo está activo y es Modbus TCP, el operario elige la boca y qué hace Validar con cada renglón
-            (<code>vaciar</code> o <code>caja</code>) y aprieta <em>Usar el equipo</em> (<code>vlm_guardado_plc.iniciar</code>:
+            (<code>vaciar</code> o <code>caja</code>) y aprieta <em>Usar el equipo</em> (<code>vlm_operaciones.iniciar</code>:
             guarda <code>boca</code>, <code>modo_validar</code> y <code>usuario_plc</code> en <code>vlm_guardados</code>;
             migración <code>add_vlm_guardado_plc.sql</code>). Una boca la usa un guardado por vez.</p>
-        <p>En cada ciclo el controlador llama a <code>vlm_guardado_plc.coordinar</code> (bajo un savepoint: si falla, no
-            pierde las órdenes del ciclo) para cada guardado Pendiente con boca:</p>
+        <p>En cada ciclo el controlador llama a <code>vlm_operaciones.coordinar</code> (bajo un savepoint: si falla, no
+            pierde las órdenes del ciclo) para cada guardado o picking Pendiente con boca (el picking funciona igual,
+            ver la sección siguiente):</p>
         <ul>
             <li><strong>Bandejas</strong>: encola <code>traer</code> para las bandejas con renglones pendientes, en el orden
                 de los renglones, mientras queden estaciones de la boca libres (contando las ya pedidas). Una bandeja del
@@ -117,8 +119,9 @@
                 (<code>vlm_estado.bandejas</code>). Se guarda en <code>id_detalle_en_curso</code> y
                 <code>estacion_en_curso</code>; si la bandeja se va de esa estación, deja de estar en curso.</li>
             <li><strong>LED</strong>: el LED de origen de esa estación con <code>ubicaciones.indicador</code> del compartimento
-                (sin indicador, o con el equipo sin indicador, no se enciende nada). El controlador recuerda qué LED encendió
-                para los guardados y apaga los que ya no corresponden.</li>
+                y, en el picking, el LED de destino con el cajón del pedido (sin indicador, o con el equipo sin indicador, no
+                se enciende nada). <code>coordinar</code> devuelve <code>{registro: valor}</code>; el controlador recuerda qué
+                LED encendió y apaga los que ya no corresponden.</li>
             <li><strong>Validar</strong> en la boca confirma el renglón en curso con <code>vlm.guardar_renglon</code>
                 (el modo elegido, usuario = quien inició) y pasa al siguiente. Si no se puede (por ejemplo, vaciar mezclaría
                 lotes), el renglón sigue en curso y el motivo queda en <code>vlm_guardados.aviso</code>, que la pantalla
@@ -126,9 +129,41 @@
         </ul>
         <p>La pantalla consulta <code>GET …/estado</code> cada 1,5 s (renglón en curso, dónde está cada bandeja, aviso y
             conexión) y se recarga cuando se guarda un renglón. Los botones de cada renglón siguen funcionando;
-            <em>Guardar a mano</em> (<code>vlm_guardado_plc.dejar</code>) devuelve el guardado al modo manual y el
+            <em>Guardar a mano</em> (<code>vlm_operaciones.dejar</code>) devuelve el guardado al modo manual y el
             controlador apaga el LED. Con el último renglón el guardado queda Confirmado y la última bandeja vuelve.
             Sin controlador corriendo, las órdenes quedan en la cola y la pantalla lo avisa.</p>
+
+        <h2 id="picking-de-pedidos">Picking de pedidos (fase 3)</h2>
+        <p>Menú Operaciones › Picking en VLM (<code>/vlm/picking</code>, <code>modules/vlm_picking.py</code>; migraciones
+            <code>add_vlm_picking.sql</code> (wms) y <code>add_vlm_picking_permiso.sql</code> (admin)). Sigue la lógica de
+            VICS (<code>docs/vlm/Logica Proceso Ejecucion Pedido VB6.pdf</code>): la unidad de avance es el renglón y la de
+            movimiento, la bandeja.</p>
+        <ul>
+            <li><strong>Crear</strong> (<code>crear</code>, <code>POST /vlm/picking/crear</code>): equipo y hasta 32 pedidos
+                en <code>Trabajo</code> con muelle de salida (multipedido). Cada pedido va a un <strong>cajón</strong> (1..N,
+                en el orden elegido; es el valor del LED de destino) con su contenedor de salida
+                (<code>vlm_pickings_pedidos</code>). Lo que le falta preparar a cada renglón se busca en los compartimentos
+                del equipo con <code>priorizar_picking</code> (FEFO / FIFO / LIFO / libre, sin vencidos) y queda reservado
+                (Disponible → Saliendo) en <code>vlm_pickings_detalle</code>, en orden de bandeja y compartimento. Un
+                segundo lote del mismo material para el mismo pedido va a otro contenedor de salida (contenedor + letra).
+                Un pedido sin stock en el equipo queda afuera (se avisa). Bloqueo: pedidos por id, después stock por ID.</li>
+            <li><strong>Tomar</strong> (<code>tomar</code>, <code>POST /vlm/picking/tomar/&lt;id&gt;</code>
+                <code>{id_detalle, cantidad}</code>; con Validar, lo reservado): saca lo tomado del compartimento, lo no
+                tomado vuelve a Disponible, y lo lleva al contenedor de salida en el muelle con
+                <code>preparacion.entrar_al_muelle</code> (<code>pedidos_picking</code> + historial <code>PICKING</code>,
+                igual que la preparación común) sumando <code>Cantidad_preparada</code>. Un pedido sin renglones por tomar
+                y completo queda <code>Preparado</code>; con faltantes sigue en Trabajo y se termina desde su preparación.
+                Con el último renglón el picking queda <code>Terminado</code>.</li>
+            <li><strong>Anular</strong> (<code>POST /vlm/picking/anular/&lt;id&gt;</code>): libera lo reservado de los
+                renglones sin tomar; lo tomado queda en el muelle.</li>
+            <li>Mientras un pedido tiene renglones por tomar en un picking, no se anula, no entra en otro picking y la
+                preparación común descuenta lo reservado de lo pendiente (<code>reservado_vlm</code>) y no lo deja pasar a
+                Preparado.</li>
+            <li>Con el PLC: <em>Usar el equipo</em> (<code>POST /vlm/picking/equipo/&lt;id&gt;</code>) y
+                <code>GET /vlm/picking/ver/&lt;id&gt;/estado</code>, como el guardado. Permisos: ver
+                (<code>/vlm/picking</code>, <code>/vlm/picking/ver/*</code>) y operar (<code>crear</code>,
+                <code>tomar/*</code>, <code>equipo/*</code>, <code>anular/*</code>), grupo «Picking en VLM».</li>
+        </ul>
 
         <h2>Desarrollo con el simulador</h2>
         <pre><code>python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3
@@ -136,11 +171,10 @@ python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
         <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>. En la consola del
             simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
             <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code> y, del guardado con el PLC, <code>test_guardar_con_el_plc_del_vlm</code>
-            en <code>tests/test_recepciones.py</code>.</p>
+            en <code>tests/test_recepciones.py</code>; del picking, <code>tests/test_vlm_picking.py</code>.</p>
 
         <h2>Próximas fases</h2>
         <ol>
-            <li>Picking de pedidos desde el VLM (varios pedidos con cajones y LED de destino).</li>
             <li>Inventario por ítem y por bandeja, mover dentro del VLM, consultas de ocupación y movimientos por bandeja.</li>
             <li>Migración desde VICS y puesta en marcha.</li>
         </ol>

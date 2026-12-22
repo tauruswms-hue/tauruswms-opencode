@@ -1045,7 +1045,7 @@ def test_guardar_con_el_plc_del_vlm(logged_client, wms, datos):
         # Validar guarda el renglón (vaciando) y pasa al siguiente compartimento de la misma bandeja
         simulador.validar(1)
         assert girar_hasta(lambda: led() == 12)
-        assert estado()['guardados'] == [renglones[0][0]]
+        assert estado()['hechos'] == [renglones[0][0]]
         simulador.validar(1)
         # Bandeja 1 terminada: vuelve a su lugar y viene la 2
         assert girar_hasta(lambda: led() == 21)
@@ -1078,7 +1078,7 @@ def test_validar_que_no_puede_guardar_deja_el_aviso(logged_client, wms, datos):
     equipo vuelve al modo manual y una boca la usa un guardado por vez."""
     from datetime import datetime
 
-    from modules import vlm_guardado_plc
+    from modules import vlm_operaciones
     from modules.vlm_plc import leer_estado
 
     equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=1, compartimentos=2, capacidad=50)
@@ -1118,8 +1118,8 @@ def test_validar_que_no_puede_guardar_deja_el_aviso(logged_client, wms, datos):
         registros[21] = registros[13] = 1                    # boca 1 en modo PC con la bandeja 1 en la estación 1
         estado = leer_estado(registros, fila_equipo)
         with wms.cursor() as c:
-            assert vlm_guardado_plc.coordinar(c, wms, fila_equipo, estado, {1: 1}, [], datetime.now()) == {}   # sin LED
-            vlm_guardado_plc.coordinar(c, wms, fila_equipo, estado, {1: 1}, [1], datetime.now())
+            assert vlm_operaciones.coordinar(c, wms, fila_equipo, estado, {1: 1}, [], datetime.now()) == {}   # sin LED
+            vlm_operaciones.coordinar(c, wms, fila_equipo, estado, {1: 1}, [1], datetime.now())
         wms.commit()
         cur.execute("SELECT id_detalle_en_curso, aviso FROM vlm_guardados WHERE id_guardado = %s", (g1,))
         g = cur.fetchone()

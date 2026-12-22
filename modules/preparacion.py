@@ -106,7 +106,9 @@ def muelle_del_pedido(cursor, pedido, tenant_id):
 def _renglones(cursor, id_pedido, tenant_id, bloquear=False):
     cursor.execute(f"""
         SELECT d.id_detalle, d.id_material, d.cantidad, d.Cantidad_preparada AS preparada, d.tipo_stock,
-               m.codigo AS material_codigo, m.nombre AS material_nombre, un.nombre AS unidad_nombre
+               m.codigo AS material_codigo, m.nombre AS material_nombre, un.nombre AS unidad_nombre,
+               (SELECT COALESCE(SUM(v.cantidad), 0) FROM vlm_pickings_detalle v
+                WHERE v.id_detalle_pedido = d.id_detalle AND v.estado = 'Pendiente') AS reservado_vlm
         FROM pedidos_detalle d
         JOIN materiales m ON d.id_material = m.id
         LEFT JOIN unidades_medida un ON m.unidad_medida_id = un.id_unidad
@@ -120,7 +122,8 @@ def _renglones(cursor, id_pedido, tenant_id, bloquear=False):
         r['tipo_stock'] = r['tipo_stock'] or 'Libre Venta'
         r['cantidad'] = Decimal(str(r['cantidad'] or 0))
         r['preparada'] = Decimal(str(r['preparada'] or 0))
-        r['pendiente'] = max(r['cantidad'] - r['preparada'], Decimal(0))
+        r['reservado_vlm'] = Decimal(str(r['reservado_vlm'] or 0))     # por tomar en un picking del VLM
+        r['pendiente'] = max(r['cantidad'] - r['preparada'] - r['reservado_vlm'], Decimal(0))
         renglones.append(r)
     return renglones
 
@@ -261,6 +264,62 @@ def _validar_contenedor_salida(cursor, codigo, id_muelle, id_pedido, tenant_id):
         raise DatoInvalido(f'El contenedor {codigo} ya está en el muelle con otra mercadería: elegí otro contenedor de salida.')
 
 
+def picking_vlm_pendiente(cursor, id_pedido):
+    """Número del picking de VLM con renglones del pedido por tomar, o None."""
+    cursor.execute("""SELECT p.numero FROM vlm_pickings_detalle d JOIN vlm_pickings p ON p.id_picking = d.id_picking
+                      WHERE d.id_pedido = %s AND d.estado = 'Pendiente' LIMIT 1""", (id_pedido,))
+    fila = cursor.fetchone()
+    return fila['numero'] if fila else None
+
+
+def entrar_al_muelle(conn, cursor, pedido, muelle, fila, cantidad, destino, usuario, ahora, tenant_id):
+    """Lo tomado de `fila` (stockcontable del origen, ya descontado) entra al contenedor de salida del muelle.
+
+    Un lote por material y contenedor: si el contenedor ya tiene otro lote del material, DatoInvalido.
+    Deja el registro en `pedidos_picking` y el historial PICKING de los dos lados.
+    """
+    cursor.execute("""
+        SELECT ID, Lote, TipoStock FROM stockcontable
+        WHERE Ubicacion = %s AND Material = %s AND IDContenedor = %s AND (%s IS NULL OR tenant_id = %s)
+        FOR UPDATE
+    """, (muelle['id'], fila['Material'], destino, tenant_id, tenant_id))
+    en_muelle = cursor.fetchone()
+    if en_muelle:
+        if (en_muelle['Lote'], en_muelle['TipoStock']) != (fila['Lote'], fila['TipoStock']):
+            raise DatoInvalido(f"El contenedor {destino} ya tiene {fila['material_codigo']} del lote {en_muelle['Lote']} "
+                               f"({en_muelle['TipoStock']}): el lote {fila['Lote']} va en otro contenedor de salida.")
+        cursor.execute("""
+            UPDATE stockcontable
+            SET StockTotal = StockTotal + %s, StockDisponible = StockDisponible + %s,
+                UltimaEntrada = %s, UltimoMovimiento = %s, UsuarioUltimoMov = %s
+            WHERE ID = %s
+        """, (cantidad, cantidad, ahora, ahora, usuario, en_muelle['ID']))
+    else:
+        cursor.execute("""
+            INSERT INTO stockcontable
+                (Ubicacion, Material, Lote, TipoStock, IDContenedor, StockTotal, StockDisponible,
+                 StockEntrando, StockSaliendo, UltimaEntrada, UltimoMovimiento, FechaVencimiento,
+                 UsuarioUltimoMov, tenant_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 0, 0, %s, %s, %s, %s, %s)
+        """, (muelle['id'], fila['Material'], fila['Lote'], fila['TipoStock'], destino, cantidad, cantidad,
+              ahora, ahora, fila['FechaVencimiento'], usuario, tenant_id))
+
+    cursor.execute("""
+        INSERT INTO pedidos_picking
+            (id_pedido, id_material, lote, tipo_stock, cantidad, id_ubicacion_origen, contenedor_origen,
+             id_ubicacion_destino, contenedor_destino, usuario, fecha, tenant_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    """, (pedido['id_pedido'], fila['Material'], fila['Lote'], fila['TipoStock'], cantidad, fila['Ubicacion'],
+          fila['IDContenedor'], muelle['id'], destino, usuario, ahora, tenant_id))
+    for id_ubicacion, contenedor, signo, detalle in (
+            (fila['Ubicacion'], fila['IDContenedor'], -1, f"Picking del pedido {pedido['nro_pedido']} hacia {destino}"),
+            (muelle['id'], destino, 1, f"Picking del pedido {pedido['nro_pedido']} desde {fila['IDContenedor']}")):
+        registrar_movimiento(conn, tenant_id=tenant_id, accion='PICKING', usuario=usuario, modulo='pedidos',
+                             id_ubicacion=id_ubicacion, id_material=fila['Material'], id_contenedor=contenedor,
+                             lote=fila['Lote'], tipo_stock=fila['TipoStock'], cantidad=signo * cantidad,
+                             fecha=ahora, detalle=detalle, documento=pedido['nro_pedido'])
+
+
 def registrar_picking(conn, cursor, id_pedido, tomas, terminar, tenant_id, usuario, ahora=None):
     """Registra lo tomado para el pedido. Devuelve (mensaje, quedó Preparado). No hace commit.
 
@@ -331,47 +390,7 @@ def registrar_picking(conn, cursor, id_pedido, tomas, terminar, tenant_id, usuar
         """, (cantidad, cantidad, ahora, ahora, usuario, id_stock))
         _borrar_filas_en_cero(cursor, fila['IDContenedor'], fila['Ubicacion'], tenant_id)
 
-        # Entra al contenedor de salida del muelle (un lote por material y contenedor)
-        cursor.execute("""
-            SELECT ID, Lote, TipoStock FROM stockcontable
-            WHERE Ubicacion = %s AND Material = %s AND IDContenedor = %s AND (%s IS NULL OR tenant_id = %s)
-            FOR UPDATE
-        """, (muelle['id'], fila['Material'], destino, tenant_id, tenant_id))
-        en_muelle = cursor.fetchone()
-        if en_muelle:
-            if (en_muelle['Lote'], en_muelle['TipoStock']) != (fila['Lote'], fila['TipoStock']):
-                raise DatoInvalido(f"El contenedor {destino} ya tiene {fila['material_codigo']} del lote {en_muelle['Lote']} "
-                                   f"({en_muelle['TipoStock']}): el lote {fila['Lote']} va en otro contenedor de salida.")
-            cursor.execute("""
-                UPDATE stockcontable
-                SET StockTotal = StockTotal + %s, StockDisponible = StockDisponible + %s,
-                    UltimaEntrada = %s, UltimoMovimiento = %s, UsuarioUltimoMov = %s
-                WHERE ID = %s
-            """, (cantidad, cantidad, ahora, ahora, usuario, en_muelle['ID']))
-        else:
-            cursor.execute("""
-                INSERT INTO stockcontable
-                    (Ubicacion, Material, Lote, TipoStock, IDContenedor, StockTotal, StockDisponible,
-                     StockEntrando, StockSaliendo, UltimaEntrada, UltimoMovimiento, FechaVencimiento,
-                     UsuarioUltimoMov, tenant_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 0, 0, %s, %s, %s, %s, %s)
-            """, (muelle['id'], fila['Material'], fila['Lote'], fila['TipoStock'], destino, cantidad, cantidad,
-                  ahora, ahora, fila['FechaVencimiento'], usuario, tenant_id))
-
-        cursor.execute("""
-            INSERT INTO pedidos_picking
-                (id_pedido, id_material, lote, tipo_stock, cantidad, id_ubicacion_origen, contenedor_origen,
-                 id_ubicacion_destino, contenedor_destino, usuario, fecha, tenant_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        """, (id_pedido, fila['Material'], fila['Lote'], fila['TipoStock'], cantidad, fila['Ubicacion'],
-              fila['IDContenedor'], muelle['id'], destino, usuario, ahora, tenant_id))
-        for id_ubicacion, contenedor, signo, detalle in (
-                (fila['Ubicacion'], fila['IDContenedor'], -1, f"Picking del pedido {pedido['nro_pedido']} hacia {destino}"),
-                (muelle['id'], destino, 1, f"Picking del pedido {pedido['nro_pedido']} desde {fila['IDContenedor']}")):
-            registrar_movimiento(conn, tenant_id=tenant_id, accion='PICKING', usuario=usuario, modulo='pedidos',
-                                 id_ubicacion=id_ubicacion, id_material=fila['Material'], id_contenedor=contenedor,
-                                 lote=fila['Lote'], tipo_stock=fila['TipoStock'], cantidad=signo * cantidad,
-                                 fecha=ahora, detalle=detalle, documento=pedido['nro_pedido'])
+        entrar_al_muelle(conn, cursor, pedido, muelle, fila, cantidad, destino, usuario, ahora, tenant_id)
         pendientes[clave] -= cantidad
         preparado[clave] += cantidad
 
@@ -386,6 +405,11 @@ def registrar_picking(conn, cursor, id_pedido, tomas, terminar, tenant_id, usuar
             r['pendiente'] -= suma
 
     completo = all(r['pendiente'] <= 0 for r in renglones)
+    if (completo or terminar) and picking_vlm_pendiente(cursor, id_pedido):
+        if terminar and not completo:
+            raise DatoInvalido(f"El pedido {pedido['nro_pedido']} tiene renglones por tomar en el picking del VLM "
+                               f"{picking_vlm_pendiente(cursor, id_pedido)}: tomalos o anulá ese picking primero.")
+        completo = terminar = False
     if terminar and not completo:
         cursor.execute("SELECT COUNT(*) AS n FROM pedidos_picking WHERE id_pedido = %s", (id_pedido,))
         if not cursor.fetchone()['n']:

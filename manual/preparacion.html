@@ -72,6 +72,16 @@
             <p>Si el movimiento queda Pendiente, el pedido sigue en <strong>Trabajo OMC</strong> y no aparece en Despacho. Confirmalo o anulalo antes de cerrar el turno.</p>
         </div>
 
+        <h2 id="picking-en-vlm">Preparar desde un VLM o carrusel</h2>
+        <p>Si la mercadería está en un VLM o carrusel, podés preparar varios pedidos juntos desde <strong>Operaciones &rsaquo; Picking en VLM</strong>:</p>
+        <ol>
+            <li>Elegí el equipo y marcá los pedidos en Trabajo. Cada uno va a un <strong>cajón</strong>, en el orden en que los marcás (el primero, al cajón 1).</li>
+            <li>Tocá <strong>Crear picking</strong>. El sistema reserva lo que le falta a cada pedido en los compartimentos del equipo y arma la lista por bandeja. Si un pedido no tiene nada en el equipo, queda afuera y te avisa.</li>
+            <li>Para cada renglón, sacá la cantidad del compartimento, dejala en el cajón indicado y tocá <strong>Tomado</strong>. Si sacaste menos, corregí la cantidad antes: lo que no se tomó vuelve a estar disponible.</li>
+        </ol>
+        <p>Si el equipo está conectado al sistema, tocá <strong>Usar el equipo</strong>: trae solo las bandejas, enciende la luz del compartimento y la del cajón, y cada vez que apretás <strong>Validar</strong> en el equipo registra el renglón y pasa al siguiente. Cuando una bandeja queda lista vuelve a su lugar y viene la próxima.</p>
+        <p>Cuando un pedido tiene todo, pasa a <strong>Preparado</strong> y sigue al <a href="despacho.html">despacho</a> como siempre. Si quedó algo sin tomar, el pedido sigue en Trabajo: completalo desde su preparación o terminalo con faltantes. Con <strong>Anular</strong> se deja de lado el picking y lo reservado que no se tomó vuelve a estar disponible.</p>
+
         <h2>Si falta mercadería</h2>
         <p>Volvé a ejecutar la <strong>Verificación de stock</strong> de la consola de pedidos. Si el faltante persiste, no cambies el material ni el tipo de stock por tu cuenta: informalo al encargado para que decida si se espera la recepción pendiente o se ajusta el pedido.</p>
 

@@ -874,7 +874,7 @@ WMS_TABLES = [
     {
         # Guardado en un VLM o carrusel al cerrar una recepción (modules/vlm.py): el equipo y los
         # renglones asignados a sus compartimentos, que el operario confirma bandeja por bandeja.
-        # Con el PLC (modules/vlm_guardado_plc.py): `boca` que usa (NULL = manual), `modo_validar`
+        # Con el PLC (modules/vlm_operaciones.py): `boca` que usa (NULL = manual), `modo_validar`
         # (caja | vaciar) que aplica el botón Validar, renglón en curso y su estación (LED encendido)
         # y `aviso` = por qué Validar no pudo guardar el renglón en curso.
         "name": "vlm_guardados",
@@ -939,6 +939,98 @@ WMS_TABLES = [
             {"columns": ["id_ubicacion"], "ref_table": "ubicaciones",   "ref_columns": ["id"],
              "on_delete": "RESTRICT", "on_update": "CASCADE"},
             {"columns": ["id_material"],  "ref_table": "materiales",    "ref_columns": ["id"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+        ],
+    },
+    {
+        # Picking de pedidos desde un VLM o carrusel (modules/vlm_picking.py): varios pedidos en
+        # Trabajo, cada uno en un cajón (LED de destino). Con el PLC (modules/vlm_operaciones.py):
+        # `boca` que usa (NULL = manual), quién lo inició, renglón en curso y su estación, `aviso`.
+        "name": "vlm_pickings",
+        "columns": [
+            {"name": "id_picking",          "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "numero",              "type": "varchar(20)",  "not_null": True},
+            {"name": "equipo",              "type": "varchar(20)",  "not_null": True},
+            {"name": "estado",              "type": "enum('Pendiente','Terminado','Anulado')", "not_null": True, "default": "'Pendiente'"},
+            {"name": "usuario_creacion",    "type": "varchar(100)"},
+            {"name": "fecha_creacion",      "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "usuario_fin",         "type": "varchar(100)"},
+            {"name": "fecha_fin",           "type": "datetime"},
+            {"name": "boca",                "type": "int"},
+            {"name": "usuario_plc",         "type": "varchar(100)"},
+            {"name": "id_detalle_en_curso", "type": "int"},
+            {"name": "estacion_en_curso",   "type": "int"},
+            {"name": "aviso",               "type": "varchar(500)"},
+            {"name": "tenant_id",           "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["numero", "tenant_id"], "name": "uk_vlm_pickings_numero_tenant", "unique": True},
+            {"columns": ["equipo", "estado"],    "name": "idx_vlm_pickings_equipo_estado"},
+            {"columns": ["tenant_id"],           "name": "idx_vlm_pickings_tenant"},
+        ],
+    },
+    {
+        # Los pedidos de un picking del VLM: el cajón (1..N, el LED de destino) y el contenedor de
+        # salida del pedido en el muelle de su transporte.
+        "name": "vlm_pickings_pedidos",
+        "columns": [
+            {"name": "id",         "type": "int",         "pk": True, "autoincrement": True},
+            {"name": "id_picking", "type": "int",         "not_null": True},
+            {"name": "id_pedido",  "type": "int",         "not_null": True},
+            {"name": "cajon",      "type": "int",         "not_null": True},
+            {"name": "contenedor", "type": "varchar(10)", "not_null": True},
+            {"name": "tenant_id",  "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["id_picking", "cajon"],     "name": "uk_vlm_pkp_cajon", "unique": True},
+            {"columns": ["id_picking", "id_pedido"], "name": "uk_vlm_pkp_pedido", "unique": True},
+            {"columns": ["id_pedido"],               "name": "idx_vlm_pkp_pedido"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_picking"], "ref_table": "vlm_pickings", "ref_columns": ["id_picking"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
+            {"columns": ["id_pedido"],  "ref_table": "pedidos_cabecera", "ref_columns": ["id_pedido"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+        ],
+    },
+    {
+        # Un renglón: lo que se toma de un contenedor de un compartimento para un renglón de un pedido,
+        # reservado (StockSaliendo) al crear el picking. `contenedor_destino` = contenedor de salida
+        # (un lote por material). Pendiente -> Tomado (con `cantidad_tomada`) | Anulado.
+        "name": "vlm_pickings_detalle",
+        "columns": [
+            {"name": "id",                 "type": "int",           "pk": True, "autoincrement": True},
+            {"name": "id_picking",         "type": "int",           "not_null": True},
+            {"name": "id_pedido",          "type": "int",           "not_null": True},
+            {"name": "id_detalle_pedido",  "type": "int",           "not_null": True},
+            {"name": "cajon",              "type": "int",           "not_null": True},
+            {"name": "bandeja",            "type": "varchar(20)"},
+            {"name": "id_ubicacion",       "type": "int",           "not_null": True},
+            {"name": "id_material",        "type": "int",           "not_null": True},
+            {"name": "lote",               "type": "varchar(100)",  "not_null": True},
+            {"name": "tipo_stock",         "type": "varchar(20)",   "not_null": True},
+            {"name": "id_contenedor",      "type": "varchar(10)",   "not_null": True},
+            {"name": "contenedor_destino", "type": "varchar(10)",   "not_null": True},
+            {"name": "cantidad",           "type": "decimal(15,4)", "not_null": True},
+            {"name": "cantidad_tomada",    "type": "decimal(15,4)"},
+            {"name": "estado",             "type": "enum('Pendiente','Tomado','Anulado')", "not_null": True, "default": "'Pendiente'"},
+            {"name": "usuario",            "type": "varchar(100)"},
+            {"name": "fecha",              "type": "datetime"},
+            {"name": "tenant_id",          "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["id_picking"], "name": "idx_vlm_pkd_picking"},
+            {"columns": ["id_pedido"],  "name": "idx_vlm_pkd_pedido"},
+            {"columns": ["tenant_id"],  "name": "idx_vlm_pkd_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_picking"],   "ref_table": "vlm_pickings", "ref_columns": ["id_picking"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
+            {"columns": ["id_pedido"],    "ref_table": "pedidos_cabecera", "ref_columns": ["id_pedido"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+            {"columns": ["id_ubicacion"], "ref_table": "ubicaciones", "ref_columns": ["id"],
+             "on_delete": "RESTRICT", "on_update": "CASCADE"},
+            {"columns": ["id_material"],  "ref_table": "materiales", "ref_columns": ["id"],
              "on_delete": "RESTRICT", "on_update": "CASCADE"},
         ],
     },
@@ -1503,6 +1595,10 @@ ROUTE_CATALOG = [
         "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
         "/vlm/consola/*", "/vlm/comando/*", "/vlm/indicador/*",
     ]},
+    {"grupo": "Picking en VLM", "rutas": [
+        "/vlm/picking", "/vlm/picking/ver/*", "/vlm/picking/crear", "/vlm/picking/tomar/*",
+        "/vlm/picking/equipo/*", "/vlm/picking/anular/*",
+    ]},
     {"grupo": "Clases de pedido", "rutas": [
         "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
         "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
@@ -1573,6 +1669,8 @@ ROUTES_OPERADOR = [
     "/tipos-almacenamiento/exportar/*", "/tipos-almacenamiento/plantilla/*",
     "/vlm", "/vlm/guardar", "/vlm/eliminar/*", "/vlm/probar/*",
     "/vlm/consola/*", "/vlm/comando/*", "/vlm/indicador/*",
+    "/vlm/picking", "/vlm/picking/ver/*", "/vlm/picking/crear", "/vlm/picking/tomar/*",
+    "/vlm/picking/equipo/*", "/vlm/picking/anular/*",
     "/clases-pedido", "/clases-pedido/guardar", "/clases-pedido/eliminar/*",
     "/clases-pedido/importar", "/clases-pedido/exportar/*", "/clases-pedido/plantilla/*",
     "/clases-pedido/plantilla-datos/*",
@@ -1614,7 +1712,8 @@ ROUTES_CONSULTA = [
     "/materiales", "/materiales/imagen/*", "/materiales/distribucion/*", "/materiales/fichas",
     "/ubicaciones", "/tipoubicacion", "/proveedores",
     "/clientes", "/categorias", "/unidades", "/transportes", "/rutas",
-    "/zonas", "/tipos-almacenamiento", "/vlm", "/vlm/consola/*", "/clases-pedido",
+    "/zonas", "/tipos-almacenamiento", "/vlm", "/vlm/consola/*", "/vlm/picking", "/vlm/picking/ver/*",
+    "/clases-pedido",
     "/pedidos", "/pedidos/ver/*", "/pedidos/filtros/*",
     "/pedidos/buscar_contenedores", "/pedidos/contenedor_stock",
     "/recepciones", "/recepciones/ver/*", "/recepciones/buscar_*",

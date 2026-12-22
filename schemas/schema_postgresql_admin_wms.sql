@@ -191,6 +191,12 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/probar/*') O
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/consola/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/comando/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/indicador/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/ver/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/crear') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/tomar/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/equipo/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/vlm/picking/anular/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/guardar') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('OPERADOR', '/clases-pedido/eliminar/*') ON CONFLICT DO NOTHING;
@@ -304,6 +310,8 @@ INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/zonas') ON CONFL
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/tipos-almacenamiento') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/consola/*') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/picking') ON CONFLICT DO NOTHING;
+INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/vlm/picking/ver/*') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/clases-pedido') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos') ON CONFLICT DO NOTHING;
 INSERT INTO "roles_rutas" ("rol", "ruta") VALUES ('CONSULTA', '/pedidos/ver/*') ON CONFLICT DO NOTHING;
@@ -897,6 +905,71 @@ CREATE TABLE "vlm_guardados_detalle" (
 );
 CREATE INDEX "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
 CREATE INDEX "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
+
+-- --- vlm_pickings ---;
+CREATE TABLE "vlm_pickings" (
+    "id_picking" SERIAL,
+    "numero" VARCHAR(20) NOT NULL,
+    "equipo" VARCHAR(20) NOT NULL,
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'Pendiente' CHECK ("estado" IN ('Pendiente','Terminado','Anulado')),
+    "usuario_creacion" VARCHAR(100),
+    "fecha_creacion" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "usuario_fin" VARCHAR(100),
+    "fecha_fin" datetime,
+    "boca" INTEGER,
+    "usuario_plc" VARCHAR(100),
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" VARCHAR(500),
+    "tenant_id" INTEGER
+);
+CREATE UNIQUE INDEX "uk_vlm_pickings_numero_tenant" ON "vlm_pickings" ("numero", "tenant_id");
+CREATE INDEX "idx_vlm_pickings_equipo_estado" ON "vlm_pickings" ("equipo", "estado");
+CREATE INDEX "idx_vlm_pickings_tenant" ON "vlm_pickings" ("tenant_id");
+
+-- --- vlm_pickings_pedidos ---;
+CREATE TABLE "vlm_pickings_pedidos" (
+    "id" SERIAL,
+    "id_picking" INTEGER NOT NULL,
+    "id_pedido" INTEGER NOT NULL,
+    "cajon" INTEGER NOT NULL,
+    "contenedor" VARCHAR(10) NOT NULL,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_pickings_pedidos_id_picking" FOREIGN KEY ("id_picking") REFERENCES "vlm_pickings" ("id_picking") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_pickings_pedidos_id_pedido" FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "uk_vlm_pkp_cajon" ON "vlm_pickings_pedidos" ("id_picking", "cajon");
+CREATE UNIQUE INDEX "uk_vlm_pkp_pedido" ON "vlm_pickings_pedidos" ("id_picking", "id_pedido");
+CREATE INDEX "idx_vlm_pkp_pedido" ON "vlm_pickings_pedidos" ("id_pedido");
+
+-- --- vlm_pickings_detalle ---;
+CREATE TABLE "vlm_pickings_detalle" (
+    "id" SERIAL,
+    "id_picking" INTEGER NOT NULL,
+    "id_pedido" INTEGER NOT NULL,
+    "id_detalle_pedido" INTEGER NOT NULL,
+    "cajon" INTEGER NOT NULL,
+    "bandeja" VARCHAR(20),
+    "id_ubicacion" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" VARCHAR(100) NOT NULL,
+    "tipo_stock" VARCHAR(20) NOT NULL,
+    "id_contenedor" VARCHAR(10) NOT NULL,
+    "contenedor_destino" VARCHAR(10) NOT NULL,
+    "cantidad" decimal(15,4) NOT NULL,
+    "cantidad_tomada" decimal(15,4),
+    "estado" VARCHAR(50) NOT NULL DEFAULT 'Pendiente' CHECK ("estado" IN ('Pendiente','Tomado','Anulado')),
+    "usuario" VARCHAR(100),
+    "fecha" datetime,
+    "tenant_id" INTEGER,
+    CONSTRAINT "fk_vlm_pickings_detalle_id_picking" FOREIGN KEY ("id_picking") REFERENCES "vlm_pickings" ("id_picking") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_pickings_detalle_id_pedido" FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_pickings_detalle_id_ubicacion" FOREIGN KEY ("id_ubicacion") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "fk_vlm_pickings_detalle_id_material" FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX "idx_vlm_pkd_picking" ON "vlm_pickings_detalle" ("id_picking");
+CREATE INDEX "idx_vlm_pkd_pedido" ON "vlm_pickings_detalle" ("id_pedido");
+CREATE INDEX "idx_vlm_pkd_tenant" ON "vlm_pickings_detalle" ("tenant_id");
 
 -- --- vlm_equipos ---;
 CREATE TABLE "vlm_equipos" (

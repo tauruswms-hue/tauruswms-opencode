@@ -564,6 +564,71 @@ CREATE TABLE IF NOT EXISTS "vlm_guardados_detalle" (
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_guardado" ON "vlm_guardados_detalle" ("id_guardado");
 CREATE INDEX IF NOT EXISTS "idx_vlm_det_tenant" ON "vlm_guardados_detalle" ("tenant_id");
 
+-- --- vlm_pickings ---;
+CREATE TABLE IF NOT EXISTS "vlm_pickings" (
+    "id_picking" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "numero" TEXT NOT NULL,
+    "equipo" TEXT NOT NULL,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario_creacion" TEXT,
+    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
+    "usuario_fin" TEXT,
+    "fecha_fin" TEXT,
+    "boca" INTEGER,
+    "usuario_plc" TEXT,
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" TEXT,
+    "tenant_id" INTEGER,
+    UNIQUE ("numero", "tenant_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_pickings_equipo_estado" ON "vlm_pickings" ("equipo", "estado");
+CREATE INDEX IF NOT EXISTS "idx_vlm_pickings_tenant" ON "vlm_pickings" ("tenant_id");
+
+-- --- vlm_pickings_pedidos ---;
+CREATE TABLE IF NOT EXISTS "vlm_pickings_pedidos" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_picking" INTEGER NOT NULL,
+    "id_pedido" INTEGER NOT NULL,
+    "cajon" INTEGER NOT NULL,
+    "contenedor" TEXT NOT NULL,
+    "tenant_id" INTEGER,
+    UNIQUE ("id_picking", "cajon"),
+    UNIQUE ("id_picking", "id_pedido"),
+    FOREIGN KEY ("id_picking") REFERENCES "vlm_pickings" ("id_picking") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_pkp_pedido" ON "vlm_pickings_pedidos" ("id_pedido");
+
+-- --- vlm_pickings_detalle ---;
+CREATE TABLE IF NOT EXISTS "vlm_pickings_detalle" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_picking" INTEGER NOT NULL,
+    "id_pedido" INTEGER NOT NULL,
+    "id_detalle_pedido" INTEGER NOT NULL,
+    "cajon" INTEGER NOT NULL,
+    "bandeja" TEXT,
+    "id_ubicacion" INTEGER NOT NULL,
+    "id_material" INTEGER NOT NULL,
+    "lote" TEXT NOT NULL,
+    "tipo_stock" TEXT NOT NULL,
+    "id_contenedor" TEXT NOT NULL,
+    "contenedor_destino" TEXT NOT NULL,
+    "cantidad" REAL NOT NULL,
+    "cantidad_tomada" REAL,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario" TEXT,
+    "fecha" TEXT,
+    "tenant_id" INTEGER,
+    FOREIGN KEY ("id_picking") REFERENCES "vlm_pickings" ("id_picking") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("id_pedido") REFERENCES "pedidos_cabecera" ("id_pedido") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("id_ubicacion") REFERENCES "ubicaciones" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("id_material") REFERENCES "materiales" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_picking" ON "vlm_pickings_detalle" ("id_picking");
+CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_pedido" ON "vlm_pickings_detalle" ("id_pedido");
+CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_tenant" ON "vlm_pickings_detalle" ("tenant_id");
+
 -- --- vlm_equipos ---;
 CREATE TABLE IF NOT EXISTS "vlm_equipos" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
