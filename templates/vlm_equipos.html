@@ -115,7 +115,7 @@
             <div class="vlmeq-pie">
                 <button type="button" onclick='abrirEquipo({{ e | tojson }})'>
                     <i class="fas {{ 'fa-edit' if e.configurado else 'fa-cog' }}"></i> {{ 'Editar' if e.configurado else 'Configurar' }}</button>
-                <button type="button" onclick='abrirGenerarVlm({{ e.codigo | tojson }}, {{ (e.nombre or "") | tojson }})'>
+                <button type="button" onclick='abrirGenerarVlm({{ e.codigo | tojson }}, {{ (e.nombre or "") | tojson }}, {{ (info.bandeja_max if info else 0) | tojson }})'>
                     <i class="fas fa-th"></i> {{ 'Agregar bandejas' if info else 'Generar' }}</button>
                 {% if info %}
                 <a href="{{ url_for('ubicaciones.listar', q=e.codigo) }}"><i class="fas fa-warehouse"></i> Ubicaciones</a>
@@ -124,12 +124,11 @@
                 <a href="{{ url_for('vlm_equipos.consola', id_equipo=e.id) }}" class="principal"><i class="fas fa-gamepad"></i> Consola</a>
                 <button type="button" onclick='probarEquipo({{ e.id }}, {{ e.codigo | tojson }}, this)'><i class="fas fa-plug"></i> Probar conexión</button>
                 {% endif %}
-                {% if e.configurado and not info %}
-                <form method="POST" action="{{ url_for('vlm_equipos.eliminar', id_equipo=e.id) }}" style="display:inline;"
-                      onsubmit="return confirm('¿Eliminar el equipo {{ e.codigo }}?')">
+                <form method="POST" style="display:inline;"
+                      action="{{ url_for('vlm_equipos.eliminar', id_equipo=e.id) if e.configurado else url_for('vlm_equipos.eliminar', codigo=e.codigo) }}"
+                      onsubmit='return confirmarEliminar({{ e.codigo | tojson }}, {{ (info.compartimentos if info else 0) | tojson }})'>
                     <button type="submit" class="peligro"><i class="fas fa-trash"></i> Eliminar</button>
                 </form>
-                {% endif %}
             </div>
         </article>
         {% endfor %}
@@ -282,6 +281,21 @@ function abrirEquipo(e) {
     document.getElementById(e.codigo ? 'eq_nombre' : 'eq_codigo').focus();
 }
 function cerrarEquipo() { document.getElementById('modalEquipo').style.display = 'none'; }
+function confirmarEliminar(codigo, compartimentos) {
+    if (!compartimentos) {
+        return confirm('¿Eliminar el equipo ' + codigo + '?');
+    }
+    var escrito = prompt('Se elimina el equipo ' + codigo + ' con sus ' + compartimentos + ' compartimento(s) '
+        + '(ubicaciones). Los que figuran en movimientos o documentos quedan inactivos.\n\n'
+        + 'Para confirmar, escribí el código del equipo:');
+    if (escrito === null) return false;
+    if (escrito.trim().toUpperCase() !== codigo.toUpperCase()) {
+        alert('El código no coincide: no se eliminó nada.');
+        return false;
+    }
+    return true;
+}
+
 function probarEquipo(id, codigo, boton) {
     const caja = document.getElementById('prueba-' + codigo);
     boton.disabled = true;

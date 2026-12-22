@@ -846,6 +846,57 @@ def test_generar_compartimentos_de_un_vlm(logged_client, wms, datos):
 
 
 @requires_db
+def test_generar_bandejas_con_distinta_cantidad_de_compartimentos(logged_client, wms, datos):
+    """Las bandejas van por grupos (desde, hasta, compartimentos); se pueden agregar compartimentos a una bandeja."""
+    cur = wms.cursor()
+    cur.execute("INSERT INTO tipos_almacenamiento (codigo, nombre, automatizado, activo, tenant_id) "
+                "VALUES (%s, 'VLM de prueba', 1, 1, %s)", (_codigo(), datos['tenant']))
+    id_almac = cur.lastrowid
+    cur.execute("SELECT tipoubicacion FROM ubicaciones WHERE id = %s", (datos['destino'],))
+    tipo = cur.fetchone()['tipoubicacion']
+    wms.commit()
+    equipo = PREFIJO + uuid.uuid4().hex[:6].upper()
+    base = {'equipo': equipo, 'id_tipo_almacenamiento': id_almac, 'id_tipoubicacion': tipo, 'volver': 'vlm'}
+
+    def generar(*grupos):
+        logged_client.post('/ubicaciones/generar', data={
+            **base, 'grupo_desde': [g[0] for g in grupos], 'grupo_hasta': [g[1] for g in grupos],
+            'grupo_compartimentos': [g[2] for g in grupos]})
+        return _flashes(logged_client)
+
+    def por_bandeja():
+        wms.commit()
+        cur.execute("SELECT estante, COUNT(*) AS n FROM ubicaciones WHERE pasillo = %s GROUP BY estante ORDER BY estante",
+                    (equipo,))
+        return {f['estante']: f['n'] for f in cur.fetchall()}
+
+    try:
+        assert generar((1, 3, 4), (4, 5, 6)) == [f'{equipo}: 24 compartimento(s) creado(s).']
+        assert por_bandeja() == {'B01': 4, 'B02': 4, 'B03': 4, 'B04': 6, 'B05': 6}
+        # A la bandeja 2 se le agregan dos compartimentos; la 6 es nueva
+        assert generar((2, 2, 6), (6, 6, 2)) == [f'{equipo}: 4 compartimento(s) creado(s); 4 ya existían y no se tocaron.']
+        assert por_bandeja() == {'B01': 4, 'B02': 6, 'B03': 4, 'B04': 6, 'B05': 6, 'B06': 2}
+        html = logged_client.get('/vlm').get_data(as_text=True)
+        assert '6 bandeja(s) · 28 compartimento(s)' in html
+        assert f'abrirGenerarVlm("{equipo}", "", 6)' in html.replace('&#34;', '"')     # sigue en la bandeja 7
+        # Validaciones
+        for grupos, error in ((((1, 3, 4), (3, 5, 6)), 'La bandeja 3 está en más de un grupo.'),
+                              (((5, 2, 4),), 'la bandeja final (2) es menor que la inicial (5).'),
+                              (((1, 2, 4), (3, 4, 100)), 'Grupo 2: Compartimentos por bandeja: entre 1 y 99.'),
+                              (((1, 1000, 4),), 'entre 1 y 999')):
+            mensajes = generar(*grupos)
+            assert any(error in m for m in mensajes), (grupos, mensajes)
+        logged_client.post('/ubicaciones/generar', data={**base, 'grupo_desde': [''], 'grupo_hasta': [''],
+                                                         'grupo_compartimentos': ['']})
+        assert _flashes(logged_client) == ['Indicá al menos un grupo de bandejas.']
+        assert por_bandeja()['B02'] == 6
+    finally:
+        cur.execute("DELETE FROM ubicaciones WHERE pasillo = %s", (equipo,))
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
 def test_cerrar_en_un_vlm_y_guardar_bandeja_por_bandeja(logged_client, wms, datos):
     """Cada renglón va a un compartimento con lugar; se confirma con "caja" o "vaciar" y al final queda Confirmada."""
     equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2, capacidad=10)
@@ -978,11 +1029,9 @@ def test_configurar_un_vlm_desde_el_menu(logged_client, wms, datos):
                               ({'protocolo': 'modbus_rtu'}, 'Conexión')):
             logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], **cambio})
             assert any(error in m for m in _flashes(logged_client)), cambio
-        # Con compartimentos no se cambia el código ni se elimina
+        # Con compartimentos no se cambia el código
         logged_client.post('/vlm/guardar', data={**form, 'id': fila['id'], 'codigo': equipo + 'X'})
         assert any('No se puede cambiar el código' in m for m in _flashes(logged_client))
-        logged_client.post(f'/vlm/eliminar/{fila["id"]}')
-        assert any('Se puede inactivar' in m for m in _flashes(logged_client))
 
         # El cierre lo ofrece con su nombre; inactivo no se ofrece ni recibe
         id_recepcion, _ = _nueva(logged_client, datos)
@@ -1046,5 +1095,65 @@ def test_equipo_nuevo_probar_conexion_generar_y_eliminar(logged_client, wms, dat
         assert _flashes(logged_client) == [f'Equipo {codigo} eliminado.']
         assert _equipo_config(wms, codigo) is None
     finally:
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
+def test_eliminar_un_vlm_con_sus_compartimentos(logged_client, wms, datos):
+    """Eliminar el equipo borra sus compartimentos; con stock no se puede; los que tienen historial quedan inactivos."""
+    equipo, id_almac, tipo, _ = _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2)
+    cur = wms.cursor()
+    try:
+        logged_client.post('/vlm/guardar', data={'codigo': equipo, 'nombre': 'VLM a eliminar'})
+        id_equipo = _equipo_config(wms, equipo)['id']
+        _flashes(logged_client)
+        cur.execute("SELECT id, codigo FROM ubicaciones WHERE pasillo = %s ORDER BY codigo", (equipo,))
+        comp = [f['id'] for f in cur.fetchall()]
+        assert len(comp) == 4
+        # El primero figura en un movimiento; el segundo tiene stock
+        cur.execute("INSERT INTO stock_movimientos (fecha, id_material, id_ubicacion, cantidad, accion, tenant_id) "
+                    "VALUES (NOW(), %s, %s, 1, 'AJUSTE', %s)", (datos['material'], comp[0], datos['tenant']))
+        cur.execute("INSERT INTO stockcontable (Ubicacion, Material, StockTotal, StockDisponible, IDContenedor, tenant_id) "
+                    "VALUES (%s, %s, 3, 3, %s, %s)", (comp[1], datos['material'], _codigo()[:10], datos['tenant']))
+        wms.commit()
+
+        html = logged_client.get('/vlm').get_data(as_text=True)
+        assert f"confirmarEliminar(&#34;{equipo}&#34;, 4)" in html or f'confirmarEliminar("{equipo}", 4)' in html
+        logged_client.post(f'/vlm/eliminar/{id_equipo}')
+        assert _flashes(logged_client) == [f'No se puede eliminar {equipo}: hay stock en 1 compartimento.']
+        assert _equipo_config(wms, equipo) is not None
+
+        cur.execute("UPDATE stockcontable SET StockTotal = 0, StockDisponible = 0 WHERE Ubicacion = %s", (comp[1],))
+        wms.commit()
+        logged_client.post(f'/vlm/eliminar/{id_equipo}')
+        assert _flashes(logged_client) == [f'Equipo {equipo} eliminado: se borraron 3 compartimento(s) y '
+                                           '1 compartimento(s) con historial quedaron inactivos.']
+        assert _equipo_config(wms, equipo) is None
+        cur.execute("SELECT id, activo FROM ubicaciones WHERE pasillo = %s", (equipo,))
+        assert [(f['id'], f['activo']) for f in cur.fetchall()] == [(comp[0], 0)]
+        cur.execute("SELECT COUNT(*) AS n FROM stockcontable WHERE Ubicacion = %s", (comp[1],))
+        assert cur.fetchone()['n'] == 0
+        assert equipo not in logged_client.get('/vlm').get_data(as_text=True)
+
+        # Generarlo de nuevo reactiva el inactivo; sin configurar se elimina por código
+        logged_client.post('/ubicaciones/generar', data={
+            'equipo': equipo, 'bandejas': 2, 'compartimentos': 2, 'id_tipo_almacenamiento': id_almac,
+            'id_tipoubicacion': tipo})
+        assert _flashes(logged_client) == [f'{equipo}: 4 compartimento(s) creado(s).']
+        wms.commit()
+        cur.execute("SELECT COUNT(*) AS n FROM ubicaciones WHERE pasillo = %s AND activo = 1", (equipo,))
+        assert cur.fetchone()['n'] == 4
+        logged_client.post(f'/vlm/eliminar/codigo/{equipo}')
+        assert _flashes(logged_client) == [f'Equipo {equipo} eliminado: se borraron 3 compartimento(s) y '
+                                           '1 compartimento(s) con historial quedaron inactivos.']
+        logged_client.post('/vlm/eliminar/codigo/NOEXISTE')
+        assert _flashes(logged_client) == ['Equipo no encontrado.']
+    finally:
+        wms.commit()
+        cur.execute("DELETE FROM stock_movimientos WHERE id_material = %s", (datos['material'],))
+        cur.execute("DELETE FROM stockcontable WHERE Material = %s", (datos['material'],))
+        cur.execute("DELETE FROM ubicaciones WHERE pasillo = %s", (equipo,))
+        cur.execute("DELETE FROM vlm_equipos WHERE codigo = %s", (equipo,))
         cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
         wms.commit()

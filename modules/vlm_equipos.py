@@ -12,7 +12,8 @@ vlm_estado y encola órdenes en vlm_comandos (traer y guardar bandejas, encender
 habla con el PLC. También asigna el LED de cada compartimento (ubicaciones.indicador).
 
 Un equipo inactivo no se ofrece al cerrar una recepción (`vlm.equipos`) ni recibe guardados nuevos
-(`vlm.exigir_equipo_activo`); sus compartimentos y su stock no se tocan.
+(`vlm.exigir_equipo_activo`); sus compartimentos y su stock no se tocan. Eliminar un equipo
+(`vlm.eliminar_equipo`) lo borra con sus compartimentos, si ninguno tiene stock ni operaciones abiertas.
 """
 
 import json
@@ -261,24 +262,39 @@ def guardar():
 
 
 @vlm_equipos_bp.route('/vlm/eliminar/<int:id_equipo>', methods=['POST'])
-def eliminar(id_equipo):
-    """Borra la configuración de un equipo sin compartimentos (si los tiene, se inactiva)."""
+@vlm_equipos_bp.route('/vlm/eliminar/codigo/<codigo>', methods=['POST'])
+def eliminar(id_equipo=None, codigo=None):
+    """Elimina el equipo con todos sus compartimentos (vlm.eliminar_equipo); por código, uno sin configurar."""
     tenant_id = get_tenant_filter()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            equipo = _equipo(cursor, id_equipo, tenant_id)
-            if not equipo:
+            if id_equipo is not None:
+                equipo = _equipo(cursor, id_equipo, tenant_id)
+                if not equipo:
+                    flash('Equipo no encontrado.', 'warning')
+                    return redirect(url_for('vlm_equipos.listar'))
+                codigo = equipo['codigo']
+            else:
+                codigo = str(codigo or '').strip().upper()
+                cursor.execute("SELECT id FROM vlm_equipos WHERE codigo = %s AND (%s IS NULL OR tenant_id = %s)",
+                               (codigo, tenant_id, tenant_id))
+                fila = cursor.fetchone()
+                id_equipo = fila['id'] if fila else None
+            borrados, inactivados = vlm.eliminar_equipo(cursor, tenant_id, codigo, id_equipo)
+            if not id_equipo and not borrados and not inactivados:
                 flash('Equipo no encontrado.', 'warning')
                 return redirect(url_for('vlm_equipos.listar'))
-            info = vlm.compartimentos_por_equipo(cursor, tenant_id, solo_con_entrada=False).get(equipo['codigo'].upper())
-            if info:
-                flash(f'No se puede eliminar {equipo["codigo"]}: tiene {info["compartimentos"]} compartimento(s). '
-                      'Se puede inactivar desde su edición.', 'danger')
-                return redirect(url_for('vlm_equipos.listar'))
-            cursor.execute("DELETE FROM vlm_equipos WHERE id = %s", (id_equipo,))
         conn.commit()
-        flash(f'Equipo {equipo["codigo"]} eliminado.', 'success')
+        detalle = []
+        if borrados:
+            detalle.append(f'se borraron {borrados} compartimento(s)')
+        if inactivados:
+            detalle.append(f'{inactivados} compartimento(s) con historial quedaron inactivos')
+        flash(f'Equipo {codigo} eliminado' + (': ' + ' y '.join(detalle) if detalle else '') + '.', 'success')
+    except DatoInvalido as e:
+        conn.rollback()
+        flash(str(e), 'danger')
     except Exception as e:
         conn.rollback()
         flash(error_interno('No se pudo eliminar el equipo', e), 'danger')

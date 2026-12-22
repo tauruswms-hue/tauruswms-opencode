@@ -58,10 +58,14 @@ def contenedor_compartimento(id_ubicacion):
 # ── Equipos y generación de compartimentos ────────────────────────────────
 
 def compartimentos_por_equipo(cursor, tenant_id, solo_con_entrada=True):
-    """{equipo: {tipo, bandejas, compartimentos, libres}} de los compartimentos activos de cada equipo."""
+    """{equipo: {tipo, bandejas, bandeja_max, compartimentos, libres}} de los compartimentos activos de cada equipo.
+
+    `bandeja_max` es el número de la última bandeja (los códigos de un equipo tienen todos el mismo ancho).
+    """
     entrada = 'AND COALESCE(u.disponible_entrada, 1) <> 0' if solo_con_entrada else ''
     cursor.execute(f"""
         SELECT u.pasillo AS equipo, MIN(ta.nombre) AS tipo, COUNT(DISTINCT u.estante) AS bandejas,
+               MAX(u.estante) AS ultima_bandeja,
                COUNT(*) AS compartimentos,
                SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM stockcontable sc WHERE sc.Ubicacion = u.id
                                          AND (sc.StockTotal + sc.StockEntrando) > 0) THEN 1 ELSE 0 END) AS libres
@@ -70,7 +74,9 @@ def compartimentos_por_equipo(cursor, tenant_id, solo_con_entrada=True):
           AND (%s IS NULL OR u.tenant_id = %s)
         GROUP BY u.pasillo ORDER BY u.pasillo
     """, (tenant_id, tenant_id))
-    return {str(f['equipo']).upper(): {**f, 'libres': int(f['libres'] or 0)} for f in cursor.fetchall()}
+    return {str(f['equipo']).upper(): {**f, 'libres': int(f['libres'] or 0),
+                                       'bandeja_max': numero_bandeja(f.pop('ultima_bandeja')) or 0}
+            for f in cursor.fetchall()}
 
 
 def configuraciones(cursor, tenant_id):
@@ -105,6 +111,93 @@ def exigir_equipo_activo(cursor, tenant_id, equipo):
         raise DatoInvalido(f'El equipo {equipo} está inactivo (VLM / Carruseles): no recibe guardados.')
 
 
+# Tablas que nombran una ubicación: si alguna la nombra, al eliminar el equipo el compartimento se
+# inactiva en lugar de borrarse (el historial la conserva).
+_REFERENCIAS_UBICACION = (
+    ('stock_movimientos', 'id_ubicacion'), ('recepciones_cabecera', 'id_ubicacion_recep'),
+    ('recepciones_cabecera', 'id_ubicacion_destino'), ('omc', 'id_ubicacion_origen'),
+    ('omc', 'id_ubicacion_destino'), ('omc_contenedores', 'id_ubicacion_origen'),
+    ('pedidos_picking', 'id_ubicacion_origen'), ('pedidos_picking', 'id_ubicacion_destino'),
+    ('vlm_guardados_detalle', 'id_ubicacion'), ('inventarios_detalle', 'id_ubicacion'),
+    ('transportes', 'id_muelle_salida'),
+)
+
+
+def _plural(n, singular, plural):
+    return f'{n} {singular if n == 1 else plural}'
+
+
+def eliminar_equipo(cursor, tenant_id, codigo, id_config=None):
+    """Elimina un equipo con todos sus compartimentos (activos o no). Devuelve (borrados, inactivados).
+
+    No se puede con stock en algún compartimento (también entrando o saliendo), guardados pendientes,
+    recepciones sin confirmar u OMC pendientes que lo nombren, ni con una orden en curso en el PLC.
+    Las posiciones de stock en cero se borran; un compartimento que figura en algún movimiento o
+    documento se inactiva (y deja de ser parte del equipo); el resto se borra. Al final se borra la
+    configuración (vlm_equipos, con su estado y sus órdenes).
+    """
+    codigo = str(codigo or '').strip().upper()
+    cursor.execute("""SELECT u.id FROM ubicaciones u
+                      JOIN tipos_almacenamiento ta ON ta.id = u.id_tipo_almacenamiento
+                      WHERE ta.automatizado = 1 AND UPPER(u.pasillo) = %s AND (%s IS NULL OR u.tenant_id = %s)
+                      ORDER BY u.id FOR UPDATE""", (codigo, tenant_id, tenant_id))
+    ids = [f['id'] for f in cursor.fetchall()]
+    motivos = []
+    if ids:
+        marcas = ', '.join(['%s'] * len(ids))
+        cursor.execute(f"""SELECT COUNT(DISTINCT Ubicacion) AS n FROM stockcontable WHERE Ubicacion IN ({marcas})
+                             AND (StockTotal <> 0 OR StockEntrando <> 0 OR StockSaliendo <> 0)""", ids)
+        n = int(cursor.fetchone()['n'] or 0)
+        if n:
+            motivos.append(f'hay stock en {_plural(n, "compartimento", "compartimentos")}')
+        cursor.execute(f"""SELECT COUNT(*) AS n FROM recepciones_cabecera
+                           WHERE (id_ubicacion_recep IN ({marcas}) OR id_ubicacion_destino IN ({marcas}))
+                             AND estado IN ('Abierta', 'Cerrada')""", ids + ids)
+        n = int(cursor.fetchone()['n'] or 0)
+        if n:
+            motivos.append(f'{_plural(n, "recepción", "recepciones")} sin confirmar')
+        cursor.execute(f"""SELECT COUNT(*) AS n FROM omc
+                           WHERE (id_ubicacion_origen IN ({marcas}) OR id_ubicacion_destino IN ({marcas}))
+                             AND estado = 'Pendiente'""", ids + ids)
+        n = int(cursor.fetchone()['n'] or 0)
+        if n:
+            motivos.append(f'{_plural(n, "OMC pendiente", "OMC pendientes")}')
+    cursor.execute("""SELECT COUNT(*) AS n FROM vlm_guardados
+                      WHERE UPPER(equipo) = %s AND estado = 'Pendiente' AND (%s IS NULL OR tenant_id = %s)""",
+                   (codigo, tenant_id, tenant_id))
+    n = int(cursor.fetchone()['n'] or 0)
+    if n:
+        motivos.append(f'{_plural(n, "guardado pendiente", "guardados pendientes")}')
+    if id_config:
+        cursor.execute("SELECT COUNT(*) AS n FROM vlm_comandos WHERE id_equipo = %s AND estado = 'enviado'",
+                       (id_config,))
+        if int(cursor.fetchone()['n'] or 0):
+            motivos.append('el equipo está cumpliendo una orden')
+    if motivos:
+        raise DatoInvalido(f'No se puede eliminar {codigo}: ' + ', '.join(motivos) + '.')
+
+    borrados = inactivados = 0
+    if ids:
+        marcas = ', '.join(['%s'] * len(ids))
+        cursor.execute(f"DELETE FROM stockcontable WHERE Ubicacion IN ({marcas})", ids)
+        nombradas = set()
+        for tabla, columna in _REFERENCIAS_UBICACION:
+            cursor.execute(f"SELECT DISTINCT {columna} AS id FROM {tabla} WHERE {columna} IN ({marcas})", ids)
+            nombradas.update(f['id'] for f in cursor.fetchall())
+        libres = [i for i in ids if i not in nombradas]
+        if libres:
+            cursor.execute(f"DELETE FROM ubicaciones WHERE id IN ({', '.join(['%s'] * len(libres))})", libres)
+            borrados = len(libres)
+        if nombradas:
+            quedan = sorted(nombradas)
+            cursor.execute(f"""UPDATE ubicaciones SET activo = 0, ocupado = 0
+                               WHERE id IN ({', '.join(['%s'] * len(quedan))})""", quedan)
+            inactivados = len(quedan)
+    if id_config:
+        cursor.execute("DELETE FROM vlm_equipos WHERE id = %s", (id_config,))
+    return borrados, inactivados
+
+
 def _entero(valor, rotulo, minimo, maximo):
     try:
         n = int(str(valor or '').strip())
@@ -128,19 +221,46 @@ def _limite(valor, rotulo):
     return n
 
 
+_CODIGO_COMPARTIMENTO = re.compile(r'^B(\d+)-C\d+$', re.IGNORECASE)
+
+
+def bandejas_por_grupo(datos):
+    """[(bandeja, compartimentos)] ordenado, de `grupos` o de `bandejas` + `compartimentos`."""
+    grupos = datos.get('grupos')
+    if not grupos:
+        grupos = [{'desde': 1, 'hasta': datos.get('bandejas'), 'compartimentos': datos.get('compartimentos')}]
+    resultado = {}
+    for n, g in enumerate(grupos, start=1):
+        rotulo = f'Grupo {n}: ' if len(grupos) > 1 else ''
+        desde = _entero(g.get('desde') or 1, f'{rotulo}Desde la bandeja', 1, MAX_BANDEJAS)
+        hasta = _entero(g.get('hasta'), f'{rotulo}Bandejas' if len(grupos) == 1 and desde == 1 else f'{rotulo}Hasta la bandeja',
+                        1, MAX_BANDEJAS)
+        if hasta < desde:
+            raise DatoInvalido(f'{rotulo}la bandeja final ({hasta}) es menor que la inicial ({desde}).')
+        compartimentos = _entero(g.get('compartimentos'), f'{rotulo}Compartimentos por bandeja', 1, MAX_COMPARTIMENTOS)
+        for b in range(desde, hasta + 1):
+            if b in resultado:
+                raise DatoInvalido(f'La bandeja {b} está en más de un grupo.')
+            resultado[b] = compartimentos
+    return sorted(resultado.items())
+
+
 def generar(cursor, tenant_id, datos):
     """Crea los compartimentos de un equipo: <equipo>-B<nn>-C<nn>, bandeja por bandeja.
 
-    `datos`: equipo, bandejas, compartimentos (por bandeja), id_tipoubicacion (de almacenamiento),
-    id_tipo_almacenamiento (automatizado), id_zona (opcional), capacidad_maxima / peso_maximo /
-    volumen_maximo por compartimento (opcionales, 0 = sin límite) y nombre (opcional).
-    Los códigos que ya existen se saltean (sirve para agregar bandejas). Devuelve (creados, existentes).
+    `datos`: equipo; las bandejas en `grupos` ([{desde, hasta, compartimentos}]: cada bandeja de
+    `desde` a `hasta` con esa cantidad de compartimentos, así las bandejas pueden tener distinta
+    cantidad) o, sin grupos, `bandejas` + `compartimentos` (de la 1 a la N, todas iguales);
+    id_tipoubicacion (de almacenamiento), id_tipo_almacenamiento (automatizado), id_zona (opcional),
+    capacidad_maxima / peso_maximo / volumen_maximo por compartimento (opcionales, 0 = sin límite) y
+    nombre (opcional). Los códigos que ya existen se saltean (sirve para agregar bandejas o
+    compartimentos a una bandeja); los inactivos (de un equipo eliminado con el mismo código) se
+    reactivan y cuentan como creados. Devuelve (creados, existentes).
     """
     equipo = str(datos.get('equipo') or '').strip().upper()
     if not _EQUIPO.match(equipo):
         raise DatoInvalido('Equipo: hasta 12 letras, números o guion bajo, sin espacios (por ejemplo VLM1).')
-    bandejas = _entero(datos.get('bandejas'), 'Bandejas', 1, MAX_BANDEJAS)
-    compartimentos = _entero(datos.get('compartimentos'), 'Compartimentos por bandeja', 1, MAX_COMPARTIMENTOS)
+    grupos = bandejas_por_grupo(datos)
     capacidad = _limite(datos.get('capacidad_maxima'), 'Capacidad máxima')
     peso = _limite(datos.get('peso_maximo'), 'Peso máximo')
     volumen = _limite(datos.get('volumen_maximo'), 'Volumen máximo')
@@ -163,20 +283,32 @@ def generar(cursor, tenant_id, datos):
         if not cursor.fetchone():
             raise DatoInvalido('La zona elegida no existe.')
 
-    ancho_b = max(2, len(str(bandejas)))
+    cursor.execute("SELECT id, codigo, activo FROM ubicaciones WHERE codigo LIKE %s AND (%s IS NULL OR tenant_id = %s)",
+                   (equipo + '-B%', tenant_id, tenant_id))
+    existentes = {f['codigo'].upper(): f for f in cursor.fetchall()}
+    # Los dígitos de la bandeja: los de los códigos que ya tiene el equipo (para no duplicar B01 / B001)
+    previos = [m.group(1) for m in (_CODIGO_COMPARTIMENTO.match(c[len(equipo) + 1:]) for c in existentes) if m]
+    ancho_b = min(len(n) for n in previos) if previos else max(2, len(str(max(b for b, _ in grupos))))
     ancho_c = 2
     codigos = [(b, c, f'{equipo}-B{b:0{ancho_b}d}-C{c:0{ancho_c}d}')
-               for b in range(1, bandejas + 1) for c in range(1, compartimentos + 1)]
-    cursor.execute("SELECT codigo FROM ubicaciones WHERE codigo LIKE %s AND (%s IS NULL OR tenant_id = %s)",
-                   (equipo + '-B%', tenant_id, tenant_id))
-    existentes = {f['codigo'].upper() for f in cursor.fetchall()}
+               for b, compartimentos in grupos for c in range(1, compartimentos + 1)]
     cursor.execute("SELECT COALESCE(MAX(orden_picking), 0) AS orden FROM ubicaciones WHERE (%s IS NULL OR tenant_id = %s)",
                    (tenant_id, tenant_id))
     orden = int(cursor.fetchone()['orden'] or 0)
     nombre = str(datos.get('nombre') or '').strip()[:60] or equipo
     creados = 0
     for b, c, codigo in codigos:
-        if codigo.upper() in existentes:
+        existente = existentes.get(codigo.upper())
+        if existente and existente['activo']:
+            continue
+        if existente:                      # quedó inactivo al eliminar el equipo: se reactiva
+            cursor.execute("""
+                UPDATE ubicaciones SET tipoubicacion = %s, id_tipo_almacenamiento = %s, id_zona = %s, pasillo = %s,
+                       estante = %s, posicion = %s, capacidad_maxima = %s, peso_maximo = %s, volumen_maximo = %s,
+                       ocupado = 0, disponible_entrada = 1, disponible_salida = 1, activo = 1
+                WHERE id = %s""", (tipo['id'], almacenamiento['id'], id_zona, equipo, f'B{b:0{ancho_b}d}',
+                                   f'C{c:0{ancho_c}d}', capacidad, peso, volumen, existente['id']))
+            creados += 1
             continue
         orden += 1
         cursor.execute("""

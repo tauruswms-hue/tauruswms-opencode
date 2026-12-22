@@ -335,7 +335,15 @@ def generar():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            creados, existentes = vlm.generar(cursor, tenant_id, request.form.to_dict())
+            datos = request.form.to_dict()
+            desde, hasta = request.form.getlist('grupo_desde'), request.form.getlist('grupo_hasta')
+            comp = request.form.getlist('grupo_compartimentos')
+            if hasta:            # el formulario manda las bandejas por grupos (pueden tener distinta cantidad)
+                datos['grupos'] = [{'desde': d, 'hasta': h, 'compartimentos': c}
+                                   for d, h, c in zip(desde, hasta, comp, strict=False) if (d or h or c).strip()]
+                if not datos['grupos']:
+                    raise DatoInvalido('Indicá al menos un grupo de bandejas.')
+            creados, existentes = vlm.generar(cursor, tenant_id, datos)
         conn.commit()
         equipo = (request.form.get('equipo') or '').strip().upper()
         flash(f"{equipo}: {creados} compartimento(s) creado(s)"

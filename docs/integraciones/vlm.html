@@ -39,9 +39,14 @@
                 compartimentos), bocas (1 o 2) y las estaciones de cada una (<code>estaciones_boca1/2</code>, "1" o "1,2"),
                 indicador (<code>led</code> | <code>laser</code> | <code>ninguno</code>) con su máximo, y conexión
                 (<code>modbus_tcp</code>: IP, puerto, unit id, espera, intervalo de lectura; o <code>manual</code>).
-                Un depósito puede no tener VLM o tener varios.</li>
+                Un depósito puede no tener VLM o tener varios. <strong>Eliminar</strong> (<code>vlm.eliminar_equipo</code>,
+                <code>POST /vlm/eliminar/&lt;id&gt;</code> o <code>/vlm/eliminar/codigo/&lt;codigo&gt;</code> si no está
+                configurado) borra el equipo y sus compartimentos. No se puede con stock en alguno, guardados pendientes,
+                recepciones sin confirmar, OMC pendientes o una orden en curso. Los compartimentos que figuran en
+                movimientos o documentos quedan inactivos y <code>vlm.generar</code> los reactiva.</li>
             <li><strong>Bandeja y compartimento</strong>: ubicaciones <code>&lt;EQUIPO&gt;-B&lt;nn&gt;-C&lt;nn&gt;</code>
-                (<code>vlm.generar</code>); el número de bandeja para el PLC sale de <code>estante</code>
+                (<code>vlm.generar</code>, por grupos de bandejas <code>{desde, hasta, compartimentos}</code>: cada bandeja puede tener
+                distinta cantidad de compartimentos; el formulario manda <code>grupo_desde/hasta/compartimentos</code>); el número de bandeja para el PLC sale de <code>estante</code>
                 (<code>vlm.numero_bandeja</code>). <code>ubicaciones.indicador</code> = N.° de LED (o pulsos del láser) que
                 señala el compartimento; se asigna desde la consola (probar y guardar).</li>
         </ul>

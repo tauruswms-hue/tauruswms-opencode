@@ -13,7 +13,8 @@
         <div style="padding:12px 20px;">
             <p style="margin:0 0 12px; color:#555; font-size:.88rem;">
                 Crea una ubicación por compartimento: <strong>EQUIPO-B01-C01</strong>, <strong>EQUIPO-B01-C02</strong>...
-                (bandeja y compartimento). Los códigos que ya existen no se tocan, así que sirve también para agregar bandejas.
+                (bandeja y compartimento). Las bandejas se cargan por grupos, cada uno con su cantidad de compartimentos.
+                Los códigos que ya existen no se tocan, así que sirve también para agregar bandejas o compartimentos a una bandeja.
             </p>
             {% if not tipos_auto %}
             <div style="background:#fff3cd; color:#856404; border-radius:6px; padding:10px 12px; font-size:.85rem; margin-bottom:12px;">
@@ -25,10 +26,14 @@
                 <div><label for="gen_equipo">Equipo *</label>
                     <input type="text" id="gen_equipo" name="equipo" required maxlength="12" placeholder="VLM1" autocomplete="off"
                            style="text-transform:uppercase;"></div>
-                <div><label for="gen_bandejas">Bandejas *</label>
-                    <input type="number" id="gen_bandejas" name="bandejas" required min="1" max="999" value="20"></div>
-                <div><label for="gen_comp" title="Compartimentos por bandeja">Comp. por bandeja *</label>
-                    <input type="number" id="gen_comp" name="compartimentos" required min="1" max="99" value="10"></div>
+                <fieldset class="vlm-gen-ancho vlm-gen-grupos">
+                    <legend>Bandejas *</legend>
+                    <div class="vlm-gen-fila vlm-gen-cab" aria-hidden="true">
+                        <span>Desde bandeja</span><span>Hasta bandeja</span><span>Compartimentos</span><span></span>
+                    </div>
+                    <div id="gen_grupos"></div>
+                    <button type="button" class="vlm-gen-mas" onclick="agregarGrupoVlm()"><i class="fas fa-plus"></i> Agregar grupo de bandejas</button>
+                </fieldset>
                 <div><label for="gen_almac">Tipo de almacenamiento *</label>
                     <select id="gen_almac" name="id_tipo_almacenamiento" required>
                         {% for t in tipos_auto %}<option value="{{ t.id }}">{{ t.codigo }} — {{ t.nombre }}</option>{% endfor %}
@@ -64,30 +69,68 @@
 .vlm-gen-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; align-items: end; }
 .vlm-gen-grid .vlm-gen-ancho { grid-column: 1 / -1; }
 .vlm-gen-grid label { display: block; font-size: .82rem; font-weight: bold; margin-bottom: 3px; }
+.vlm-gen-grupos { border: 1px solid #e3d7ea; border-radius: 6px; padding: 6px 10px 10px; margin: 0; min-width: 0; }
+.vlm-gen-grupos legend { font-size: .82rem; font-weight: bold; padding: 0 4px; }
+.vlm-gen-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 34px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.vlm-gen-cab span { font-size: .75rem; color: #666; }
+.vlm-gen-fila .vlm-gen-quitar { background: none; border: 1px solid #ddd; border-radius: 4px; color: #c0392b; cursor: pointer; height: 32px; }
+.vlm-gen-fila .vlm-gen-quitar:disabled { visibility: hidden; }
+.vlm-gen-mas { background: none; border: 1px dashed #6c3483; color: #6c3483; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: .82rem; }
 .vlm-gen-grid input, .vlm-gen-grid select { width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
 @media (max-width: 600px) { .vlm-gen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 400px) { .vlm-gen-grid { grid-template-columns: 1fr; } }
 </style>
 <script>
-function abrirGenerarVlm(equipo, nombre) {
-    if (typeof equipo === 'string') {
-        document.getElementById('gen_equipo').value = equipo;
-        document.getElementById('gen_nombre').value = nombre || '';
+function agregarGrupoVlm(desde, hasta, comp) {
+    const cont = document.getElementById('gen_grupos');
+    const filas = cont.querySelectorAll('.vlm-gen-fila');
+    if (desde === undefined) {            // sigue después del último grupo, con sus mismos compartimentos
+        const ult = filas[filas.length - 1];
+        const fin = ult ? parseInt(ult.querySelector('[name="grupo_hasta"]').value || 0, 10) : 0;
+        desde = fin + 1; hasta = fin + 1;
+        comp = ult ? ult.querySelector('[name="grupo_compartimentos"]').value : 10;
     }
-    document.getElementById('modalGenerarVlm').style.display = 'flex';
+    const n = filas.length + 1;
+    const fila = document.createElement('div');
+    fila.className = 'vlm-gen-fila';
+    fila.innerHTML = `<input type="number" name="grupo_desde" min="1" max="999" required value="${desde}" aria-label="Grupo ${n}: desde la bandeja">`
+        + `<input type="number" name="grupo_hasta" min="1" max="999" required value="${hasta}" aria-label="Grupo ${n}: hasta la bandeja">`
+        + `<input type="number" name="grupo_compartimentos" min="1" max="99" required value="${comp}" aria-label="Grupo ${n}: compartimentos por bandeja">`
+        + `<button type="button" class="vlm-gen-quitar" aria-label="Quitar el grupo ${n}" title="Quitar"><i class="fas fa-times"></i></button>`;
+    fila.querySelector('.vlm-gen-quitar').addEventListener('click', () => { fila.remove(); actualizarGruposVlm(); });
+    fila.querySelectorAll('input').forEach(i => i.addEventListener('input', actualizarResumenVlm));
+    cont.appendChild(fila);
+    actualizarGruposVlm();
+    return fila;
+}
+function actualizarGruposVlm() {
+    const filas = document.querySelectorAll('#gen_grupos .vlm-gen-fila');
+    filas.forEach(f => { f.querySelector('.vlm-gen-quitar').disabled = filas.length === 1; });
     actualizarResumenVlm();
-    document.getElementById(typeof equipo === 'string' ? 'gen_bandejas' : 'gen_equipo').focus();
+}
+function abrirGenerarVlm(equipo, nombre, bandejas) {
+    const existente = typeof equipo === 'string';
+    document.getElementById('gen_equipo').value = existente ? equipo : '';
+    document.getElementById('gen_nombre').value = existente ? (nombre || '') : '';
+    document.getElementById('gen_grupos').innerHTML = '';
+    const desde = existente && bandejas ? bandejas + 1 : 1;
+    const fila = agregarGrupoVlm(desde, existente && bandejas ? desde : 20, 10);
+    document.getElementById('modalGenerarVlm').style.display = 'flex';
+    (existente ? fila.querySelector('input') : document.getElementById('gen_equipo')).focus();
 }
 function cerrarGenerarVlm() { document.getElementById('modalGenerarVlm').style.display = 'none'; }
 function actualizarResumenVlm() {
     const eq = (document.getElementById('gen_equipo').value || 'EQUIPO').trim().toUpperCase();
-    const b = parseInt(document.getElementById('gen_bandejas').value || 0, 10);
-    const c = parseInt(document.getElementById('gen_comp').value || 0, 10);
-    const ancho = Math.max(2, String(b || 1).length);
-    const cod = (n, w) => String(n).padStart(w, '0');
-    document.getElementById('gen_resumen').textContent = b > 0 && c > 0
-        ? `Se crean hasta ${b * c} ubicaciones: de ${eq}-B${cod(1, ancho)}-C01 a ${eq}-B${cod(b, ancho)}-C${cod(c, 2)}.`
-        : '';
+    const val = (f, n) => parseInt(f.querySelector(`[name="${n}"]`).value || 0, 10);
+    const grupos = [...document.querySelectorAll('#gen_grupos .vlm-gen-fila')]
+        .map(f => ({d: val(f, 'grupo_desde'), h: val(f, 'grupo_hasta'), c: val(f, 'grupo_compartimentos')}));
+    const validos = grupos.length && grupos.every(g => g.d > 0 && g.h >= g.d && g.c > 0);
+    const cod = (n) => String(n).padStart(2, '0');
+    const partes = grupos.map(g => `bandeja${g.h > g.d ? 's' : ''} ${cod(g.d)}${g.h > g.d ? ' a ' + cod(g.h) : ''}: ${g.c} compartimento${g.c > 1 ? 's' : ''}`);
+    const total = grupos.reduce((t, g) => t + (g.h - g.d + 1) * g.c, 0);
+    document.getElementById('gen_resumen').textContent = validos
+        ? `Se crean hasta ${total} ubicaciones en ${eq} (${partes.join('; ')}).`
+        : 'Revisá los grupos: la bandeja final no puede ser menor que la inicial.';
 }
-['gen_equipo', 'gen_bandejas', 'gen_comp'].forEach(id => document.getElementById(id)?.addEventListener('input', actualizarResumenVlm));
+document.getElementById('gen_equipo')?.addEventListener('input', actualizarResumenVlm);
 </script>
