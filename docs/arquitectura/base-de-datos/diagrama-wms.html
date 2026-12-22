@@ -775,8 +775,8 @@
         <div class="diagrama ancho">
 <svg class="der ajustar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 294" width="576" height="294" role="img" aria-label="Diagrama del área Inventarios de taurus_wms">
 <defs><marker id="flecha-wms-inventarios-0" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c0" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-inventarios-1" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c1" d="M0,5 L10,1 L10,9 z"/></marker><marker id="flecha-wms-inventarios-2" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="punta c2" d="M0,5 L10,1 L10,9 z"/></marker></defs>
-<path class="rel c2" d="M246,244 C288,243.5 288,233.5 330,233.5" marker-start="url(#flecha-wms-inventarios-2)"><title>vlm_inventarios.id_inventario → inventarios_cabecera.id</title></path>
 <path class="rel c2" d="M246,244 C288,243.5 288,80.5 330,80.5" marker-start="url(#flecha-wms-inventarios-2)"><title>inventarios_detalle.id_inventario → inventarios_cabecera.id</title></path>
+<path class="rel c2" d="M246,244 C288,243.5 288,233.5 330,233.5" marker-start="url(#flecha-wms-inventarios-2)"><title>vlm_inventarios.id_inventario → inventarios_cabecera.id</title></path>
 <path class="rel c1 logica" d="M246,148 C288,147.5 288,99.5 330,99.5" marker-start="url(#flecha-wms-inventarios-1)"><title>inventarios_detalle.id_ubicacion → ubicaciones.id (sin clave foránea declarada)</title></path>
 <path class="rel c0 logica" d="M246,52 C288,51.5 288,118.5 330,118.5" marker-start="url(#flecha-wms-inventarios-0)"><title>inventarios_detalle.id_material → materiales.id (sin clave foránea declarada)</title></path>
 <g class="tabla">
@@ -885,10 +885,10 @@
 <path class="rel c6" d="M1502,559 C1544,559.0 1544,492.0 1586,492.0" marker-start="url(#flecha-wms-todo-6)"><title>vlm_pickings_detalle.id_pedido → pedidos_cabecera.id_pedido</title></path>
 <path class="rel c7" d="M560,195 C598,195.0 598,283.5 636,283.5 L882,284 C916,283.5 916,357.5 950,357.5 L1196,358 C1230,357.5 1230,362.5 1264,362.5 L1510,362 C1548,362.5 1548,511.0 1586,511.0" marker-start="url(#flecha-wms-todo-7)"><title>vlm_pickings_detalle.id_ubicacion → ubicaciones.id</title></path>
 <path class="rel c8" d="M560,348 C598,348.0 598,391.0 636,391.0 L882,391 C916,391.0 916,453.5 950,453.5 L1196,454 C1230,453.5 1230,515.5 1264,515.5 L1510,516 C1548,515.5 1548,530.0 1586,530.0" marker-start="url(#flecha-wms-todo-8)"><title>vlm_pickings_detalle.id_material → materiales.id</title></path>
-<path class="rel c6" d="M246,799 C288,799.0 288,731.0 330,731.0" marker-start="url(#flecha-wms-todo-6)"><title>vlm_inventarios.id_inventario → inventarios_cabecera.id</title></path>
 <path class="rel c5" d="M246,703 C288,703.0 288,501.0 330,501.0" marker-start="url(#flecha-wms-todo-5)"><title>vlm_estado.id_equipo → vlm_equipos.id</title></path>
 <path class="rel c5" d="M246,703 C288,703.0 288,616.0 330,616.0" marker-start="url(#flecha-wms-todo-5)"><title>vlm_comandos.id_equipo → vlm_equipos.id</title></path>
 <path class="rel c6" d="M246,799 C284,799.0 284,778.5 322,778.5 L568,778 C606,778.5 606,664.5 644,664.5" marker-start="url(#flecha-wms-todo-6)"><title>inventarios_detalle.id_inventario → inventarios_cabecera.id</title></path>
+<path class="rel c6" d="M246,799 C288,799.0 288,731.0 330,731.0" marker-start="url(#flecha-wms-todo-6)"><title>vlm_inventarios.id_inventario → inventarios_cabecera.id</title></path>
 <path class="rel c1 logica" d="M246,319 C288,319.0 288,214.0 330,214.0" marker-start="url(#flecha-wms-todo-1)"><title>ubicaciones.tipoubicacion → tipoubicacion.id (sin clave foránea declarada)</title></path>
 <path class="rel c4 logica" d="M246,607 C288,607.0 288,386.0 330,386.0" marker-start="url(#flecha-wms-todo-4)"><title>materiales.unidad_medida_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
 <path class="rel c4 logica" d="M246,607 C288,607.0 288,405.0 330,405.0" marker-start="url(#flecha-wms-todo-4)"><title>materiales.volumen_unidad_id → unidades_medida.id_unidad (sin clave foránea declarada)</title></path>
@@ -1246,16 +1246,6 @@
 <text class="resto" x="1596" y="554">+ 13 columnas más</text>
 </g>
 <g class="tabla">
-<rect class="caja" x="330" y="676" width="230" height="89" rx="5"/>
-<path class="titulo" d="M330,702 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
-<text class="nombre" x="340" y="694">vlm_inventarios</text>
-<text class="col" x="340" y="716">id_vlm_inventario</text>
-<text class="marca" x="546" y="716" text-anchor="end">PK</text>
-<text class="col" x="340" y="736">id_inventario</text>
-<text class="marca" x="546" y="736" text-anchor="end">FK</text>
-<text class="resto" x="340" y="754">+ 11 columnas más</text>
-</g>
-<g class="tabla">
 <rect class="caja" x="16" y="668" width="230" height="70" rx="5"/>
 <path class="titulo" d="M16,694 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
 <text class="nombre" x="26" y="684">vlm_equipos</text>
@@ -1304,6 +1294,16 @@
 <text class="col" x="654" y="707">id_material</text>
 <text class="marca" x="860" y="707" text-anchor="end">REF</text>
 <text class="resto" x="654" y="726">+ 10 columnas más</text>
+</g>
+<g class="tabla">
+<rect class="caja" x="330" y="676" width="230" height="89" rx="5"/>
+<path class="titulo" d="M330,702 v-21 a5,5 0 0 1 5,-5 h220 a5,5 0 0 1 5,5 v21 z"/>
+<text class="nombre" x="340" y="694">vlm_inventarios</text>
+<text class="col" x="340" y="716">id_vlm_inventario</text>
+<text class="marca" x="546" y="716" text-anchor="end">PK</text>
+<text class="col" x="340" y="736">id_inventario</text>
+<text class="marca" x="546" y="736" text-anchor="end">FK</text>
+<text class="resto" x="340" y="754">+ 11 columnas más</text>
 </g>
 </svg>
             </div>

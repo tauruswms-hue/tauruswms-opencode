@@ -1035,36 +1035,6 @@ WMS_TABLES = [
         ],
     },
     {
-        # Inventario de un VLM o carrusel (modules/vlm_consultas.py): un inventario común
-        # (`inventarios_cabecera`) de los compartimentos del equipo, que el PLC puede recorrer bandeja
-        # por bandeja (modules/vlm_operaciones.py; Validar = el conteo coincide con el sistema).
-        "name": "vlm_inventarios",
-        "columns": [
-            {"name": "id_vlm_inventario",   "type": "int",          "pk": True, "autoincrement": True},
-            {"name": "id_inventario",       "type": "int",          "not_null": True},
-            {"name": "numero",              "type": "varchar(20)",  "not_null": True},
-            {"name": "equipo",              "type": "varchar(20)",  "not_null": True},
-            {"name": "estado",              "type": "enum('Pendiente','Terminado')", "not_null": True, "default": "'Pendiente'"},
-            {"name": "usuario_creacion",    "type": "varchar(100)"},
-            {"name": "fecha_creacion",      "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
-            {"name": "boca",                "type": "int"},
-            {"name": "usuario_plc",         "type": "varchar(100)"},
-            {"name": "id_detalle_en_curso", "type": "int"},
-            {"name": "estacion_en_curso",   "type": "int"},
-            {"name": "aviso",               "type": "varchar(500)"},
-            {"name": "tenant_id",           "type": "int"},
-        ],
-        "indexes": [
-            {"columns": ["id_inventario"],    "name": "uk_vlm_inventarios_inventario", "unique": True},
-            {"columns": ["equipo", "estado"], "name": "idx_vlm_inventarios_equipo_estado"},
-            {"columns": ["tenant_id"],        "name": "idx_vlm_inventarios_tenant"},
-        ],
-        "foreign_keys": [
-            {"columns": ["id_inventario"], "ref_table": "inventarios_cabecera", "ref_columns": ["id"],
-             "on_delete": "CASCADE", "on_update": "CASCADE"},
-        ],
-    },
-    {
         # Configuración de cada VLM / carrusel (pantalla VLM / Carruseles, modules/vlm_equipos.py).
         # `codigo` es el equipo de sus compartimentos (ubicaciones.pasillo). Bocas (1 o 2) y las
         # estaciones de cada una ('1', '1,2' ... '1,2,3,4'); indicador de posición (led | laser | ninguno) con su
@@ -1204,6 +1174,36 @@ WMS_TABLES = [
         "foreign_keys": [
             {"columns": ["id_inventario"], "ref_table": "inventarios_cabecera", "ref_columns": ["id"],
              "on_delete": "CASCADE"},
+        ],
+    },
+    {
+        # Inventario de un VLM o carrusel (modules/vlm_consultas.py): un inventario común
+        # (`inventarios_cabecera`) de los compartimentos del equipo, que el PLC puede recorrer bandeja
+        # por bandeja (modules/vlm_operaciones.py; Validar = el conteo coincide con el sistema).
+        "name": "vlm_inventarios",
+        "columns": [
+            {"name": "id_vlm_inventario",   "type": "int",          "pk": True, "autoincrement": True},
+            {"name": "id_inventario",       "type": "int",          "not_null": True},
+            {"name": "numero",              "type": "varchar(20)",  "not_null": True},
+            {"name": "equipo",              "type": "varchar(20)",  "not_null": True},
+            {"name": "estado",              "type": "enum('Pendiente','Terminado')", "not_null": True, "default": "'Pendiente'"},
+            {"name": "usuario_creacion",    "type": "varchar(100)"},
+            {"name": "fecha_creacion",      "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
+            {"name": "boca",                "type": "int"},
+            {"name": "usuario_plc",         "type": "varchar(100)"},
+            {"name": "id_detalle_en_curso", "type": "int"},
+            {"name": "estacion_en_curso",   "type": "int"},
+            {"name": "aviso",               "type": "varchar(500)"},
+            {"name": "tenant_id",           "type": "int"},
+        ],
+        "indexes": [
+            {"columns": ["id_inventario"],    "name": "uk_vlm_inventarios_inventario", "unique": True},
+            {"columns": ["equipo", "estado"], "name": "idx_vlm_inventarios_equipo_estado"},
+            {"columns": ["tenant_id"],        "name": "idx_vlm_inventarios_tenant"},
+        ],
+        "foreign_keys": [
+            {"columns": ["id_inventario"], "ref_table": "inventarios_cabecera", "ref_columns": ["id"],
+             "on_delete": "CASCADE", "on_update": "CASCADE"},
         ],
     },
 ]

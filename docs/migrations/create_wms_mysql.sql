@@ -630,27 +630,6 @@ CREATE INDEX `idx_vlm_pkd_picking` ON `vlm_pickings_detalle` (`id_picking`);
 CREATE INDEX `idx_vlm_pkd_pedido` ON `vlm_pickings_detalle` (`id_pedido`);
 CREATE INDEX `idx_vlm_pkd_tenant` ON `vlm_pickings_detalle` (`tenant_id`);
 
--- --- vlm_inventarios ---;
-CREATE TABLE `vlm_inventarios` (
-    `id_vlm_inventario` int AUTO_INCREMENT PRIMARY KEY,
-    `id_inventario` int NOT NULL,
-    `numero` varchar(20) NOT NULL,
-    `equipo` varchar(20) NOT NULL,
-    `estado` ENUM('Pendiente','Terminado') NOT NULL DEFAULT 'Pendiente',
-    `usuario_creacion` varchar(100),
-    `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `boca` int,
-    `usuario_plc` varchar(100),
-    `id_detalle_en_curso` int,
-    `estacion_en_curso` int,
-    `aviso` varchar(500),
-    `tenant_id` int,
-    UNIQUE KEY `uk_vlm_inventarios_inventario` (`id_inventario`),
-    CONSTRAINT `fk_vlm_inventarios_id_inventario` FOREIGN KEY (`id_inventario`) REFERENCES `inventarios_cabecera` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE INDEX `idx_vlm_inventarios_equipo_estado` ON `vlm_inventarios` (`equipo`, `estado`);
-CREATE INDEX `idx_vlm_inventarios_tenant` ON `vlm_inventarios` (`tenant_id`);
-
 -- --- vlm_equipos ---;
 CREATE TABLE `vlm_equipos` (
     `id` int AUTO_INCREMENT PRIMARY KEY,
@@ -753,6 +732,27 @@ CREATE TABLE `inventarios_detalle` (
     CONSTRAINT `fk_inventarios_detalle_id_inventario` FOREIGN KEY (`id_inventario`) REFERENCES `inventarios_cabecera` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX `idx_inventarios_det_tenant` ON `inventarios_detalle` (`tenant_id`);
+
+-- --- vlm_inventarios ---;
+CREATE TABLE `vlm_inventarios` (
+    `id_vlm_inventario` int AUTO_INCREMENT PRIMARY KEY,
+    `id_inventario` int NOT NULL,
+    `numero` varchar(20) NOT NULL,
+    `equipo` varchar(20) NOT NULL,
+    `estado` ENUM('Pendiente','Terminado') NOT NULL DEFAULT 'Pendiente',
+    `usuario_creacion` varchar(100),
+    `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `boca` int,
+    `usuario_plc` varchar(100),
+    `id_detalle_en_curso` int,
+    `estacion_en_curso` int,
+    `aviso` varchar(500),
+    `tenant_id` int,
+    UNIQUE KEY `uk_vlm_inventarios_inventario` (`id_inventario`),
+    CONSTRAINT `fk_vlm_inventarios_id_inventario` FOREIGN KEY (`id_inventario`) REFERENCES `inventarios_cabecera` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX `idx_vlm_inventarios_equipo_estado` ON `vlm_inventarios` (`equipo`, `estado`);
+CREATE INDEX `idx_vlm_inventarios_tenant` ON `vlm_inventarios` (`tenant_id`);
 
 -- --- Datos iniciales ---;
 

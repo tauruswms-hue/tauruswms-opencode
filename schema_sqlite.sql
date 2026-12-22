@@ -978,27 +978,6 @@ CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_picking" ON "vlm_pickings_detalle" ("id_
 CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_pedido" ON "vlm_pickings_detalle" ("id_pedido");
 CREATE INDEX IF NOT EXISTS "idx_vlm_pkd_tenant" ON "vlm_pickings_detalle" ("tenant_id");
 
--- --- vlm_inventarios ---;
-CREATE TABLE IF NOT EXISTS "vlm_inventarios" (
-    "id_vlm_inventario" INTEGER PRIMARY KEY AUTOINCREMENT,
-    "id_inventario" INTEGER NOT NULL,
-    "numero" TEXT NOT NULL,
-    "equipo" TEXT NOT NULL,
-    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
-    "usuario_creacion" TEXT,
-    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
-    "boca" INTEGER,
-    "usuario_plc" TEXT,
-    "id_detalle_en_curso" INTEGER,
-    "estacion_en_curso" INTEGER,
-    "aviso" TEXT,
-    "tenant_id" INTEGER,
-    UNIQUE ("id_inventario"),
-    FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE ON UPDATE CASCADE
-);
-CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_equipo_estado" ON "vlm_inventarios" ("equipo", "estado");
-CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_tenant" ON "vlm_inventarios" ("tenant_id");
-
 -- --- vlm_equipos ---;
 CREATE TABLE IF NOT EXISTS "vlm_equipos" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1101,6 +1080,27 @@ CREATE TABLE IF NOT EXISTS "inventarios_detalle" (
     FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "idx_inventarios_det_tenant" ON "inventarios_detalle" ("tenant_id");
+
+-- --- vlm_inventarios ---;
+CREATE TABLE IF NOT EXISTS "vlm_inventarios" (
+    "id_vlm_inventario" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "id_inventario" INTEGER NOT NULL,
+    "numero" TEXT NOT NULL,
+    "equipo" TEXT NOT NULL,
+    "estado" TEXT NOT NULL DEFAULT 'Pendiente',
+    "usuario_creacion" TEXT,
+    "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
+    "boca" INTEGER,
+    "usuario_plc" TEXT,
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" TEXT,
+    "tenant_id" INTEGER,
+    UNIQUE ("id_inventario"),
+    FOREIGN KEY ("id_inventario") REFERENCES "inventarios_cabecera" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_equipo_estado" ON "vlm_inventarios" ("equipo", "estado");
+CREATE INDEX IF NOT EXISTS "idx_vlm_inventarios_tenant" ON "vlm_inventarios" ("tenant_id");
 
 -- --- Datos iniciales ---;
 

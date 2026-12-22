@@ -632,27 +632,6 @@ CREATE INDEX [idx_vlm_pkd_picking] ON [vlm_pickings_detalle] ([id_picking]);
 CREATE INDEX [idx_vlm_pkd_pedido] ON [vlm_pickings_detalle] ([id_pedido]);
 CREATE INDEX [idx_vlm_pkd_tenant] ON [vlm_pickings_detalle] ([tenant_id]);
 
--- --- vlm_inventarios ---;
-CREATE TABLE [vlm_inventarios] (
-    [id_vlm_inventario] INT IDENTITY(1,1) PRIMARY KEY,
-    [id_inventario] INT NOT NULL,
-    [numero] NVARCHAR(20) NOT NULL,
-    [equipo] NVARCHAR(20) NOT NULL,
-    [estado] NVARCHAR(50) NOT NULL DEFAULT 'Pendiente',
-    [usuario_creacion] NVARCHAR(100),
-    [fecha_creacion] DATETIME2 NOT NULL DEFAULT GETDATE(),
-    [boca] INT,
-    [usuario_plc] NVARCHAR(100),
-    [id_detalle_en_curso] INT,
-    [estacion_en_curso] INT,
-    [aviso] NVARCHAR(500),
-    [tenant_id] INT,
-    CONSTRAINT [fk_vlm_inventarios_id_inventario] FOREIGN KEY ([id_inventario]) REFERENCES [inventarios_cabecera] ([id]) ON DELETE CASCADE ON UPDATE CASCADE
-);
-CREATE UNIQUE INDEX [uk_vlm_inventarios_inventario] ON [vlm_inventarios] ([id_inventario]);
-CREATE INDEX [idx_vlm_inventarios_equipo_estado] ON [vlm_inventarios] ([equipo], [estado]);
-CREATE INDEX [idx_vlm_inventarios_tenant] ON [vlm_inventarios] ([tenant_id]);
-
 -- --- vlm_equipos ---;
 CREATE TABLE [vlm_equipos] (
     [id] INT IDENTITY(1,1) PRIMARY KEY,
@@ -755,6 +734,27 @@ CREATE TABLE [inventarios_detalle] (
     CONSTRAINT [fk_inventarios_detalle_id_inventario] FOREIGN KEY ([id_inventario]) REFERENCES [inventarios_cabecera] ([id]) ON DELETE CASCADE
 );
 CREATE INDEX [idx_inventarios_det_tenant] ON [inventarios_detalle] ([tenant_id]);
+
+-- --- vlm_inventarios ---;
+CREATE TABLE [vlm_inventarios] (
+    [id_vlm_inventario] INT IDENTITY(1,1) PRIMARY KEY,
+    [id_inventario] INT NOT NULL,
+    [numero] NVARCHAR(20) NOT NULL,
+    [equipo] NVARCHAR(20) NOT NULL,
+    [estado] NVARCHAR(50) NOT NULL DEFAULT 'Pendiente',
+    [usuario_creacion] NVARCHAR(100),
+    [fecha_creacion] DATETIME2 NOT NULL DEFAULT GETDATE(),
+    [boca] INT,
+    [usuario_plc] NVARCHAR(100),
+    [id_detalle_en_curso] INT,
+    [estacion_en_curso] INT,
+    [aviso] NVARCHAR(500),
+    [tenant_id] INT,
+    CONSTRAINT [fk_vlm_inventarios_id_inventario] FOREIGN KEY ([id_inventario]) REFERENCES [inventarios_cabecera] ([id]) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX [uk_vlm_inventarios_inventario] ON [vlm_inventarios] ([id_inventario]);
+CREATE INDEX [idx_vlm_inventarios_equipo_estado] ON [vlm_inventarios] ([equipo], [estado]);
+CREATE INDEX [idx_vlm_inventarios_tenant] ON [vlm_inventarios] ([tenant_id]);
 
 -- --- Datos iniciales ---;
 
