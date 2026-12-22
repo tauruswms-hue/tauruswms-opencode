@@ -975,6 +975,174 @@ def test_cerrar_en_un_vlm_y_guardar_bandeja_por_bandeja(logged_client, wms, dato
 
 
 @requires_db
+def test_guardar_con_el_plc_del_vlm(logged_client, wms, datos):
+    """Fase 2: el controlador trae las bandejas, enciende el LED del compartimento y Validar guarda el renglón."""
+    import time
+
+    from modules.vlm_controlador import Controlador
+    from modules.vlm_plc import LED_ORIGEN
+
+    equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=2, compartimentos=2, capacidad=10)
+    simulador = SimuladorPLC({1: [1]}, duracion=0.05)
+    servidor = ServidorSimulado(simulador)
+    puerto = servidor.iniciar()
+    controlador = None
+    try:
+        cur = wms.cursor()
+        for codigo, led in (('B01-C01', 11), ('B01-C02', 12), ('B02-C01', 21)):
+            cur.execute("UPDATE ubicaciones SET indicador = %s WHERE codigo = %s", (led, f'{equipo}-{codigo}'))
+        cur.execute("""INSERT INTO vlm_equipos (codigo, nombre, tipo, bocas, estaciones_boca1, indicador, indicador_max,
+                                                protocolo, host, puerto, unit_id, timeout_ms, intervalo_ms, activo, tenant_id)
+                       VALUES (%s, 'VLM con PLC', 'VLM', 1, '1', 'led', 32, 'modbus_tcp', '127.0.0.1', %s, 1, 1000, 500, 1, %s)""",
+                    (equipo, puerto, datos['tenant']))
+        wms.commit()
+        cur.execute("SELECT * FROM vlm_equipos WHERE codigo = %s", (equipo,))
+        fila_equipo = cur.fetchone()
+
+        id_recepcion, _ = _nueva(logged_client, datos)
+        otro = 'V' + uuid.uuid4().hex[:7].upper()
+        assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=8)['ok']
+        assert _item(logged_client, id_recepcion, datos['material_lote'], lote='L-1', cantidad_recibida=6)['ok']
+        assert _item(logged_client, id_recepcion, datos['material'], cantidad_recibida=5, id_contenedor=otro)['ok']
+        logged_client.post(f'/recepciones/cerrar/{id_recepcion}', data={'modo': 'vlm', 'equipo': equipo})
+        _flashes(logged_client)
+        wms.commit()
+        cur.execute("SELECT id_guardado FROM vlm_guardados WHERE id_recepcion = %s", (id_recepcion,))
+        id_guardado = cur.fetchone()['id_guardado']
+        cur.execute("""SELECT d.id, u.codigo FROM vlm_guardados_detalle d JOIN ubicaciones u ON u.id = d.id_ubicacion
+                       WHERE d.id_guardado = %s ORDER BY d.id""", (id_guardado,))
+        renglones = [(r['id'], r['codigo'][len(equipo) + 1:]) for r in cur.fetchall()]
+        assert [c for _, c in renglones] == ['B01-C01', 'B01-C02', 'B02-C01']      # el 5 no entra con el 8: otra bandeja
+
+        url = f'/recepciones/cerrar/{id_recepcion}/vlm/{id_guardado}'
+        pagina = logged_client.get(url).get_data(as_text=True)
+        assert 'Usar el equipo' in pagina and 'VLM con PLC' in pagina
+        mal = logged_client.post(url + '/equipo', json={'accion': 'iniciar', 'boca': 2, 'modo': 'vaciar'}).get_json()
+        assert mal['ok'] is False and 'no tiene la boca 2' in mal['msg']
+        assert logged_client.post(url + '/equipo', json={'accion': 'iniciar', 'boca': 1, 'modo': 'vaciar'}).get_json()['ok']
+
+        conn = __import__('modules.db_config', fromlist=['x']).get_db_connection()
+        controlador = Controlador(fila_equipo, conn, pausa_escritura=0)
+
+        def girar_hasta(condicion, vueltas=60):
+            for _ in range(vueltas):
+                controlador.ciclo()
+                if condicion():
+                    return True
+                time.sleep(0.06)
+            return False
+
+        def led():
+            return simulador.registros[LED_ORIGEN[1]]
+
+        def estado():
+            return logged_client.get(url + '/estado').get_json()
+
+        # Trae la bandeja 1 y enciende el LED del primer compartimento
+        assert girar_hasta(lambda: led() == 11)
+        e = estado()
+        assert e['en_curso'] == renglones[0][0] and e['estacion'] == 1 and e['bandejas']['B01'] == 'En la estación 1'
+        # Validar guarda el renglón (vaciando) y pasa al siguiente compartimento de la misma bandeja
+        simulador.validar(1)
+        assert girar_hasta(lambda: led() == 12)
+        assert estado()['guardados'] == [renglones[0][0]]
+        simulador.validar(1)
+        # Bandeja 1 terminada: vuelve a su lugar y viene la 2
+        assert girar_hasta(lambda: led() == 21)
+        assert estado()['bandejas'] == {'B01': '', 'B02': 'En la estación 1'}
+        simulador.validar(1)
+        assert girar_hasta(lambda: led() == 0 and not simulador.registros[13])           # apaga y devuelve la bandeja
+        assert _recepcion(wms, id_recepcion)['estado'] == 'Confirmada'
+        wms.commit()
+        cur.execute("SELECT estado, modo, id_contenedor_destino, usuario_guardado FROM vlm_guardados_detalle "
+                    "WHERE id_guardado = %s", (id_guardado,))
+        filas = cur.fetchall()
+        assert {f['estado'] for f in filas} == {'Guardado'} and {f['modo'] for f in filas} == {'vaciar'}
+        assert all(f['id_contenedor_destino'].startswith('VC') for f in filas)
+        cur.execute("SELECT tipo, valor, estado FROM vlm_comandos WHERE id_equipo = %s ORDER BY id", (fila_equipo['id'],))
+        assert [(c['tipo'], c['valor'], c['estado']) for c in cur.fetchall()] == [
+            ('traer', 1, 'hecho'), ('guardar', None, 'hecho'), ('traer', 2, 'hecho'), ('guardar', None, 'hecho')]
+    finally:
+        if controlador:
+            controlador.cerrar()
+            controlador.conn.close()
+        servidor.detener()
+        cur = wms.cursor()
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
+def test_validar_que_no_puede_guardar_deja_el_aviso(logged_client, wms, datos):
+    """Si Validar no puede guardar el renglón (vaciar mezclaría lotes), queda en curso con el motivo; dejar el
+    equipo vuelve al modo manual y una boca la usa un guardado por vez."""
+    from datetime import datetime
+
+    from modules import vlm_guardado_plc
+    from modules.vlm_plc import leer_estado
+
+    equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=1, compartimentos=2, capacidad=50)
+    try:
+        cur = wms.cursor()
+        cur.execute("""INSERT INTO vlm_equipos (codigo, nombre, bocas, estaciones_boca1, indicador, protocolo, host, puerto,
+                                                activo, tenant_id)
+                       VALUES (%s, 'VLM', 1, '1', 'led', 'modbus_tcp', '127.0.0.1', 5020, 1, %s)""",
+                    (equipo, datos['tenant']))
+        wms.commit()
+        cur.execute("SELECT * FROM vlm_equipos WHERE codigo = %s", (equipo,))
+        fila_equipo = cur.fetchone()
+        guardados = []
+        for material, lote in ((datos['material_lote'], 'L-1'), (datos['material'], '')):
+            id_recepcion, _ = _nueva(logged_client, datos)
+            assert _item(logged_client, id_recepcion, material, lote=lote, cantidad_recibida=2)['ok']
+            logged_client.post(f'/recepciones/cerrar/{id_recepcion}', data={'modo': 'vlm', 'equipo': equipo})
+            _flashes(logged_client)
+            wms.commit()
+            cur.execute("SELECT id_guardado FROM vlm_guardados WHERE id_recepcion = %s", (id_recepcion,))
+            guardados.append((id_recepcion, cur.fetchone()['id_guardado']))
+        (_, g1), (_, g2) = guardados
+        # Mientras tanto, en el compartimento quedó el material con otro lote en su contenedor VC
+        cur.execute("SELECT id_ubicacion FROM vlm_guardados_detalle WHERE id_guardado = %s", (g1,))
+        comp = cur.fetchone()['id_ubicacion']
+        cur.execute("""INSERT INTO stockcontable (Ubicacion, Material, Lote, TipoStock, IDContenedor, StockTotal,
+                                                  StockDisponible, StockEntrando, StockSaliendo, tenant_id)
+                       VALUES (%s, %s, 'L-VIEJO', 'Libre Venta', %s, 3, 3, 0, 0, %s)""",
+                    (comp, datos['material_lote'], f'VC{comp:08d}', datos['tenant']))
+        wms.commit()
+        url1, url2 = (f'/recepciones/cerrar/{r}/vlm/{g}' for r, g in guardados)
+        assert logged_client.post(url1 + '/equipo', json={'accion': 'iniciar', 'modo': 'vaciar'}).get_json()['ok']
+        ocupada = logged_client.post(url2 + '/equipo', json={'accion': 'iniciar', 'modo': 'caja'}).get_json()
+        assert ocupada['ok'] is False and 'la está usando el guardado' in ocupada['msg']
+
+        registros = [0] * 23
+        registros[21] = registros[13] = 1                    # boca 1 en modo PC con la bandeja 1 en la estación 1
+        estado = leer_estado(registros, fila_equipo)
+        with wms.cursor() as c:
+            assert vlm_guardado_plc.coordinar(c, wms, fila_equipo, estado, {1: 1}, [], datetime.now()) == {}   # sin LED
+            vlm_guardado_plc.coordinar(c, wms, fila_equipo, estado, {1: 1}, [1], datetime.now())
+        wms.commit()
+        cur.execute("SELECT id_detalle_en_curso, aviso FROM vlm_guardados WHERE id_guardado = %s", (g1,))
+        g = cur.fetchone()
+        assert g['id_detalle_en_curso'] and 'ya tiene este material con el lote L-VIEJO' in g['aviso']
+        assert 'L-VIEJO' in logged_client.get(url1 + '/estado').get_json()['aviso']
+        # A mano, con la caja entera, sí se guarda; el guardado queda confirmado
+        r = logged_client.post(url1 + '/guardar', json={'id_detalle': g['id_detalle_en_curso'], 'modo': 'caja'}).get_json()
+        assert r['ok'] and r['pendientes'] == 0
+        # Liberada la boca, el otro guardado la puede usar y después dejarla
+        assert logged_client.post(url2 + '/equipo', json={'accion': 'iniciar', 'modo': 'caja'}).get_json()['ok']
+        assert logged_client.post(url2 + '/equipo', json={'accion': 'dejar'}).get_json()['ok']
+        wms.commit()
+        cur.execute("SELECT boca FROM vlm_guardados WHERE id_guardado = %s", (g2,))
+        assert cur.fetchone()['boca'] is None
+        assert 'Usar el equipo' in logged_client.get(url2).get_data(as_text=True)
+    finally:
+        cur = wms.cursor()
+        cur.execute("DELETE FROM stockcontable WHERE Ubicacion IN (SELECT id FROM ubicaciones WHERE pasillo = %s)", (equipo,))
+        cur.execute("DELETE FROM tipos_almacenamiento WHERE id = %s", (id_almac,))
+        wms.commit()
+
+
+@requires_db
 def test_un_vlm_sin_lugar_no_cierra_la_recepcion(logged_client, wms, datos):
     equipo, id_almac, _, _ = _equipo_vlm(logged_client, wms, datos, bandejas=1, compartimentos=1, capacidad=5)
     try:

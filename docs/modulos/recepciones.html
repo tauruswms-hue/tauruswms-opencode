@@ -137,7 +137,11 @@
                 renglón el guardado queda Confirmado y la recepción Confirmada.</li>
             <li>Con un guardado pendiente, <em>Confirmar entrada al stock</em> no se permite. Los compartimentos no se
                 ofrecen en el buscador de destino común.</li>
-            <li>Pendiente (etapa 3): enviar los guardados al software del equipo y recibir su confirmación.</li>
+            <li>Con el PLC (equipo activo y Modbus TCP, <code>modules/vlm_guardado_plc.py</code>): la pantalla ofrece
+                <em>Usar el equipo</em> (<code>POST …/equipo</code> <code>{accion: iniciar | dejar, boca, modo}</code>) y
+                consulta <code>GET …/estado</code> cada 1,5 s. El controlador trae las bandejas, enciende el LED del
+                renglón en curso y lo confirma con Validar (ver <a href="../integraciones/vlm.html#guardado-con-el-plc">VLM y
+                carruseles</a>).</li>
         </ul>
 
         <h3>Elección del destino al cerrar</h3>

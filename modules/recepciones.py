@@ -13,7 +13,7 @@ from flask import (
     url_for,
 )
 
-from modules import vlm
+from modules import vlm, vlm_equipos, vlm_guardado_plc
 from modules.auditoria import registrar_movimiento
 from modules.batch_utils import (
     DatoInvalido,
@@ -1157,7 +1157,68 @@ def guardado_vlm(id_recepcion, id_guardado):
             if not cabecera or cabecera['id_recepcion'] != id_recepcion:
                 flash("El guardado no existe.", "danger")
                 return redirect(url_for('recepciones.ver', id_recepcion=id_recepcion))
-        return render_template('recepciones_vlm.html', guardado=cabecera, bandejas=bandejas)
+            equipo = vlm_guardado_plc.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
+            con_plc = _estado_guardado_plc(cursor, cabecera, tenant_id, equipo) if equipo else None
+        return render_template('recepciones_vlm.html', guardado=cabecera, bandejas=bandejas, equipo=equipo,
+                               con_plc=con_plc, modos=vlm_guardado_plc.MODOS_VALIDAR)
+    finally:
+        conn.close()
+
+
+def _estado_guardado_plc(cursor, cabecera, tenant_id, equipo):
+    conexion = vlm_equipos.resumen_conexion(equipo, vlm_equipos.fila_estado(cursor, equipo['id']))
+    return vlm_guardado_plc.estado_pantalla(cursor, cabecera, tenant_id, equipo, conexion)
+
+
+def _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id):
+    cursor.execute("""SELECT * FROM vlm_guardados WHERE id_guardado = %s AND id_recepcion = %s
+                        AND (%s IS NULL OR tenant_id = %s)""", (id_guardado, id_recepcion, tenant_id, tenant_id))
+    cabecera = cursor.fetchone()
+    if not cabecera:
+        raise DatoInvalido('El guardado no existe.')
+    return cabecera
+
+
+@recepciones_bp.route('/recepciones/cerrar/<int:id_recepcion>/vlm/<int:id_guardado>/estado')
+def guardado_vlm_estado(id_recepcion, id_guardado):
+    """Estado del guardado con el PLC (la pantalla lo consulta cada segundo y medio)."""
+    tenant_id = get_tenant_filter()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cabecera = _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id)
+            equipo = vlm_guardado_plc.equipo_conectable(cursor, tenant_id, cabecera['equipo'])
+            if not equipo:
+                return jsonify({'ok': False, 'msg': 'El equipo no está conectado a su PLC.'}), 400
+            return jsonify({'ok': True, **_estado_guardado_plc(cursor, cabecera, tenant_id, equipo)})
+    except DatoInvalido as e:
+        return jsonify({'ok': False, 'msg': str(e)}), 404
+    finally:
+        conn.close()
+
+
+@recepciones_bp.route('/recepciones/cerrar/<int:id_recepcion>/vlm/<int:id_guardado>/equipo', methods=['POST'])
+def guardado_vlm_equipo(id_recepcion, id_guardado):
+    """Usar el equipo ({accion: 'iniciar', boca, modo}) o volver al modo manual ({accion: 'dejar'})."""
+    d = request.get_json(silent=True) or {}
+    tenant_id = get_tenant_filter()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            _cabecera_guardado(cursor, id_recepcion, id_guardado, tenant_id)
+            if d.get('accion') == 'dejar':
+                vlm_guardado_plc.dejar(cursor, id_guardado, tenant_id)
+            else:
+                vlm_guardado_plc.iniciar(cursor, id_guardado, tenant_id, d.get('boca'), str(d.get('modo') or ''),
+                                         session.get('nombre', 'sistema'))
+        conn.commit()
+        return jsonify({'ok': True})
+    except DatoInvalido as e:
+        conn.rollback()
+        return jsonify({'ok': False, 'msg': str(e)})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'ok': False, 'msg': error_interno('No se pudo cambiar el uso del equipo', e)})
     finally:
         conn.close()
 

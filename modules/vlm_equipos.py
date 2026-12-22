@@ -155,7 +155,7 @@ def _pendientes(cursor, codigo, tenant_id):
     return int(cursor.fetchone()['n'] or 0)
 
 
-def _fila_estado(cursor, id_equipo):
+def fila_estado(cursor, id_equipo):
     cursor.execute("SELECT * FROM vlm_estado WHERE id_equipo = %s", (id_equipo,))
     return cursor.fetchone()
 
@@ -340,7 +340,7 @@ def probar(id_equipo):
     try:
         with conn.cursor() as cursor:
             equipo = _equipo(cursor, id_equipo, tenant_id)
-            fila = _fila_estado(cursor, id_equipo) if equipo else None
+            fila = fila_estado(cursor, id_equipo) if equipo else None
     finally:
         conn.close()
     if not equipo:
@@ -367,7 +367,7 @@ def _compartimentos(cursor, equipo):
 
 def estado_consola(cursor, equipo):
     """Lo que muestra la consola: conexión, estado del PLC, bandejas en las estaciones y últimas órdenes."""
-    fila = _fila_estado(cursor, equipo['id']) or {}
+    fila = fila_estado(cursor, equipo['id']) or {}
     conexion = resumen_conexion(equipo, fila)
     estado = None
     if conexion['conectado'] and fila.get('registros'):

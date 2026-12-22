@@ -38,7 +38,7 @@
 
         <h2>Script</h2>
         <p>Archivo: <a href="../../migrations/create_wms_mysql.sql"><code>docs/migrations/create_wms_mysql.sql</code></a>
-        (674 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
+        (680 líneas). Lo genera <code>modules/schema_generator.py</code>; no se edita a mano.</p>
         <details class="script">
             <summary>Ver el script completo</summary>
 <pre><code>SET NAMES utf8mb4;
@@ -570,6 +570,12 @@ CREATE TABLE `vlm_guardados` (
     `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `usuario_confirmacion` varchar(100),
     `fecha_confirmacion` datetime,
+    `boca` int,
+    `modo_validar` varchar(10),
+    `usuario_plc` varchar(100),
+    `id_detalle_en_curso` int,
+    `estacion_en_curso` int,
+    `aviso` varchar(500),
     `tenant_id` int,
     UNIQUE KEY `uk_vlm_guardados_numero_tenant` (`numero`, `tenant_id`),
     CONSTRAINT `fk_vlm_guardados_id_recepcion` FOREIGN KEY (`id_recepcion`) REFERENCES `recepciones_cabecera` (`id_recepcion`) ON DELETE RESTRICT ON UPDATE CASCADE

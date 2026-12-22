@@ -25,6 +25,7 @@
                 <tr><td><code>modules/vlm_controlador.py</code></td><td>Clase <code>Controlador</code>: un <code>ciclo()</code> lee el PLC, registra el botón Validar, sigue la orden en curso, manda la próxima y guarda el estado.</td></tr>
                 <tr><td><code>vlm_controlador.py</code></td><td>Servicio <strong>TaurusVLM</strong> (NSSM, <code>instalar_servicios.bat</code>): un hilo por equipo activo con Modbus TCP, con <code>GET_LOCK('taurus_vlm_&lt;id&gt;')</code> para que nunca haya dos clientes por PLC. Relee la configuración cada 30 s.</td></tr>
                 <tr><td><code>modules/vlm_simulador.py</code>, <code>vlm_simulador.py</code></td><td>Simulador del PLC por Modbus TCP para desarrollo y tests (mueve bandejas, ocupa estaciones, simula Validar, alarma y modo PLC).</td></tr>
+                <tr><td><code>modules/vlm_guardado_plc.py</code></td><td>Guardado de una recepción con el PLC (fase 2): <code>iniciar</code> / <code>dejar</code> desde la pantalla del guardado y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
                 <tr><td><code>modules/vlm_equipos.py</code></td><td>Pantalla VLM / Carruseles (<code>/vlm</code>), consola (<code>/vlm/consola/&lt;id&gt;</code>), cola de órdenes (<code>POST /vlm/comando/&lt;id&gt;</code>) y LED de los compartimentos (<code>POST /vlm/indicador/&lt;id&gt;</code>).</td></tr>
                 </tbody>
             </table>
@@ -70,7 +71,8 @@
                 </tbody>
             </table>
         </div>
-        <p>Los LED de una boca son los de su primera estación. Erratas del documento original: la constante
+        <p>Las órdenes de LED de la consola usan los de la primera estación de la boca; el guardado con el PLC enciende
+            el de la estación donde está la bandeja. Erratas del documento original: la constante
             <code>cBandejaBoca2</code> es la dirección 2 (400003, no 400002) y el registro de la boca 2 dice "boca 1".</p>
 
         <h2>Órdenes y reglas</h2>
@@ -98,16 +100,46 @@
                 controlador no corre si la última lectura tiene más de 15 s.</li>
         </ul>
 
+        <h2 id="guardado-con-el-plc">Guardado con el PLC (fase 2)</h2>
+        <p>En la pantalla del guardado de una recepción (<code>/recepciones/cerrar/&lt;id&gt;/vlm/&lt;id_guardado&gt;</code>),
+            si el equipo está activo y es Modbus TCP, el operario elige la boca y qué hace Validar con cada renglón
+            (<code>vaciar</code> o <code>caja</code>) y aprieta <em>Usar el equipo</em> (<code>vlm_guardado_plc.iniciar</code>:
+            guarda <code>boca</code>, <code>modo_validar</code> y <code>usuario_plc</code> en <code>vlm_guardados</code>;
+            migración <code>add_vlm_guardado_plc.sql</code>). Una boca la usa un guardado por vez.</p>
+        <p>En cada ciclo el controlador llama a <code>vlm_guardado_plc.coordinar</code> (bajo un savepoint: si falla, no
+            pierde las órdenes del ciclo) para cada guardado Pendiente con boca:</p>
+        <ul>
+            <li><strong>Bandejas</strong>: encola <code>traer</code> para las bandejas con renglones pendientes, en el orden
+                de los renglones, mientras queden estaciones de la boca libres (contando las ya pedidas). Una bandeja del
+                guardado que está en la boca y no tiene renglones pendientes se devuelve con <code>guardar</code> (de a una
+                orden por vez por boca).</li>
+            <li><strong>Renglón en curso</strong>: el primer renglón pendiente cuya bandeja está en una estación de la boca
+                (<code>vlm_estado.bandejas</code>). Se guarda en <code>id_detalle_en_curso</code> y
+                <code>estacion_en_curso</code>; si la bandeja se va de esa estación, deja de estar en curso.</li>
+            <li><strong>LED</strong>: el LED de origen de esa estación con <code>ubicaciones.indicador</code> del compartimento
+                (sin indicador, o con el equipo sin indicador, no se enciende nada). El controlador recuerda qué LED encendió
+                para los guardados y apaga los que ya no corresponden.</li>
+            <li><strong>Validar</strong> en la boca confirma el renglón en curso con <code>vlm.guardar_renglon</code>
+                (el modo elegido, usuario = quien inició) y pasa al siguiente. Si no se puede (por ejemplo, vaciar mezclaría
+                lotes), el renglón sigue en curso y el motivo queda en <code>vlm_guardados.aviso</code>, que la pantalla
+                muestra: se resuelve con los botones del renglón.</li>
+        </ul>
+        <p>La pantalla consulta <code>GET …/estado</code> cada 1,5 s (renglón en curso, dónde está cada bandeja, aviso y
+            conexión) y se recarga cuando se guarda un renglón. Los botones de cada renglón siguen funcionando;
+            <em>Guardar a mano</em> (<code>vlm_guardado_plc.dejar</code>) devuelve el guardado al modo manual y el
+            controlador apaga el LED. Con el último renglón el guardado queda Confirmado y la última bandeja vuelve.
+            Sin controlador corriendo, las órdenes quedan en la cola y la pantalla lo avisa.</p>
+
         <h2>Desarrollo con el simulador</h2>
         <pre><code>python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3
 python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
         <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>. En la consola del
             simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
-            <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code>.</p>
+            <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code> y, del guardado con el PLC, <code>test_guardar_con_el_plc_del_vlm</code>
+            en <code>tests/test_recepciones.py</code>.</p>
 
         <h2>Próximas fases</h2>
         <ol>
-            <li>Guardado con el PLC: el cierre de recepción en VLM pide las bandejas, enciende el LED y confirma con Validar.</li>
             <li>Picking de pedidos desde el VLM (varios pedidos con cajones y LED de destino).</li>
             <li>Inventario por ítem y por bandeja, mover dentro del VLM, consultas de ocupación y movimientos por bandeja.</li>
             <li>Migración desde VICS y puesta en marcha.</li>

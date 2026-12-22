@@ -527,6 +527,12 @@ CREATE TABLE "vlm_guardados" (
     "fecha_creacion" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "usuario_confirmacion" VARCHAR(100),
     "fecha_confirmacion" datetime,
+    "boca" INTEGER,
+    "modo_validar" VARCHAR(10),
+    "usuario_plc" VARCHAR(100),
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" VARCHAR(500),
     "tenant_id" INTEGER,
     CONSTRAINT "fk_vlm_guardados_id_recepcion" FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE RESTRICT ON UPDATE CASCADE
 );

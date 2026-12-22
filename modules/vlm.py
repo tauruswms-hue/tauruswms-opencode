@@ -16,7 +16,8 @@ Modelo:
     pasa al contenedor del compartimento, VC + id de la ubicación). Con el último renglón el guardado
     queda Confirmado y la recepción Confirmada.
 
-Etapa siguiente: mandar los guardados al software del equipo y recibir de él la confirmación.
+Con un equipo conectado a su PLC, el guardado lo puede manejar el controlador: trae las bandejas,
+enciende el LED del compartimento y confirma cada renglón con Validar (modules/vlm_guardado_plc.py).
 """
 
 import re

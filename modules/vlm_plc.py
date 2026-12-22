@@ -16,7 +16,8 @@ Todos los registros son holding registers (base 0; 400001 = dirección 0):
 Una boca tiene una o más estaciones (dónde se apoya la bandeja): el equipo tiene hasta 4, todas en
 una boca o repartidas entre las dos (Manual VICS, "Configuración de las estaciones de trabajo"). Con
 más de una, el equipo puede traer la siguiente bandeja mientras el operario trabaja la anterior; la
-trae a la primera estación libre. Los LED de una boca son los de su primera estación.
+trae a la primera estación libre. Las órdenes de LED de la consola usan los de la primera estación de
+la boca; el guardado con el PLC enciende el de la estación donde está la bandeja.
 
 Reglas (docs/vlm/Diagrama secuencia de bandejas, Documento Conceptual Control Ciclo VLM):
   - traer: boca en modo PC, almacén en reposo, una estación de la boca libre y sin orden pendiente;

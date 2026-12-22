@@ -529,6 +529,12 @@ CREATE TABLE [vlm_guardados] (
     [fecha_creacion] DATETIME2 NOT NULL DEFAULT GETDATE(),
     [usuario_confirmacion] NVARCHAR(100),
     [fecha_confirmacion] DATETIME2,
+    [boca] INT,
+    [modo_validar] NVARCHAR(10),
+    [usuario_plc] NVARCHAR(100),
+    [id_detalle_en_curso] INT,
+    [estacion_en_curso] INT,
+    [aviso] NVARCHAR(500),
     [tenant_id] INT,
     CONSTRAINT [fk_vlm_guardados_id_recepcion] FOREIGN KEY ([id_recepcion]) REFERENCES [recepciones_cabecera] ([id_recepcion]) ON DELETE RESTRICT ON UPDATE CASCADE
 );

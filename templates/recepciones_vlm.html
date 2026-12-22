@@ -32,11 +32,29 @@
 .vlm-botones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .vlm-botones button { border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer; color: white; white-space: nowrap; font-size: .88rem; }
 .vlm-hecho { color: #1e7a46; font-size: .85rem; text-align: right; }
+.vlm-plc { background: white; border-radius: 8px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 12px;
+    border-left: 4px solid #2e86c1; }
+.vlm-plc-cab { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.vlm-plc-cab h3 { margin: 0; font-size: 1rem; color: #1b4f72; }
+.vlm-plc-conexion { font-size: .85rem; padding: 2px 10px; border-radius: 10px; background: #fdecea; color: #922b21; }
+.vlm-plc-conexion.ok { background: #e8f6ef; color: #1e7a46; }
+.vlm-plc-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin-top: 8px; }
+.vlm-plc-form label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: #555; min-width: 0; }
+.vlm-plc-form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; max-width: 100%; }
+.vlm-plc-form button { border: none; border-radius: 4px; padding: 8px 14px; cursor: pointer; color: white; font-size: .88rem; }
+.vlm-plc-texto { margin: 8px 0 0; font-size: .88rem; color: #444; }
+.vlm-plc-aviso { margin-top: 8px; padding: 8px 10px; border-radius: 4px; background: #fdecea; color: #922b21; font-size: .88rem; }
+.vlm-plc-bandeja { font-size: .82rem; font-weight: bold; color: #1b4f72; background: #eaf2f8; padding: 2px 10px; border-radius: 10px; }
+.vlm-plc-bandeja:empty { display: none; }
+.vlm-renglon.en-curso { background: #fef9e7; box-shadow: inset 4px 0 0 #f1c40f; }
+.vlm-en-curso { display: none; grid-column: 1 / -1; font-size: .85rem; font-weight: bold; color: #7d6608; }
+.vlm-renglon.en-curso .vlm-en-curso { display: block; }
 @media (max-width: 768px) {
     .vlm { padding: 8px 10px; }
     .vlm-renglon { grid-template-columns: 90px minmax(0, 1fr) auto; }
     .vlm-botones, .vlm-hecho { grid-column: 1 / -1; justify-content: stretch; text-align: left; }
     .vlm-botones button { flex: 1 1 calc(50% - 6px); }
+    .vlm-plc-form label, .vlm-plc-form button { flex: 1 1 100%; }
 }
 </style>
 <div class="vlm">
@@ -60,17 +78,56 @@
         <div class="vlm-barra"><span style="width:{{ (hechos * 100 / (todos|length)) | round | int if todos else 0 }}%"></span></div>
     </div>
 
+    {% if equipo and guardado.estado == 'Pendiente' %}
+    <section class="vlm-plc" id="vlm-plc" aria-label="Guardar con el equipo">
+        <div class="vlm-plc-cab">
+            <h3><i class="fas fa-plug"></i> {{ equipo.nombre }} ({{ equipo.codigo }})</h3>
+            <span id="plc-conexion" class="vlm-plc-conexion{% if con_plc.conexion.conectado %} ok{% endif %}">{{ con_plc.conexion.texto }}</span>
+        </div>
+        <p class="vlm-plc-texto" id="plc-texto">
+            {% if con_plc.boca %}El equipo trae las bandejas a la boca {{ con_plc.boca }} y enciende el LED del compartimento:
+            apoyá la mercadería y apretá <strong>Validar</strong> en el equipo.{% else %}Usá el equipo para que traiga las
+            bandejas solo, encienda el LED de cada compartimento y confirme cada renglón con su botón Validar.{% endif %}</p>
+        <div class="vlm-plc-form">
+            {% if (equipo.bocas or 1) > 1 %}
+            <label>Boca
+                <select id="plc-boca">
+                    {% for b in range(1, (equipo.bocas or 1) + 1) %}
+                    <option value="{{ b }}" {% if con_plc.boca == b %}selected{% endif %}>Boca {{ b }}</option>
+                    {% endfor %}
+                </select></label>
+            {% endif %}
+            <label>Al apretar Validar
+                <select id="plc-modo">
+                    {% for valor, texto in modos.items() %}
+                    <option value="{{ valor }}" {% if con_plc.modo == valor %}selected{% endif %}>{{ texto }}</option>
+                    {% endfor %}
+                </select></label>
+            <button type="button" id="plc-iniciar" style="background:#2e86c1;">
+                <i class="fas fa-play"></i> {{ 'Aplicar cambios' if con_plc.boca else 'Usar el equipo' }}</button>
+            {% if con_plc.boca %}
+            <button type="button" id="plc-dejar" style="background:#7f8c8d;"><i class="fas fa-hand-paper"></i> Guardar a mano</button>
+            {% endif %}
+        </div>
+        <div id="plc-aviso" class="vlm-plc-aviso" role="alert" {% if not con_plc.aviso %}hidden{% endif %}>{{ con_plc.aviso or '' }}</div>
+    </section>
+    {% endif %}
+
     {% for bandeja, renglones in bandejas.items() %}
     {% set pendientes = renglones | selectattr('estado', 'equalto', 'Pendiente') | list | length %}
     <section class="vlm-bandeja{% if not pendientes %} lista{% endif %}" aria-label="Bandeja {{ bandeja }}">
         <div class="vlm-bandeja-cab">
             <h3>{% if not pendientes %}<i class="fas fa-check-circle"></i> {% endif %}Bandeja {{ bandeja }}</h3>
+            {% if con_plc %}<span class="vlm-plc-bandeja" data-bandeja="{{ bandeja }}">{{ con_plc.bandejas.get(bandeja, '') }}</span>{% endif %}
             <span class="vlm-indicacion">
-                {% if pendientes %}Llamá la bandeja {{ bandeja }} desde la consola del {{ guardado.equipo }} y guardá
+                {% if pendientes and con_plc and con_plc.boca %}{{ pendientes }} renglón(es) por guardar.
+                {% elif pendientes %}Llamá la bandeja {{ bandeja }} desde la consola del {{ guardado.equipo }} y guardá
                 {{ pendientes }} renglón(es).{% else %}Lista: ya podés devolver la bandeja.{% endif %}</span>
         </div>
         {% for r in renglones %}
-        <div class="vlm-renglon" id="renglon-{{ r.id }}">
+        <div class="vlm-renglon{% if con_plc and con_plc.en_curso == r.id %} en-curso{% endif %}" id="renglon-{{ r.id }}" data-id="{{ r.id }}">
+            {% if con_plc %}<div class="vlm-en-curso" aria-live="polite"><i class="fas fa-lightbulb"></i> En curso: apoyalo en el
+                compartimento {{ r.compartimento or r.ubicacion_codigo }} y apretá Validar en el equipo.</div>{% endif %}
             <div class="vlm-comp">{{ r.compartimento or r.ubicacion_codigo }}<small>{{ r.ubicacion_codigo }}</small></div>
             <div class="vlm-mat"><strong>{{ r.material_codigo }}</strong> — {{ r.material_nombre }}
                 <small>{% if r.lote and r.lote|upper != 'UNICO' %}Lote/Serie {{ r.lote }} · {% endif %}{% if r.fecha_vencimiento %}Vence {{ r.fecha_vencimiento.strftime('%d/%m/%Y') }} · {% endif %}{{ r.tipo_stock }} · contenedor {{ r.id_contenedor_origen }}</small></div>
@@ -95,6 +152,49 @@
     {% endfor %}
 </div>
 
+{% if con_plc and guardado.estado == 'Pendiente' %}
+<script>
+(function () {
+    const BASE = {{ url_for('recepciones.guardado_vlm', id_recepcion=guardado.id_recepcion or 0, id_guardado=guardado.id_guardado)|tojson }};
+    const guardados = {{ con_plc.guardados|tojson }}.join(',');
+    function enviar(datos, boton) {
+        boton.disabled = true;
+        fetch(BASE + '/equipo', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)})
+            .then(r => r.json())
+            .then(function (resp) {
+                if (!resp.ok) { alert(resp.msg || 'No se pudo cambiar el uso del equipo.'); boton.disabled = false; return; }
+                location.reload();
+            })
+            .catch(function () { alert('Error de conexión.'); boton.disabled = false; });
+    }
+    const iniciar = document.getElementById('plc-iniciar');
+    if (iniciar) iniciar.addEventListener('click', function () {
+        const boca = document.getElementById('plc-boca');
+        enviar({accion: 'iniciar', boca: boca ? Number(boca.value) : 1, modo: document.getElementById('plc-modo').value}, iniciar);
+    });
+    const dejar = document.getElementById('plc-dejar');
+    if (dejar) dejar.addEventListener('click', function () { enviar({accion: 'dejar'}, dejar); });
+
+    function actualizar() {
+        fetch(BASE + '/estado').then(r => r.json()).then(function (e) {
+            if (!e.ok) return;
+            if (e.estado !== 'Pendiente' || e.guardados.join(',') !== guardados) { location.reload(); return; }
+            const conexion = document.getElementById('plc-conexion');
+            if (conexion) { conexion.textContent = e.conexion.texto; conexion.classList.toggle('ok', e.conexion.conectado); }
+            document.querySelectorAll('.vlm-renglon').forEach(function (fila) {
+                fila.classList.toggle('en-curso', Number(fila.dataset.id) === e.en_curso);
+            });
+            document.querySelectorAll('.vlm-plc-bandeja').forEach(function (b) {
+                b.textContent = e.bandejas[b.dataset.bandeja] || '';
+            });
+            const aviso = document.getElementById('plc-aviso');
+            if (aviso) { aviso.textContent = e.aviso || ''; aviso.hidden = !e.aviso; }
+        }).catch(function () {});
+    }
+    setInterval(actualizar, 1500);
+})();
+</script>
+{% endif %}
 <script>
 const URL_GUARDAR_VLM = {{ url_for('recepciones.guardar_vlm', id_recepcion=guardado.id_recepcion or 0, id_guardado=guardado.id_guardado)|tojson }};
 document.addEventListener('click', function (e) {

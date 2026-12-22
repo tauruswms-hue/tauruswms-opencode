@@ -527,6 +527,12 @@ CREATE TABLE `vlm_guardados` (
     `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `usuario_confirmacion` varchar(100),
     `fecha_confirmacion` datetime,
+    `boca` int,
+    `modo_validar` varchar(10),
+    `usuario_plc` varchar(100),
+    `id_detalle_en_curso` int,
+    `estacion_en_curso` int,
+    `aviso` varchar(500),
     `tenant_id` int,
     UNIQUE KEY `uk_vlm_guardados_numero_tenant` (`numero`, `tenant_id`),
     CONSTRAINT `fk_vlm_guardados_id_recepcion` FOREIGN KEY (`id_recepcion`) REFERENCES `recepciones_cabecera` (`id_recepcion`) ON DELETE RESTRICT ON UPDATE CASCADE

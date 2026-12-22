@@ -874,6 +874,9 @@ WMS_TABLES = [
     {
         # Guardado en un VLM o carrusel al cerrar una recepción (modules/vlm.py): el equipo y los
         # renglones asignados a sus compartimentos, que el operario confirma bandeja por bandeja.
+        # Con el PLC (modules/vlm_guardado_plc.py): `boca` que usa (NULL = manual), `modo_validar`
+        # (caja | vaciar) que aplica el botón Validar, renglón en curso y su estación (LED encendido)
+        # y `aviso` = por qué Validar no pudo guardar el renglón en curso.
         "name": "vlm_guardados",
         "columns": [
             {"name": "id_guardado",          "type": "int",          "pk": True, "autoincrement": True},
@@ -885,6 +888,12 @@ WMS_TABLES = [
             {"name": "fecha_creacion",       "type": "datetime",     "not_null": True, "default": "CURRENT_TIMESTAMP"},
             {"name": "usuario_confirmacion", "type": "varchar(100)"},
             {"name": "fecha_confirmacion",   "type": "datetime"},
+            {"name": "boca",                 "type": "int"},
+            {"name": "modo_validar",         "type": "varchar(10)"},
+            {"name": "usuario_plc",          "type": "varchar(100)"},
+            {"name": "id_detalle_en_curso",  "type": "int"},
+            {"name": "estacion_en_curso",    "type": "int"},
+            {"name": "aviso",                "type": "varchar(500)"},
             {"name": "tenant_id",            "type": "int"},
         ],
         "indexes": [

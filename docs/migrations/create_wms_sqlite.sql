@@ -526,6 +526,12 @@ CREATE TABLE IF NOT EXISTS "vlm_guardados" (
     "fecha_creacion" TEXT NOT NULL DEFAULT (datetime('now')),
     "usuario_confirmacion" TEXT,
     "fecha_confirmacion" TEXT,
+    "boca" INTEGER,
+    "modo_validar" TEXT,
+    "usuario_plc" TEXT,
+    "id_detalle_en_curso" INTEGER,
+    "estacion_en_curso" INTEGER,
+    "aviso" TEXT,
     "tenant_id" INTEGER,
     UNIQUE ("numero", "tenant_id"),
     FOREIGN KEY ("id_recepcion") REFERENCES "recepciones_cabecera" ("id_recepcion") ON DELETE RESTRICT ON UPDATE CASCADE
