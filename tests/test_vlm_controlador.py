@@ -1,6 +1,9 @@
 """VLM fase 1: cliente Modbus, perfil del PLC, controlador contra el simulador, consola y LED de compartimentos."""
 
+import json
 import time
+import urllib.error
+import urllib.request
 import uuid
 from datetime import datetime, timedelta
 
@@ -11,6 +14,7 @@ from modules import vlm_plc as plc
 from modules.modbus import ClienteModbus, ModbusError
 from modules.vlm_controlador import Controlador
 from modules.vlm_simulador import ServidorSimulado, SimuladorPLC
+from modules.vlm_simulador_web import ServidorWeb, cargar_compartimentos
 from tests.conftest import requires_db
 
 PREFIJO = 'ZZVC'
@@ -286,3 +290,93 @@ def test_validaciones_de_las_ordenes_y_led_de_los_compartimentos(logged_client, 
     conn.commit()
     r = _mandar(logged_client, equipo_vlm, 'guardar')
     assert r.status_code == 400 and 'manual' in r.get_json()['msg']
+
+
+def _web(puerto, ruta, datos=None, tipo='application/json'):
+    """GET (sin datos) o POST al VLM virtual; devuelve (status, JSON o texto)."""
+    pedido = urllib.request.Request(f'http://127.0.0.1:{puerto}{ruta}', method='POST' if datos is not None else 'GET',
+                                    data=None if datos is None else json.dumps(datos).encode(),
+                                    headers={'Content-Type': tipo} if datos is not None else {})
+    try:
+        with urllib.request.urlopen(pedido, timeout=3) as r:
+            cuerpo, status = r.read().decode(), r.status
+    except urllib.error.HTTPError as e:
+        cuerpo, status = e.read().decode(), e.code
+    try:
+        return status, json.loads(cuerpo)
+    except ValueError:
+        return status, cuerpo
+
+
+def test_vlm_virtual_en_el_navegador():
+    """La página, el estado (movimiento, estación, LED con el compartimento encendido, historial) y los botones."""
+    sim = SimuladorPLC({1: [1, 2], 2: [3]}, duracion=0.05)
+    mapa = {4: [{'numero': 1, 'codigo': 'V-B04-C01', 'indicador': 41}, {'numero': 2, 'codigo': 'V-B04-C02', 'indicador': 42}]}
+    web = ServidorWeb(sim, compartimentos=mapa, titulo='V')
+    puerto = web.iniciar()
+    try:
+        status, html = _web(puerto, '/')
+        assert status == 200 and 'VLM virtual' in html
+        sim.escribir(plc.BANDEJA[1], 4)
+        sim.escribir(plc.ORDEN[1], 1)
+        estado = _web(puerto, '/estado')[1]
+        assert estado['almacen'] == plc.EN_MOVIMIENTO and estado['accion'] == {**estado['accion'], 'tipo': 'traer', 'bandeja': 4}
+        time.sleep(0.08)
+        sim.avanzar()
+        sim.escribir(plc.LED_ORIGEN[1], 42)
+        sim.escribir(plc.LED_DESTINO[1], 3)
+        estado = _web(puerto, '/estado')[1]
+        e1 = estado['bocas'][0]['estaciones'][0]
+        assert (e1['bandeja'], e1['led_origen_codigo'], e1['led_destino']) == (4, 'V-B04-C02', 3)
+        assert [c['encendido'] for c in e1['compartimentos']] == [False, True]
+        assert estado['bocas'][0]['estaciones'][1]['bandeja'] is None and estado['titulo'] == 'V'
+        textos = [h['texto'] for h in estado['historial']]
+        assert textos[:2] == ['LED de destino de la estación 1: cajón 3', 'LED de origen de la estación 1: 42']
+        assert 'Bandeja 4 en la estación 1 (boca 1)' in textos and 'Traer la bandeja a la boca 1' in textos
+
+        # Botones del operario
+        status, r = _web(puerto, '/accion', {'accion': 'validar', 'boca': 2})
+        assert status == 200 and r['ok'] and sim.registros[plc.VALIDACION[2]] == 1
+        assert _web(puerto, '/accion', {'accion': 'modo', 'boca': 1, 'activo': False})[1]['ok']
+        assert sim.registros[plc.MODO_PC[1]] == 0
+        assert _web(puerto, '/accion', {'accion': 'alarma'})[1]['estado']['almacen'] == plc.EN_ALARMA
+        assert _web(puerto, '/accion', {'accion': 'reponer'})[1]['estado']['almacen'] == plc.REPOSO
+        assert _web(puerto, '/accion', {'accion': 'validar', 'boca': 9}) == (400, {'ok': False, 'error': 'El simulador no tiene la boca 9'})
+        assert _web(puerto, '/accion', {'accion': 'nada'})[0] == 400
+        # Un formulario de otro sitio no puede mandar JSON: se rechaza
+        assert _web(puerto, '/accion', {'accion': 'alarma'}, tipo='application/x-www-form-urlencoded')[0] == 415
+        assert sim.registros[plc.ESTADO_ALMACEN] == plc.REPOSO
+    finally:
+        web.detener()
+
+
+@requires_db
+def test_vlm_virtual_con_el_controlador(logged_client, equipo_vlm):
+    """Los compartimentos del equipo salen de la base; Validar desde la página lo registra el controlador."""
+    sim, conn = equipo_vlm['simulador'], equipo_vlm['conn']
+    with conn.cursor() as c:
+        c.execute("UPDATE ubicaciones SET indicador = 17 WHERE pasillo = %s AND codigo LIKE %s",
+                  (equipo_vlm['codigo'], '%-B02-C02'))
+        conn.commit()
+        mapa = cargar_compartimentos(c, equipo_vlm['codigo'], equipo_vlm['tenant'])
+        with pytest.raises(ValueError, match='No hay compartimentos'):
+            cargar_compartimentos(c, equipo_vlm['codigo'] + 'X')
+    assert sorted(mapa) == [1, 2, 3] and [x['indicador'] for x in mapa[2]] == [0, 17]
+    web = ServidorWeb(sim, compartimentos=mapa, titulo=equipo_vlm['codigo'])
+    puerto = web.iniciar()
+    controlador, conn_ctl = _controlador(equipo_vlm)
+    try:
+        assert _mandar(logged_client, equipo_vlm, 'traer', 2).get_json()['ok']
+        assert _mandar(logged_client, equipo_vlm, 'led_origen', 17).get_json()['ok']
+        _girar(controlador, 4)
+        e1 = _web(puerto, '/estado')[1]['bocas'][0]['estaciones'][0]
+        assert (e1['bandeja'], e1['led_origen_codigo']) == (2, f"{equipo_vlm['codigo']}-B02-C02")
+        assert _web(puerto, '/accion', {'accion': 'validar', 'boca': 1})[1]['ok']
+        _girar(controlador)
+        assert sim.registros[plc.VALIDACION[1]] == 0
+        assert logged_client.get(f'/vlm/consola/{equipo_vlm["id"]}/estado').get_json()['validaciones']['1']
+        assert 'Validar de la boca 1 leído' in [h['texto'] for h in _web(puerto, '/estado')[1]['historial']]
+    finally:
+        controlador.cerrar()
+        conn_ctl.close()
+        web.detener()

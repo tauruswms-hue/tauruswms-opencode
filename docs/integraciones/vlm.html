@@ -25,6 +25,7 @@
                 <tr><td><code>modules/vlm_controlador.py</code></td><td>Clase <code>Controlador</code>: un <code>ciclo()</code> lee el PLC, registra el botón Validar, sigue la orden en curso, manda la próxima y guarda el estado.</td></tr>
                 <tr><td><code>vlm_controlador.py</code></td><td>Servicio <strong>TaurusVLM</strong> (NSSM, <code>instalar_servicios.bat</code>): un hilo por equipo activo con Modbus TCP, con <code>GET_LOCK('taurus_vlm_&lt;id&gt;')</code> para que nunca haya dos clientes por PLC. Relee la configuración cada 30 s.</td></tr>
                 <tr><td><code>modules/vlm_simulador.py</code>, <code>vlm_simulador.py</code></td><td>Simulador del PLC por Modbus TCP para desarrollo y tests (mueve bandejas, ocupa estaciones, simula Validar, alarma y modo PLC).</td></tr>
+                <tr><td><code>modules/vlm_simulador_web.py</code></td><td>VLM virtual: el simulador visto y operado desde el navegador (<code>--web</code>).</td></tr>
                 <tr><td><code>modules/vlm_operaciones.py</code></td><td>Guardados (fase 2), pickings (fase 3) e inventarios (fase 4) con el PLC: <code>iniciar</code> / <code>dejar</code> desde la pantalla del documento y <code>coordinar</code>, que el controlador llama en cada ciclo.</td></tr>
                 <tr><td><code>modules/vlm_consultas.py</code></td><td>Fases 4 y 5: consultas del equipo, mover entre compartimentos, inventario del VLM, migración desde VICS y puesta en marcha.</td></tr>
                 <tr><td><code>modules/vlm_picking.py</code></td><td>Picking de pedidos desde el equipo (fase 3): pantallas <code>/vlm/picking</code>, crear con reserva, tomar y anular.</td></tr>
@@ -167,11 +168,28 @@
         </ul>
 
         <h2>Desarrollo con el simulador</h2>
-        <pre><code>python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3
+        <pre><code>python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3 --web 8020 --equipo VLM1
 python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
-        <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>. En la consola del
+        <p>En la ficha del equipo: Modbus TCP, IP <code>127.0.0.1</code>, puerto <code>5020</code>, con las mismas bocas y
+            estaciones que el simulador (<code>--boca1</code>, <code>--boca2</code>). En la consola del
             simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
-            <code>pc 1 0</code> pasa la boca 1 a modo PLC. Tests: <code>tests/test_vlm_controlador.py</code> y, del guardado con el PLC, <code>test_guardar_con_el_plc_del_vlm</code>
+            <code>pc 1 0</code> pasa la boca 1 a modo PLC.</p>
+        <h3 id="vlm-virtual">VLM virtual (navegador)</h3>
+        <p>Con <code>--web &lt;puerto&gt;</code> el simulador sirve una página (<code>http://127.0.0.1:8020</code>,
+            <code>modules/vlm_simulador_web.py</code>, solo librería estándar) que se actualiza cada medio segundo: estado del
+            almacén y el movimiento en curso con su progreso, cada boca con sus estaciones y la bandeja que tiene cada una,
+            el LED de origen y el de destino (cajón), el historial (qué escribió Taurus, qué hizo el equipo, qué apretó el
+            operario) y los 23 registros. Los botones hacen lo mismo que la consola: Validar por boca, poner y reponer la
+            alarma, modo PLC / PC. Con <code>--equipo &lt;código&gt;</code> (y <code>--tenant &lt;id&gt;</code> si el código
+            está en varias empresas) lee de la base los compartimentos y su LED (<code>ubicaciones.indicador</code>) y marca
+            el que se enciende; sin él muestra solo el número de LED. Escucha en <code>127.0.0.1</code>;
+            <code>--web-host 0.0.0.0</code> lo abre a la red (por ejemplo, para una tablet al lado de la PC). Sin consola
+            (stdin cerrado) sigue corriendo hasta Ctrl+C. <code>GET /estado</code> devuelve el JSON y <code>POST /accion</code>
+            (<code>{accion: validar | alarma | reponer | modo, boca, activo}</code>) exige <code>Content-Type:
+            application/json</code>, así un formulario de otro sitio no lo puede disparar. Es una herramienta de desarrollo
+            y QA: confirma la lógica del WMS según nuestra lectura del mapa de registros, no el comportamiento del equipo
+            real.</p>
+        <p>Tests: <code>tests/test_vlm_controlador.py</code> (también el VLM virtual) y, del guardado con el PLC, <code>test_guardar_con_el_plc_del_vlm</code>
             en <code>tests/test_recepciones.py</code>; del picking, <code>tests/test_vlm_picking.py</code>; de las fases 4 y 5, <code>tests/test_vlm_consultas.py</code>.</p>
 
         <h2 id="consultas-e-inventario">Consultas, mover e inventario (fase 4)</h2>
