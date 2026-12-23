@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>QA del VLM (fases 2 a 5) — Taurus WMS</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+    <style>
+        table.casos-qa td:last-child { min-width: 6rem; }
+        @media print { #sidebar, #pager { display: none; } }
+    </style>
+</head>
+<body data-root="../" data-page="operacion/qa-vlm.html">
+<div class="layout">
+    <nav id="sidebar"></nav>
+    <main class="content">
+        <p class="migas">Operación</p>
+        <h1>Instructivo de QA del VLM (fases 2 a 5)</h1>
+        <p class="bajada">Casos para probar en QA el guardado con el PLC (fase 2), el picking en VLM (fase 3), las consultas, mover e inventario (fase 4) y la migración desde VICS con la puesta en marcha (fase 5). Se prueban con el simulador del PLC; los casos marcados “equipo real” quedan para la puesta en marcha en planta. Anotar el resultado de cada caso (OK, Falla o Bloqueado) en la columna Resultado de una copia impresa o en la planilla de QA.</p>
+
+        <h2>Preparación del ambiente</h2>
+
+        <p>Antes de probar hay que actualizar QA a la última versión de <code>main</code>, aplicar cinco migraciones, reiniciar los servicios y armar un VLM de prueba conectado al simulador del PLC.</p>
+
+        <h3>1. Migraciones</h3>
+
+        <p>Correr primero con <code>--dry-run</code> y después sin él: <code>.venv\Scripts\python migrate.py --db wms</code> y <code>.venv\Scripts\python migrate.py --db admin</code>.</p>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th scope="col">Migración</th><th scope="col">Base</th><th scope="col">Fase</th></tr></thead>
+                <tbody>
+                    <tr><td><code>add_vlm_guardado_plc.sql</code></td><td>wms</td><td>2</td></tr>
+                    <tr><td><code>add_vlm_picking.sql</code></td><td>wms</td><td>3</td></tr>
+                    <tr><td><code>add_vlm_picking_permiso.sql</code></td><td>admin</td><td>3</td></tr>
+                    <tr><td><code>add_vlm_inventario.sql</code></td><td>wms</td><td>4</td></tr>
+                    <tr><td><code>add_vlm_consultas_permiso.sql</code></td><td>admin</td><td>4 y 5</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>2. Servicios</h3>
+
+        <ol>
+            <li>Si el servicio TaurusVLM no existe, correr <code>instalar_servicios.bat</code> como administrador.</li>
+            <li>Reiniciar TaurusVLM y la app WMS para que tomen el código nuevo.</li>
+            <li>Revisar que <code>vlm.log</code> no muestre errores al arrancar.</li>
+        </ol>
+
+        <h3>3. Permisos</h3>
+
+        <p>Las migraciones de admin dan los permisos nuevos a los roles que ya tenían los equivalentes. Para probar con un rol que no sea SUPERADMIN, revisar en el panel admin (Roles) que tenga los grupos <strong>Picking en VLM</strong> y <strong>VLM / Carruseles</strong> completos, más <strong>Inventario</strong> y la confirmación de OMC.</p>
+
+        <h3>4. Simulador del PLC</h3>
+
+        <p>En el servidor de QA, doble clic en <code>simulador_vlm.bat</code> (carpeta de Taurus WMS). Para tenerlo en el escritorio: clic derecho sobre el archivo › Enviar a › Escritorio (crear acceso directo). Abre una consola con el simulador y, a los pocos segundos, el <strong>VLM virtual</strong> en el navegador (<code>http://127.0.0.1:8020</code>). La consola tiene que quedar abierta mientras se prueba.</p>
+
+        <p>Por defecto simula el equipo <code>VLMQA</code> con una boca de dos estaciones, PLC en el puerto <code>5020</code> y movimientos de 3 segundos. Esos valores se cambian al principio del .bat; también acepta el equipo y el puerto de la página como parámetros (<code>simulador_vlm.bat VLM1 8021</code>, o <code>-</code> como equipo para no leer la base). Si ya hay un simulador abierto, el .bat avisa y no arranca otro. Sin el .bat, el comando equivalente es:</p>
+
+        <pre><code>.venv\Scripts\python vlm_simulador.py --puerto 5020 --boca1 1,2 --duracion 3 --web 8020 --equipo VLMQA</code></pre>
+
+        <p>El VLM virtual muestra el estado del almacén y el movimiento en curso, la bandeja de cada estación con sus compartimentos, el compartimento encendido (LED de origen, en amarillo), el cajón encendido (LED de destino), el historial y los 23 registros del PLC. Lee de la base los compartimentos del equipo y su LED al arrancar: si el equipo se crea después (paso 5) o se cargan LED nuevos, cerrar la consola y volver a abrir el .bat. Para usarlo desde una tablet o desde otra PC, poner <code>WEB_HOST=0.0.0.0</code> en el .bat y entrar con la IP del servidor. Los botones de la página y los comandos de la consola hacen lo mismo:</p>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th scope="col">Comando</th><th scope="col">Qué hace</th></tr></thead>
+                <tbody>
+                    <tr><td><code>v</code></td><td>Aprieta Validar en la boca 1 (<code>v 2</code> = boca 2)</td></tr>
+                    <tr><td><code>a</code> / <code>r</code></td><td>Pone / saca la alarma</td></tr>
+                    <tr><td><code>pc 1 0</code> / <code>pc 1 1</code></td><td>Pasa la boca 1 a modo PLC / modo PC</td></tr>
+                    <tr><td><code>q</code></td><td>Sale</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p>En los casos, “<code>v</code> en el simulador” equivale al botón <strong>Validar</strong> de la boca en el VLM virtual. Para cortar el simulador: <code>q</code> en su consola o Ctrl+C. Con el equipo real, VICS tiene que estar detenido: el PLC acepta un solo cliente.</p>
+
+        <h3>5. Datos de prueba</h3>
+
+        <ol>
+            <li>Tipos de almacenamiento: uno marcado como <strong>automatizado</strong> (por ejemplo, VLM).</li>
+            <li>Almacén › VLM / Carruseles › <strong>Nuevo equipo</strong>: código <code>VLMQA</code>, 1 boca con las estaciones 1 y 2, indicador LED (máximo 64), conexión Modbus TCP <code>127.0.0.1</code>, puerto <code>5020</code>, unit id 1.</li>
+            <li>En la tarjeta, <strong>Generar</strong>: bandejas 1 a 4 con 3 compartimentos, capacidad 100.</li>
+            <li>La tarjeta tiene que mostrar <strong>Conectado</strong> en menos de 15 segundos. Si dice “El controlador no está corriendo”, revisar TaurusVLM.</li>
+            <li>LED de los compartimentos: en <strong>Puesta en marcha</strong> de la tarjeta, importar este archivo (solo carga los LED, sin stock). Por ejemplo, la bandeja 2, compartimento 3 queda con el LED 23.</li>
+        </ol>
+
+        <pre><code>bandeja,compartimento,material,lote,vencimiento,tipo_stock,cantidad,indicador
+1,1,,,,,,11
+1,2,,,,,,12
+1,3,,,,,,13
+2,1,,,,,,21
+2,2,,,,,,22
+2,3,,,,,,23
+3,1,,,,,,31
+3,2,,,,,,32
+3,3,,,,,,33
+4,1,,,,,,41
+4,2,,,,,,42
+4,3,,,,,,43</code></pre>
+
+        <ol start="6">
+            <li>Maestros: un proveedor; cuatro materiales (<code>QA-A</code> con trazabilidad por lote y método de picking FEFO, <code>QA-B</code> y <code>QA-C</code> sin trazabilidad, y QA-D sin stock en el VLM) asignados al proveedor; un transporte con muelle de salida (ubicación de un tipo con operación <strong>S</strong>); dos clientes.</li>
+        </ol>
+
+        <p>Con el simulador no hay luces físicas: el LED que escribió Taurus en cada estación se ve en el VLM virtual (compartimento en amarillo, cajón de destino en verde, y la línea correspondiente en el historial). Como respaldo: <code>SELECT registros FROM vlm_estado</code> (lista de 23 valores; posiciones 4 a 7 = LED de origen de las estaciones 1 a 4, posiciones 8 a 11 = LED de destino, contando desde 0).</p>
+
+        <h2>Fase 2 — Guardado de recepciones con el PLC</h2>
+
+        <p>Al cerrar una recepción en el VLM, el equipo trae las bandejas, enciende el LED del compartimento en la estación donde está la bandeja y Validar guarda cada renglón.</p>
+
+        <p>Recepción de prueba (cuatro renglones; la capacidad de 100 los reparte en dos bandejas): <code>QA-A</code> lote L1, vence 30/06/2027, 60 u. · <code>QA-A</code> lote L2, vence 31/01/2027, 40 u., contenedor <code>CAJA03</code> · <code>QA-B</code>, 80 u. · <code>QA-C</code>, 70 u., contenedor <code>CAJA02</code>.</p>
+
+        <div class="tabla-scroll">
+            <table class="casos-qa">
+                <thead><tr><th scope="col">ID</th><th scope="col">Caso</th><th scope="col">Pasos</th><th scope="col">Resultado esperado</th><th scope="col">Resultado</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>G1</strong></td><td>Cerrar en el VLM</td><td>Cargar la recepción de prueba → Cerrar Recepción → Guardar en un VLM / Carrusel → <code>VLMQA</code></td><td>Pantalla del guardado GVL-… con los renglones por bandeja (3 en B01, 1 en B02). Recepción Cerrada. Recuadro del equipo con “Conectado” y el botón Usar el equipo</td><td></td></tr>
+                    <tr><td><strong>G2</strong></td><td>Usar el equipo</td><td>Al apretar Validar: Vaciar en el compartimento → Usar el equipo</td><td>Se piden las dos bandejas (dos estaciones). Cada bandeja muestra Pedida, Viniendo y En la estación N. El primer renglón queda resaltado “En curso” y su estación tiene el LED de origen del compartimento (11)</td><td></td></tr>
+                    <tr><td><strong>G3</strong></td><td>Validar guarda el renglón</td><td>En el simulador: <code>v</code></td><td>El renglón queda Vaciado con contenedor VC…; el resaltado y el LED pasan al siguiente compartimento (12) sin recargar a mano</td><td></td></tr>
+                    <tr><td><strong>G4</strong></td><td>Botones con el equipo en uso</td><td>En el renglón en curso: Entra la caja</td><td>Se guarda conservando su contenedor; el LED pasa al siguiente renglón</td><td></td></tr>
+                    <tr><td><strong>G5</strong></td><td>Cambiar qué hace Validar</td><td>Elegir Entra la caja entera → Aplicar cambios → <code>v</code></td><td>El renglón queda como Caja entera con su contenedor original</td><td></td></tr>
+                    <tr><td><strong>G6</strong></td><td>Bandeja terminada</td><td>Terminar los renglones de B01</td><td>B01 vuelve a su lugar (orden guardar en la consola) y su estación queda libre; sigue la bandeja B02</td><td></td></tr>
+                    <tr><td><strong>G7</strong></td><td>Fin del guardado</td><td>Validar el último renglón</td><td>Guardado Confirmado, recepción Confirmada, la última bandeja vuelve, LED en 0. En Stock: el material en los compartimentos (VC… o caja), nada en recepción</td><td></td></tr>
+                    <tr><td><strong>G8</strong></td><td>Guardar a mano</td><td>Con otro guardado en uso: Guardar a mano</td><td>El LED se apaga, el equipo deja de pedir bandejas y el recuadro vuelve a Usar el equipo; los botones siguen guardando</td><td></td></tr>
+                    <tr><td><strong>G9</strong></td><td>Una boca por documento</td><td>Con un guardado usando la boca 1, en otro guardado: Usar el equipo</td><td>Mensaje “La boca 1 del VLMQA la está usando el guardado GVL-…”</td><td></td></tr>
+                    <tr><td><strong>G10</strong></td><td>Sin controlador</td><td>Detener TaurusVLM con un guardado en uso</td><td>En 15 s el recuadro dice “El controlador no está corriendo”; los botones de los renglones siguen funcionando. Volver a iniciar TaurusVLM y retoma</td><td></td></tr>
+                    <tr><td><strong>G11</strong></td><td>Boca en modo PLC</td><td>En el simulador: <code>pc 1 0</code>, después pedir una bandeja</td><td>La orden espera; a los 120 s queda en error en la consola del equipo con el motivo “modo PLC”. Volver con <code>pc 1 1</code></td><td></td></tr>
+                    <tr><td><strong>G12</strong></td><td>Alarma</td><td>Durante un movimiento, en el simulador: <code>a</code>; después <code>r</code></td><td>La orden en curso queda en error (“entró en alarma”); tras reponer, el guardado sigue pidiendo bandejas</td><td></td></tr>
+                    <tr><td><strong>G13</strong></td><td>Equipo real</td><td>En planta, con el VLM real y VICS detenido</td><td>El LED se enciende en la estación correcta y el Validar físico guarda. Anotar qué bandeja devuelve el equipo con dos estaciones en la boca (pendiente de confirmar)</td><td></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Fase 3 — Picking de pedidos en VLM</h2>
+
+        <p>Operaciones › Picking en VLM prepara varios pedidos en Trabajo juntos: cada pedido va a un cajón, el stock se reserva en los compartimentos y se toma a mano o con el equipo (LED del compartimento y LED del cajón).</p>
+
+        <p>Usa el stock que dejó la fase 2. Pedidos de prueba, con el transporte que tiene muelle y pasados a Trabajo desde la consola de pedidos (Preparar):</p>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Renglones</th></tr></thead>
+                <tbody>
+                    <tr><td>P1</td><td>Cliente 1</td><td>QA-A 70 · QA-B 20</td></tr>
+                    <tr><td>P2</td><td>Cliente 2</td><td>QA-B 30 · QA-C 10</td></tr>
+                    <tr><td>P3</td><td>Cliente 1</td><td>QA-D 5 (sin stock en el VLM)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="tabla-scroll">
+            <table class="casos-qa">
+                <thead><tr><th scope="col">ID</th><th scope="col">Caso</th><th scope="col">Pasos</th><th scope="col">Resultado esperado</th><th scope="col">Resultado</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>K1</strong></td><td>Crear un multipedido</td><td>Picking en VLM → equipo VLMQA → marcar P2, P1 y P3, en ese orden → Crear picking</td><td>Picking PVL-… creado. Cajón 1 = P2, cajón 2 = P1. Aviso: P3 sin stock en el equipo, no se incluyó. Renglones por bandeja</td><td></td></tr>
+                    <tr><td><strong>K2</strong></td><td>FEFO y lotes separados</td><td>Ver los renglones de QA-A de P1</td><td>40 del lote L2 (vence antes) y 30 del lote L1, cada lote a un contenedor de salida distinto (P… y P…A)</td><td></td></tr>
+                    <tr><td><strong>K3</strong></td><td>Reserva</td><td>Stock › los contenedores de los compartimentos; después Pedidos › P1 › Registrar picking</td><td>Lo del picking figura como saliendo, no disponible. La preparación común de P1 no ofrece lo reservado</td><td></td></tr>
+                    <tr><td><strong>K4</strong></td><td>Protecciones del pedido</td><td>Anular P1 desde la consola de pedidos; crear otro picking con P1</td><td>P1 no se anula. El segundo picking avisa “ya está en el picking PVL-…”</td><td></td></tr>
+                    <tr><td><strong>K5</strong></td><td>Tomar a mano</td><td>Renglón de QA-C de P2 (B02-C01): Tomado con la cantidad propuesta</td><td>Queda Tomado; la cantidad sale del compartimento y entra al contenedor de salida de P2 en el muelle</td><td></td></tr>
+                    <tr><td><strong>K6</strong></td><td>Tomar con el equipo</td><td>Usar el equipo → <code>v</code> en el simulador en los renglones de B01-C01 y B01-C02</td><td>En la estación: LED de origen = compartimento (11, 12), LED de destino = cajón de P1 (2). Validar toma lo reservado y pasa al siguiente</td><td></td></tr>
+                    <tr><td><strong>K7</strong></td><td>Faltante con el equipo en uso</td><td>Con el renglón de QA-B de P2 en curso (B01-C03, cajón 1): cargar 25 en la pantalla → Tomado</td><td>Muestra “Tomado 25 (faltante)”; 5 vuelven a disponible; el LED de destino pasa al cajón 2 para el renglón de P1 del mismo compartimento</td><td></td></tr>
+                    <tr><td><strong>K8</strong></td><td>Pedido completo</td><td><code>v</code> en los renglones que quedan de P1</td><td>P1 queda Preparado y aparece en Despacho; despacharlo saca sus contenedores del muelle</td><td></td></tr>
+                    <tr><td><strong>K9</strong></td><td>Fin del picking</td><td>Tomar el último renglón</td><td>Picking Terminado, las bandejas vuelven, LED en 0</td><td></td></tr>
+                    <tr><td><strong>K10</strong></td><td>Pedido con faltante</td><td>En la preparación de P2 (incompleto por K7): Registrar y terminar con faltantes</td><td>P2 pasa a Preparado. Si se prueba antes de K9, con renglones de P2 por tomar en el picking, lo rechaza con un mensaje</td><td></td></tr>
+                    <tr><td><strong>K11</strong></td><td>Anular un picking</td><td>Crear otro picking (pedidos nuevos), tomar un renglón y Anular</td><td>Picking Anulado; los renglones sin tomar quedan Anulado y su stock vuelve a disponible; lo tomado queda en el muelle</td><td></td></tr>
+                    <tr><td><strong>K12</strong></td><td>Equipo real</td><td>En planta, con la cajonera de destino</td><td>El LED de destino que se enciende es el del número de cajón (pendiente de confirmar). Validar físico toma el renglón</td><td></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Fase 4 — Consultas, mover e inventario del VLM</h2>
+
+        <p>Desde la tarjeta del equipo, Consultas muestra ocupación, contenido, movimientos y rotación; Contenido permite mover entre compartimentos, y el inventario del VLM se cuenta a mano o con Validar.</p>
+
+        <p>Usa el <code>VLMQA</code> con lo que dejaron las fases 2 y 3.</p>
+
+        <div class="tabla-scroll">
+            <table class="casos-qa">
+                <thead><tr><th scope="col">ID</th><th scope="col">Caso</th><th scope="col">Pasos</th><th scope="col">Resultado esperado</th><th scope="col">Resultado</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>C1</strong></td><td>Ocupación</td><td>Tarjeta de VLMQA › Consultas</td><td>Una fila por bandeja con compartimentos, ocupados, libres, unidades y la barra de ocupación (unidades contra la capacidad de 100)</td><td></td></tr>
+                    <tr><td><strong>C2</strong></td><td>Contenido</td><td>Pestaña Contenido; después filtrar Bandeja 1 → Ver</td><td>Material, lote, contenedor, total, disponible y reservado de cada compartimento; con el filtro, solo la bandeja 1</td><td></td></tr>
+                    <tr><td><strong>C3</strong></td><td>Movimientos por bandeja</td><td>Pestaña Movimientos, fechas de hoy, Bandeja 1</td><td>Los movimientos de las fases 2 y 3 (RECEPCION, GUARDADO_VLM, PICKING) con fecha, documento y usuario</td><td></td></tr>
+                    <tr><td><strong>C4</strong></td><td>Rotación</td><td>Pestaña Rotación, últimos 90 días</td><td>QA-A y QA-B con salidas por picking, clase A/B/C y cobertura en días; al pie, cuántos compartimentos con stock no se movieron</td><td></td></tr>
+                    <tr><td><strong>C5</strong></td><td>Mover unidades</td><td>Contenido › Mover en un renglón → Unidades, 10, a un compartimento vacío de la bandeja 2 (B02-C02)</td><td>Mensaje “10 movido(s) de … a …”; el destino queda con el contenedor del compartimento (VC…) y el mismo lote; dos movimientos MOVIMIENTO_VLM</td><td></td></tr>
+                    <tr><td><strong>C6</strong></td><td>Mover la caja entera</td><td>Mover → La caja entera, en el contenedor <code>CAJA02</code> o <code>CAJA03</code></td><td>El contenedor cambia de compartimento y conserva su número</td><td></td></tr>
+                    <tr><td><strong>C7</strong></td><td>Validaciones de mover</td><td>Mover QA-A lote L1 a un compartimento con QA-A lote L2; mover más que lo disponible; mover de modo que el destino pase de 100 u.</td><td>Tres mensajes de error (lote, disponible, “no tiene lugar”) y nada cambia</td><td></td></tr>
+                    <tr><td><strong>C8</strong></td><td>Crear inventario</td><td>Consultas › Inventario → VLMQA, bandejas 1 a 1 → Crear; otro con un material</td><td>INV-… con las posiciones con stock de la bandeja 1 (o del material). Desde bandeja 3 a 4 sin stock: “No hay stock para contar”</td><td></td></tr>
+                    <tr><td><strong>C9</strong></td><td>Contar a mano</td><td>En una línea: cargar una cantidad distinta → Contado</td><td>Muestra “Contado N (diferencia ±M)” en ámbar</td><td></td></tr>
+                    <tr><td><strong>C10</strong></td><td>Contar con el equipo</td><td>Usar el equipo → <code>v</code> en cada línea pendiente</td><td>El equipo trae la bandeja y enciende el compartimento; Validar registra que coincide con el sistema. Sin líneas pendientes, el inventario del VLM queda Terminado y la bandeja vuelve</td><td></td></tr>
+                    <tr><td><strong>C11</strong></td><td>Cerrar y ajustar</td><td>Cerrar y ajustar → en Inventario: Cerrar y Ajustar</td><td>Ajusta la diferencia de C9 (historial AJUSTE_INVENTARIO); las líneas que coinciden no cambian</td><td></td></tr>
+                    <tr><td><strong>C12</strong></td><td>Inventario anulado</td><td>Crear otro, Usar el equipo y anularlo desde Inventario</td><td>El equipo deja de pedir bandejas para ese inventario y queda Terminado</td><td></td></tr>
+                    <tr><td><strong>C13</strong></td><td>Permisos</td><td>Con un rol de consulta</td><td>Ve Consultas y el listado de inventarios del VLM; no ve Mover ni Crear inventario</td><td></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Fase 5 — Migración desde VICS y puesta en marcha</h2>
+
+        <p>Puesta en marcha (botón de la tarjeta) lista lo que falta para operar un equipo y carga el stock inicial y los LED desde un archivo exportado de VICS: Revisar no cambia nada, Importar carga todo o nada y solo en compartimentos vacíos.</p>
+
+        <p>Para no mezclar con las fases anteriores, generar un segundo equipo <code>VLMQ2</code> (bandejas 1 a 2, 3 compartimentos, sin configurarlo). Archivo con errores, <code>vics_errores.csv</code>:</p>
+
+        <pre><code>bandeja,compartimento,material,lote,vencimiento,tipo_stock,cantidad,indicador
+1,1,QA-B,,,,10,11
+9,1,QA-B,,,,5,
+1,2,NOEXISTE,,,,5,
+1,3,QA-A,L7,31/02/2027,,5,
+2,1,QA-C,,,Rota,5,</code></pre>
+
+        <p>Archivo correcto, <code>vics_ok.csv</code> (dos filas del mismo material y lote en un compartimento se suman; la última solo carga el LED):</p>
+
+        <pre><code>bandeja,compartimento,material,lote,vencimiento,tipo_stock,cantidad,indicador
+1,1,QA-B,,,,10,11
+1,1,QA-B,,,,5,
+1,2,QA-A,L7,2027-09-30,,8,12
+2,1,QA-C,,,Calidad,20,21
+2,3,,,,,,23</code></pre>
+
+        <div class="tabla-scroll">
+            <table class="casos-qa">
+                <thead><tr><th scope="col">ID</th><th scope="col">Caso</th><th scope="col">Pasos</th><th scope="col">Resultado esperado</th><th scope="col">Resultado</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>M1</strong></td><td>Equipo sin configurar</td><td>Tarjeta de VLMQ2 › Puesta en marcha</td><td>“Configurar el equipo” en rojo; compartimentos en verde (6 en 2 bandejas); stock inicial pendiente</td><td></td></tr>
+                    <tr><td><strong>M2</strong></td><td>Revisar con errores</td><td>Revisar con <code>vics_errores.csv</code></td><td>“No se importó nada” y la lista: bandeja 9 inexistente, material NOEXISTE, vencimiento inválido, tipo de stock inválido. Nada cambia</td><td></td></tr>
+                    <tr><td><strong>M3</strong></td><td>Archivo sin columnas</td><td>Revisar con un CSV sin las columnas bandeja y compartimento</td><td>“Faltan columnas: bandeja, compartimento”</td><td></td></tr>
+                    <tr><td><strong>M4</strong></td><td>Revisar correcto</td><td>Revisar con <code>vics_ok.csv</code></td><td>“5 fila(s): 3 posición(es) de stock (43 u.) y 4 LED. Está todo bien”; todavía nada cargado</td><td></td></tr>
+                    <tr><td><strong>M5</strong></td><td>Importar</td><td>Importar con <code>vics_ok.csv</code></td><td>“Migración aplicada”. En Consultas › Contenido: B01-C01 QA-B 15, B01-C02 QA-A L7 8 (vence 30/09/2027), B02-C01 QA-C 20 Calidad, en contenedores VC…. LED 11, 12, 21 y 23 en sus compartimentos</td><td></td></tr>
+                    <tr><td><strong>M6</strong></td><td>Historial sin Intercambio</td><td>Consultas › Movimientos; tabla <code>intercambio_salida_stock</code></td><td>Tres movimientos MIGRACION_VLM “Stock inicial migrado de VICS”. No se publican a Intercambio</td><td></td></tr>
+                    <tr><td><strong>M7</strong></td><td>No duplica</td><td>Importar otra vez <code>vics_ok.csv</code></td><td>“… ya tiene stock: la migración se hace sobre compartimentos vacíos”; nada cambia</td><td></td></tr>
+                    <tr><td><strong>M8</strong></td><td>XLSX</td><td>Guardar <code>vics_ok.csv</code> como XLSX y revisar</td><td>Mismo resultado que M4 (rechaza por stock si ya se importó)</td><td></td></tr>
+                    <tr><td><strong>M9</strong></td><td>Lista completa</td><td>Puesta en marcha de VLMQA (configurado y conectado); después detener TaurusVLM y recargar</td><td>Todo en verde salvo las operaciones abiertas que haya. Sin el servicio, “Conexión con el PLC” en rojo con el recordatorio de TaurusVLM y de detener VICS</td><td></td></tr>
+                    <tr><td><strong>M10</strong></td><td>VICS real</td><td>En planta: exportar de la base de VICS (tablas SFI_*) a un CSV con estas columnas y revisarlo</td><td>Revisar sin errores; importar con el equipo vacío antes del arranque. Anotar la consulta usada</td><td></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Cómo reportar una falla</h2>
+
+        <p>Marcar el caso como Falla y anotar:</p>
+
+        <ul>
+            <li>El ID del caso y el número del documento (GVL-, PVL-, INV-, pedido o recepción).</li>
+            <li>Lo que se esperaba y lo que pasó, con captura de pantalla.</li>
+            <li>El mensaje de error completo; si trae un código de referencia, copiarlo: con él se encuentra el detalle en el log de la app.</li>
+            <li>Si hay un equipo en juego: el estado de la consola del equipo (las últimas órdenes y su error) y las líneas de <code>vlm.log</code> de ese momento.</li>
+        </ul>
+
+        <p>Un caso que no se puede probar (por ejemplo, los de equipo real antes de la puesta en marcha) va como Bloqueado, con el motivo.</p>
+
+        <div id="pager"></div>
+    </main>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

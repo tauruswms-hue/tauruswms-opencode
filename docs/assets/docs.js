@@ -111,7 +111,9 @@
                 { href: 'operacion/respaldos.html', titulo: 'Copias de seguridad', estado: 'completa',
                   desc: 'Respaldo diario programado de las bases y cómo restaurarlo.' },
                 { href: 'operacion/migraciones-qa.html', titulo: 'Migraciones en QA', estado: 'completa',
-                  desc: 'Actualizar el servidor de QA y aplicar las migraciones de diciembre 2026.' }
+                  desc: 'Actualizar el servidor de QA y aplicar las migraciones de diciembre 2026.' },
+                { href: 'operacion/qa-vlm.html', titulo: 'QA del VLM (fases 2 a 5)', estado: 'completa',
+                  desc: 'Preparación, simulador (simulador_vlm.bat) y los 48 casos de guardado, picking, consultas, inventario y migración.' }
             ]
         },
         {

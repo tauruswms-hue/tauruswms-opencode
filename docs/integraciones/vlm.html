@@ -174,6 +174,8 @@ python vlm_controlador.py --equipo &lt;id&gt;</code></pre>
             estaciones que el simulador (<code>--boca1</code>, <code>--boca2</code>). En la consola del
             simulador: <code>v</code> aprieta Validar, <code>a</code> / <code>r</code> pone y saca la alarma,
             <code>pc 1 0</code> pasa la boca 1 a modo PLC.</p>
+        <p>En QA, <code>simulador_vlm.bat</code> (raíz del proyecto, ASCII/CRLF) arranca el simulador con el VLM virtual y
+            abre el navegador; los casos de prueba están en <a href="../operacion/qa-vlm.html">QA del VLM</a>.</p>
         <h3 id="vlm-virtual">VLM virtual (navegador)</h3>
         <p>Con <code>--web &lt;puerto&gt;</code> el simulador sirve una página (<code>http://127.0.0.1:8020</code>,
             <code>modules/vlm_simulador_web.py</code>, solo librería estándar) que se actualiza cada medio segundo: estado del
